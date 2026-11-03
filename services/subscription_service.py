@@ -7,6 +7,7 @@ from models.subscription import Subscription, SubscriptionStatus
 from models.subscriber import Subscriber
 from models.parking_card import ParkingCard, CardStatus
 from models.subscription_plan import SubscriptionPlan
+from models.parking_session import ParkingSession
 from models.user import User
 from repositories.subscription_plan_repo import SubscriptionPlanRepository
 from repositories.subscription_repo import SubscriptionRepository
@@ -536,8 +537,9 @@ class SubscriptionService:
         )
         # Nullify references in parking_sessions
         await self.db.execute(
-            text("UPDATE parking_sessions SET subscription_id = NULL WHERE subscription_id = :sid"),
-            {"sid": subscription_id},
+            update(ParkingSession)
+            .where(ParkingSession.subscription_id == subscription_id)
+            .values(subscription_id=None)
         )
         await self.db.flush()
 

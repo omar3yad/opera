@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from models.subscriber import Subscriber
 from models.subscription import Subscription
 from models.parking_card import ParkingCard, CardStatus
+from models.parking_session import ParkingSession
 from repositories.subscriber_repo import SubscriberRepository
 from repositories.subscription_repo import SubscriptionRepository
 from schemas.subscriptions import SubscriberCreate, SubscriberUpdate
@@ -241,8 +242,9 @@ class SubscriberService:
             )
             # Unlink any parking sessions linked to these subscriptions
             await self.db.execute(
-                text("UPDATE parking_sessions SET subscription_id = NULL WHERE subscription_id = ANY(:sids)"),
-                {"sids": sub_ids},
+                update(ParkingSession)
+                .where(ParkingSession.subscription_id.in_(sub_ids))
+                .values(subscription_id=None)
             )
             # Explicitly delete all subscriptions
             await self.db.execute(
