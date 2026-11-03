@@ -6,8 +6,7 @@
 <div class="max-w-2xl mx-auto space-y-6">
     <div class="flex items-center justify-between">
         <div>
-            <h1 class="text-2xl font-bold text-white">{{ t("subscriptions.subscriber.new") if t is defined else "إضافة
-                مشترك جديد" }}</h1>
+            <h1 class="text-2xl font-bold text-white">{{ t("subscriptions.subscriber.new") if t is defined else "إضافة مشترك جديد" }}</h1>
             <p class="text-sm text-gray-400 mt-1">الخطوة ١ من ٢: تسجيل البيانات الأساسية للمشترك</p>
         </div>
         <a href="/ui/admin/subscribers" class="text-sm text-gray-400 hover:text-white transition">
@@ -17,32 +16,29 @@
 
     <!-- 2-Step Progress Indicator -->
     <div class="grid grid-cols-2 gap-3 text-xs font-semibold">
-        <div
-            class="bg-indigo-600/20 border border-indigo-500/50 text-indigo-300 rounded-xl p-3 flex items-center gap-2">
-            <span
-                class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-xs">١</span>
+        <div class="bg-indigo-600/20 border border-indigo-500/50 text-indigo-300 rounded-xl p-3 flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-xs">١</span>
             <span>الخطوة الأولى: بيانات العميل واللوحة (الحالية)</span>
         </div>
         <div class="bg-gray-850 border border-gray-800 text-gray-500 rounded-xl p-3 flex items-center gap-2">
-            <span
-                class="w-6 h-6 rounded-full bg-gray-800 text-gray-400 flex items-center justify-center font-bold text-xs">٢</span>
-            <span>الخطوة الثانية: تخصيص الكارت واختيار الخطة</span>
+            <span class="w-6 h-6 rounded-full bg-gray-800 text-gray-400 flex items-center justify-center font-bold text-xs">٢</span>
+            <span>الخطوة الثانية: تخصيص الكرت واختيار الخطة</span>
         </div>
     </div>
 
     <!-- Info Banner -->
     <div class="bg-cyan-950/40 border border-cyan-800/50 rounded-xl p-4 text-xs text-cyan-200 flex items-start gap-3">
-        <span class="text-base">ℹ️</span>
+        <svg class="w-5 h-5 text-cyan-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"></path>
+        </svg>
         <div>
             <p class="font-bold text-cyan-100 mb-0.5">تسجيل البيانات الأساسية:</p>
-            <p class="text-cyan-300/90 leading-relaxed">قم بإدخال بيانات المشترك ورقم اللوحة، ثم اضغط على زر المتابعة
-                بالأسفل للانتقال مباشرة لصفحة تخصيص كارت الدخول واختيار الباقة أو كتابة السعر المناسب.</p>
+            <p class="text-cyan-300/90 leading-relaxed">قم بإدخال بيانات المشترك ورقم اللوحة، ثم اضغط على زر المتابعة بالأسفل للانتقال مباشرة لصفحة تخصيص كرت الدخول واختيار الباقة أو كتابة السعر المناسب.</p>
         </div>
     </div>
 
     <div class="bg-gray-900 border border-gray-800 rounded-2xl p-6 md:p-8 shadow-xl">
-        <div id="newSubError"
-            class="hidden mb-6 bg-red-950/60 border border-red-500/60 text-red-300 px-4 py-3 rounded-lg text-sm"></div>
+        <div id="newSubError" class="hidden mb-6 bg-red-950/60 border border-red-500/60 text-red-300 px-4 py-3 rounded-lg text-sm"></div>
 
         <form id="createSubscriberForm" onsubmit="handleCreateSubscriber(event)" class="space-y-5">
             <div>
@@ -55,11 +51,9 @@
                 <label class="block text-sm font-semibold text-gray-300 mb-1.5">رقم اللوحة (مطلوب)</label>
                 <input type="text" id="subPlateNumber" dir="rtl" required placeholder="مثال: س ص ع ١ ٢ ٣ ٤"
                     class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 font-mono text-lg">
-                <div
-                    class="mt-1.5 p-2.5 rounded-lg bg-gray-800/70 border border-gray-700/50 text-xs text-gray-300 flex items-center gap-2">
+                <div class="mt-1.5 p-2.5 rounded-lg bg-gray-800/70 border border-gray-700/50 text-xs text-gray-300 flex items-center gap-2">
                     <span class="text-amber-400 font-bold">لماذا رقم اللوحة مطلوب؟</span>
-                    <span>لربط السيارة بالاشتراك والتحقق منها عند البوابات، ومنع استخدام كارت المشترك لأي سيارة أخرى غير
-                        مسجلة.</span>
+                    <span>لربط السيارة بالاشتراك والتحقق منها عند البوابات، ومنع استخدام كرت المشترك لأي سيارة أخرى غير مسجلة.</span>
                 </div>
             </div>
 
@@ -78,7 +72,7 @@
             <div class="pt-4">
                 <button type="submit" id="submitSubBtn"
                     class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3.5 px-6 rounded-xl transition text-base shadow-lg shadow-indigo-900/40 flex items-center justify-center gap-2">
-                    <span>حفظ ومتابعة لاختيار الخطة وتخصيص الكارت ←</span>
+                    <span>حفظ ومتابعة لاختيار الخطة وتخصيص الكرت ←</span>
                 </button>
             </div>
         </form>
@@ -86,46 +80,46 @@
 </div>
 
 <script>
-    async function handleCreateSubscriber(e) {
-        e.preventDefault();
-        var errorDiv = document.getElementById('newSubError');
-        var btn = document.getElementById('submitSubBtn');
-        errorDiv.classList.add('hidden');
-        errorDiv.innerText = '';
-        btn.disabled = true;
+async function handleCreateSubscriber(e) {
+    e.preventDefault();
+    var errorDiv = document.getElementById('newSubError');
+    var btn = document.getElementById('submitSubBtn');
+    errorDiv.classList.add('hidden');
+    errorDiv.innerText = '';
+    btn.disabled = true;
 
-        var fullName = document.getElementById('subFullName').value.trim();
-        var plateNumber = document.getElementById('subPlateNumber').value.trim();
-        var phone = document.getElementById('subPhone').value.trim() || null;
-        var notes = document.getElementById('subNotes').value.trim() || null;
+    var fullName = document.getElementById('subFullName').value.trim();
+    var plateNumber = document.getElementById('subPlateNumber').value.trim();
+    var phone = document.getElementById('subPhone').value.trim() || null;
+    var notes = document.getElementById('subNotes').value.trim() || null;
 
-        var payload = {
-            full_name: fullName,
-            plate_number: plateNumber,
-            phone_number: phone,
-            notes: notes
-        };
+    var payload = {
+        full_name: fullName,
+        plate_number: plateNumber,
+        phone_number: phone,
+        notes: notes
+    };
 
-        try {
-            var res = await fetch('/api/v1/subscriptions/subscribers', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
+    try {
+        var res = await fetch('/api/v1/subscriptions/subscribers', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
 
-            var data = await res.json();
-            if (res.ok && data.data) {
-                window.location.href = '/ui/admin/subscribers/' + data.data.id + '/subscribe';
-            } else {
-                errorDiv.innerText = data.detail || 'حدث خطأ أثناء إضافة المشترك';
-                errorDiv.classList.remove('hidden');
-                btn.disabled = false;
-            }
-        } catch (err) {
-            errorDiv.innerText = 'تعذر الاتصال بالخادم';
+        var data = await res.json();
+        if (res.ok && data.data) {
+            window.location.href = '/ui/admin/subscribers/' + data.data.id + '/subscribe';
+        } else {
+            errorDiv.innerText = data.detail || 'حدث خطأ أثناء إضافة المشترك';
             errorDiv.classList.remove('hidden');
             btn.disabled = false;
         }
+    } catch (err) {
+        errorDiv.innerText = 'تعذر الاتصال بالخادم';
+        errorDiv.classList.remove('hidden');
+        btn.disabled = false;
     }
+}
 </script>
 {% endblock %}

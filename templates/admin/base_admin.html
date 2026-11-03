@@ -26,18 +26,83 @@
 
   <link rel="stylesheet" href="/static/css/tailwind.min.css">
   <style>
+    /* Modern sleek dark scrollbar across entire admin interface */
+    *::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    *::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    *::-webkit-scrollbar-thumb {
+      background: #374151;
+      border-radius: 9999px;
+    }
+
+    *::-webkit-scrollbar-thumb:hover {
+      background: #4b5563;
+    }
+
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: #374151 transparent;
+    }
+
     #sidebar.collapsed {
       width: 0 !important;
       padding: 0 !important;
       overflow: hidden !important;
       border: none !important;
     }
+
+    @media (max-width: 768px) {
+      #sidebar {
+        position: fixed !important;
+        top: 0 !important;
+        bottom: 0 !important;
+        right: 0 !important;
+        width: 280px !important;
+        max-width: 85vw !important;
+        height: 100vh !important;
+        height: 100dvh !important;
+        z-index: 50 !important;
+        transform: translateX(100%) !important;
+        transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        box-shadow: -8px 0 32px rgba(0, 0, 0, 0.6) !important;
+        border-left: 1px solid rgba(55, 65, 81, 0.7) !important;
+      }
+
+      #sidebar.mobile-open {
+        transform: translateX(0) !important;
+      }
+
+      #sidebar.collapsed {
+        width: 280px !important;
+        padding: inherit !important;
+        overflow-y: auto !important;
+      }
+
+      #sidebar.collapsed:not(.mobile-open) {
+        transform: translateX(100%) !important;
+      }
+
+      main {
+        width: 100% !important;
+        min-width: 0 !important;
+      }
+    }
   </style>
   {% block head %}{% endblock %}
 </head>
 
 <body class="bg-gray-900 text-gray-100 min-h-screen flex flex-col font-sans">
-  <div class="flex flex-1 min-h-screen">
+  <div class="flex flex-1 min-h-screen relative overflow-x-hidden">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop"
+      class="fixed inset-0 bg-black/60 z-40 backdrop-blur-sm transition-opacity hidden md:hidden"></div>
+
     <!-- Sidebar -->
     <aside id="sidebar"
       class="w-64 bg-gray-950 border-l border-gray-800 flex-shrink-0 transition-all duration-300 flex flex-col">
@@ -47,38 +112,81 @@
             class="w-8 h-8 rounded-lg shadow-lg shadow-cyan-500/20">
           <span class="font-bold text-lg text-cyan-400">garage4u</span>
         </div>
-        <span
-          class="text-xs bg-cyan-900/40 text-cyan-300 border border-cyan-700/40 px-2 py-0.5 rounded-full">مسؤول</span>
+        <div class="flex items-center gap-2">
+          <span
+            class="text-xs bg-cyan-900/40 text-cyan-300 border border-cyan-700/40 px-2 py-0.5 rounded-full border-gray-700">مسؤول</span>
+          <!-- Mobile Close Button -->
+          <button id="sidebar-close" type="button" aria-label="إغلاق القائمة"
+            class="p-1 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 md:hidden transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+            </svg>
+          </button>
+        </div>
       </div>
       <nav class="p-3 space-y-1 text-sm font-medium flex-1 overflow-y-auto">
         <a href="/ui/admin/dashboard"
-          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path == '/ui/admin/dashboard' %}bg-cyan-600/20 text-cyan-400 font-semibold border-2  border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
-          <span>📊</span>
+          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path == '/ui/admin/dashboard' %}bg-cyan-600/20 text-cyan-400 font-semibold border-2 border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
+          <svg class="w-5 h-5 shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="1.8"
+            viewBox="0 0 24 24">
+            <rect x="3" y="3" width="7" height="9" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="5" rx="1.5"></rect>
+            <rect x="14" y="12" width="7" height="9" rx="1.5"></rect>
+            <rect x="3" y="16" width="7" height="5" rx="1.5"></rect>
+          </svg>
           <span>{{ t("admin.nav.dashboard", "لوحة التحكم") }}</span>
         </a>
         <a href="/ui/admin/shifts"
-          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path.startswith('/ui/admin/shifts') %}bg-cyan-600/20 text-cyan-400 font-semibold border-2  border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
-          <span>⏱️</span>
+          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path.startswith('/ui/admin/shifts') %}bg-cyan-600/20 text-cyan-400 font-semibold border-2 border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
+          <svg class="w-5 h-5 shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="1.8"
+            viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
           <span>{{ t("admin.nav.shifts", "الشيفتات") }}</span>
         </a>
         <a href="/ui/admin/sessions"
           class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path.startswith('/ui/admin/sessions') %}bg-cyan-600/20 text-cyan-400 font-semibold border-2 border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
-          <span>🚗</span>
+          <svg class="w-5 h-5 shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="1.8"
+            viewBox="0 0 24 24">
+            <path
+              d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9C2.1 11.1 2 11.5 2 12v4c0 .6.4 1 1 1h2">
+            </path>
+            <circle cx="7" cy="17" r="2"></circle>
+            <path d="M9 17h6"></path>
+            <circle cx="17" cy="17" r="2"></circle>
+          </svg>
           <span>{{ t("admin.nav.sessions", "دخول وخروج") }}</span>
         </a>
         <a href="/ui/admin/reports/revenue"
           class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path.startswith('/ui/admin/reports') %}bg-cyan-600/20 text-cyan-400 font-semibold border-2 border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
-          <span>📈</span>
+          <svg class="w-5 h-5 shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="1.8"
+            viewBox="0 0 24 24">
+            <line x1="18" y1="20" x2="18" y2="10"></line>
+            <line x1="12" y1="20" x2="12" y2="4"></line>
+            <line x1="6" y1="20" x2="6" y2="14"></line>
+          </svg>
           <span>{{ t("admin.nav.reports", "التقارير") }}</span>
         </a>
         <a href="/ui/admin/rates"
-          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path.startswith('/ui/admin/rates') %}bg-cyan-600/20 text-cyan-400 font-semibold border-2  border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
-          <span>💰</span>
+          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path.startswith('/ui/admin/rates') %}bg-cyan-600/20 text-cyan-400 font-semibold border-2 border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
+          <svg class="w-5 h-5 shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="1.8"
+            viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M14.8 9A2 2 0 0 0 13 8h-2a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4h-2a2 2 0 0 1-1.8-1"></path>
+            <path d="M12 6v2m0 8v2"></path>
+          </svg>
           <span>{{ t("admin.nav.rates", "التعريفات") }}</span>
         </a>
         <a href="/ui/admin/operators"
-          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path.startswith('/ui/admin/operators') %}bg-cyan-600/20 text-cyan-400 font-semibold border-2  border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
-          <span>👷</span>
+          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path.startswith('/ui/admin/operators') %}bg-cyan-600/20 text-cyan-400 font-semibold border-2 border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
+          <svg class="w-5 h-5 shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="1.8"
+            viewBox="0 0 24 24">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+          </svg>
           <span>{{ t("admin.nav.operators", "المشغلين") }}</span>
         </a>
 
@@ -86,18 +194,33 @@
           <p class="px-3 text-xs font-semibold uppercase tracking-wider text-gray-500">الاشتراكات</p>
         </div>
         <a href="/ui/admin/subscribers"
-          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path.startswith('/ui/admin/subscribers') %}bg-cyan-600/20 text-cyan-400 font-semibold border-2  border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
-          <span>👥</span>
+          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path.startswith('/ui/admin/subscribers') %}bg-cyan-600/20 text-cyan-400 font-semibold border-2 border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
+          <svg class="w-5 h-5 shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="1.8"
+            viewBox="0 0 24 24">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+          </svg>
           <span>{{ t("admin.nav.subscribers", "المشتركين") }}</span>
         </a>
         <a href="/ui/admin/plans"
-          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path.startswith('/ui/admin/plans') %}bg-cyan-600/20 text-cyan-400 font-semibold border-2  border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
-          <span>📋</span>
+          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path.startswith('/ui/admin/plans') %}bg-cyan-600/20 text-cyan-400 font-semibold border-2 border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
+          <svg class="w-5 h-5 shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="1.8"
+            viewBox="0 0 24 24">
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+            <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+            <path d="M9 12h6m-6 4h6"></path>
+          </svg>
           <span>{{ t("admin.nav.plans", "خطط الاشتراك") }}</span>
         </a>
         <a href="/ui/admin/subscriptions"
-          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path.startswith('/ui/admin/subscriptions') %}bg-cyan-600/20 text-cyan-400 font-semibold border-2  border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
-          <span>🎫</span>
+          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path.startswith('/ui/admin/subscriptions') %}bg-cyan-600/20 text-cyan-400 font-semibold border-2 border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
+          <svg class="w-5 h-5 shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="1.8"
+            viewBox="0 0 24 24">
+            <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+            <line x1="2" y1="10" x2="22" y2="10"></line>
+          </svg>
           <span>{{ t("admin.nav.subscriptions", "الاشتراكات") }}</span>
         </a>
 
@@ -105,7 +228,12 @@
           <form method="POST" action="/ui/logout">
             <button type="submit"
               class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-red-400 hover:bg-red-950/40 hover:text-red-300 transition text-right">
-              <span>🚪</span>
+              <svg class="w-5 h-5 shrink-0 text-red-400" fill="none" stroke="currentColor" stroke-width="1.8"
+                viewBox="0 0 24 24">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                <polyline points="16 17 21 12 16 7"></polyline>
+                <line x1="21" y1="12" x2="9" y2="12"></line>
+              </svg>
               <span>{{ t("admin.nav.logout", "تسجيل خروج") }}</span>
             </button>
           </form>
@@ -119,14 +247,19 @@
       <header
         class="h-14 border-b border-gray-800 bg-gray-950/60 backdrop-blur px-4 flex items-center justify-between flex-shrink-0">
         <div class="flex items-center gap-3">
-          <button id="sidebar-toggle"
+          <button id="sidebar-toggle" aria-label="تبديل القائمة الجانبية"
             class="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition focus:outline-none">
-            <span class="text-xl leading-none">☰</span>
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
           </button>
           <span class="text-sm font-semibold text-gray-300">مواقف السيارات الذكية</span>
         </div>
         <div class="absolute left-1/2 -translate-x-1/2 pointer-events-none">
-          <span class="text-base md:text-lg font-bold tracking-wide text-white whitespace-nowrap" style="font-size: larger;">
+          <span class="text-base md:text-lg font-bold tracking-wide text-white whitespace-nowrap"
+            style="font-size: larger;">
             جراج سانت كاترين اسكندرية
           </span>
         </div>
@@ -146,17 +279,87 @@
   </div>
 
   <script>
-    // Sidebar collapse with localStorage
-    const sidebar = document.getElementById('sidebar');
-    const toggle = document.getElementById('sidebar-toggle');
-    const STORAGE_KEY = 'garage4u_sidebar_collapsed';
-    if (localStorage.getItem(STORAGE_KEY) === 'true') {
-      sidebar.classList.add('collapsed');
-    }
-    toggle.addEventListener('click', () => {
-      const collapsed = sidebar.classList.toggle('collapsed');
-      localStorage.setItem(STORAGE_KEY, collapsed);
-    });
+    (function () {
+      // Sidebar collapse with responsive drawer support
+      const sidebar = document.getElementById('sidebar');
+      const toggle = document.getElementById('sidebar-toggle');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      const closeBtn = document.getElementById('sidebar-close');
+      const STORAGE_KEY = 'garage4u_sidebar_collapsed';
+
+      function isMobile() {
+        return window.innerWidth <= 768;
+      }
+
+      // Initialize desktop collapse state
+      if (!isMobile() && localStorage.getItem(STORAGE_KEY) === 'true') {
+        sidebar.classList.add('collapsed');
+      }
+
+      function openMobileSidebar() {
+        sidebar.classList.add('mobile-open');
+        if (backdrop) backdrop.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function closeMobileSidebar() {
+        sidebar.classList.remove('mobile-open');
+        if (backdrop) backdrop.classList.add('hidden');
+        document.body.style.overflow = '';
+      }
+
+      if (toggle) {
+        toggle.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (isMobile()) {
+            if (sidebar.classList.contains('mobile-open')) {
+              closeMobileSidebar();
+            } else {
+              openMobileSidebar();
+            }
+          } else {
+            const collapsed = sidebar.classList.toggle('collapsed');
+            localStorage.setItem(STORAGE_KEY, collapsed);
+          }
+        });
+      }
+
+      if (closeBtn) {
+        closeBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          closeMobileSidebar();
+        });
+      }
+
+      if (backdrop) {
+        backdrop.addEventListener('click', () => {
+          closeMobileSidebar();
+        });
+      }
+
+      // Close on navigation link click on mobile
+      if (sidebar) {
+        sidebar.querySelectorAll('nav a').forEach(link => {
+          link.addEventListener('click', () => {
+            if (isMobile()) {
+              closeMobileSidebar();
+            }
+          });
+        });
+      }
+
+      // Handle screen resize
+      window.addEventListener('resize', () => {
+        if (!isMobile()) {
+          closeMobileSidebar();
+          if (localStorage.getItem(STORAGE_KEY) === 'true') {
+            sidebar.classList.add('collapsed');
+          } else {
+            sidebar.classList.remove('collapsed');
+          }
+        }
+      });
+    })();
   </script>
   {% block scripts %}{% endblock %}
 

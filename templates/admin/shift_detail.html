@@ -7,29 +7,33 @@
   <!-- Top Navigation & Actions -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div class="flex items-center gap-3">
-      <a href="/ui/admin/shifts"
-        class="text-sm text-indigo-400 hover:text-indigo-300 transition flex items-center gap-1">
-        <span>←</span>
+      <a href="/ui/admin/shifts" class="text-sm text-indigo-400 hover:text-indigo-300 transition flex items-center gap-1.5 group">
+        <svg class="w-4 h-4 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"></path>
+        </svg>
         <span>العودة إلى الشيفتات</span>
       </a>
       <h1 class="text-xl font-bold text-white">تفاصيل الشيفت #{{ shift.id | to_arabic_indic }}</h1>
     </div>
 
     <div class="flex items-center gap-3 flex-wrap">
-      <a href="/api/v1/admin/shifts/{{ shift.id }}/export/csv"
-        class="bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 px-3 py-1.5 rounded-lg text-sm transition flex items-center gap-2">
-        <span>📥</span>
+      <a href="/api/v1/admin/shifts/{{ shift.id }}/export/csv" class="bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 px-3 py-1.5 rounded-lg text-sm transition flex items-center gap-2">
+        <svg class="w-4 h-4 text-gray-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path>
+        </svg>
         <span>{{ t("admin.export.csv_button") }}</span>
       </a>
-      <a href="/ui/admin/reports/print?report_type=shift&shift_id={{ shift.id }}" target="_blank"
-        class="bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 px-3 py-1.5 rounded-lg text-sm transition flex items-center gap-2">
-        <span>🖨️</span>
+      <a href="/ui/admin/reports/print?report_type=shift&shift_id={{ shift.id }}" target="_blank" class="bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 px-3 py-1.5 rounded-lg text-sm transition flex items-center gap-2">
+        <svg class="w-4 h-4 text-gray-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24-1.076-.672-2.126-1.272-3.078M18 10a6 6 0 00-12 0v3.75A2.25 2.25 0 008.25 16h7.5A2.25 2.25 0 0018 13.75V10zM6 18h12a2 2 0 002-2v-4a2 2 0 00-2-2H6a2 2 0 00-2 2v4a2 2 0 002 2zM6 6h12v4H6V6z"></path>
+        </svg>
         <span>{{ t("admin.print.button") }}</span>
       </a>
       {% if shift.ended_at is none %}
-      <button id="open-force-close-btn"
-        class="bg-red-600 hover:bg-red-500 text-white font-medium px-4 py-1.5 rounded-lg text-sm transition shadow flex items-center gap-2">
-        <span>⚠️</span>
+      <button id="open-force-close-btn" class="bg-red-600 hover:bg-red-500 text-white font-medium px-4 py-1.5 rounded-lg text-sm transition shadow flex items-center gap-2">
+        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"></path>
+        </svg>
         <span>{{ t("admin.shifts.force_close") }}</span>
       </button>
       {% endif %}
@@ -59,8 +63,7 @@
       </div>
       <div>
         <span class="block text-xs text-gray-400">الحالة</span>
-        <span
-          class="inline-flex mt-1 items-center px-2 py-0.5 rounded text-xs font-medium {{ 'bg-emerald-900/60 text-emerald-300 border border-emerald-700/50' if not shift.ended_at else 'bg-gray-700 text-gray-300' }}">
+        <span class="inline-flex mt-1 items-center px-2 py-0.5 rounded text-xs font-medium {{ 'bg-emerald-900/60 text-emerald-300 border border-emerald-700/50' if not shift.ended_at else 'bg-gray-700 text-gray-300' }}">
           {{ shift.ended_at | shift_status_label }}
         </span>
       </div>
@@ -103,10 +106,10 @@
         <p class="text-xs text-gray-400">النقدية عند الإغلاق</p>
         <div class="flex items-baseline gap-1 mt-1">
           {% if summary.closing_cash_piastres is not none %}
-          <span class="text-lg font-bold text-white">{{ summary.closing_cash_piastres | format_egp }}</span>
-          <span class="text-xs font-normal text-gray-400">ج.م</span>
+            <span class="text-lg font-bold text-white">{{ summary.closing_cash_piastres | format_egp }}</span>
+            <span class="text-xs font-normal text-gray-400">ج.م</span>
           {% else %}
-          <span class="text-lg font-bold text-white">—</span>
+            <span class="text-lg font-bold text-white">—</span>
           {% endif %}
         </div>
       </div>
@@ -114,13 +117,12 @@
         <p class="text-xs text-gray-400">الفارق</p>
         <div class="flex items-baseline gap-1 mt-1">
           {% if summary.discrepancy_piastres is not none %}
-          <span
-            class="text-lg font-bold {{ summary.discrepancy_piastres | discrepancy_class(summary.computed_total_piastres) }}">
-            {{ summary.discrepancy_piastres | format_egp }}
-          </span>
-          <span class="text-xs font-normal text-gray-400">ج.م</span>
+            <span class="text-lg font-bold {{ summary.discrepancy_piastres | discrepancy_class(summary.computed_total_piastres) }}">
+              {{ summary.discrepancy_piastres | format_egp }}
+            </span>
+            <span class="text-xs font-normal text-gray-400">ج.م</span>
           {% else %}
-          <span class="text-lg font-bold text-gray-400">—</span>
+            <span class="text-lg font-bold text-gray-400">—</span>
           {% endif %}
         </div>
       </div>
@@ -138,7 +140,7 @@
         <thead class="bg-gray-900/60 text-gray-400 text-xs uppercase border-b border-gray-700">
           <tr>
             <th class="p-3">رقم الجلسة</th>
-            <th class="p-3">كود الكارت</th>
+            <th class="p-3">كود الكرت</th>
             <th class="p-3">رقم اللوحة</th>
             <th class="p-3">عامل الدخول</th>
             <th class="p-3">عامل الخروج</th>
@@ -150,24 +152,20 @@
         </thead>
         <tbody class="divide-y divide-gray-700/60">
           {% for s in sessions %}
-          <tr onclick="window.location.href='/ui/admin/sessions/{{ s.id }}'"
-            class="cursor-pointer hover:bg-gray-700/40 transition">
+          <tr onclick="window.location.href='/ui/admin/sessions/{{ s.id }}'" class="cursor-pointer hover:bg-gray-700/40 transition">
             <td class="p-3 font-mono text-white">#{{ s.id | zfill(8) | to_arabic_indic }}</td>
             <td class="p-3 font-mono text-indigo-300">{{ s.card_code }}</td>
             <td class="p-3 text-gray-200">{{ s.plate_number or "—" }}</td>
             <td class="p-3 text-gray-300 text-xs">{{ operator_names.get(s.operator_id, "—") }}</td>
-            <td class="p-3 text-emerald-300 text-xs font-medium">{{ operator_names.get(s.exit_operator_id, "—") if
-              s.exit_operator_id else "—" }}</td>
+            <td class="p-3 text-emerald-300 text-xs font-medium">{{ operator_names.get(s.exit_operator_id, "—") if s.exit_operator_id else "—" }}</td>
             <td class="p-3 text-gray-400 text-xs">{{ s.entry_time | format_datetime }}</td>
             <td class="p-3 text-gray-400 text-xs">{{ s.exit_time | format_datetime if s.exit_time else "—" }}</td>
-            <td class="p-3 text-gray-300">{{ s.duration_minutes | format_duration if s.duration_minutes is not none else
-              "—" }}</td>
+            <td class="p-3 text-gray-300">{{ s.duration_minutes | format_duration if s.duration_minutes is not none else "—" }}</td>
             <td class="p-3 font-semibold text-emerald-400">
               {% if s.amount_charged is not none %}
-              <span>{{ s.amount_charged | format_egp }}</span> <span
-                class="text-xs font-normal text-gray-400 mr-1">ج.م</span>
+                <span>{{ s.amount_charged | format_egp }}</span> <span class="text-xs font-normal text-gray-400 mr-1">ج.م</span>
               {% else %}
-              —
+                —
               {% endif %}
             </td>
           </tr>
@@ -186,17 +184,16 @@
     <div class="p-4 border-t border-gray-700 flex items-center justify-between text-sm">
       <div>
         {% if page > 1 %}
-        <a href="/ui/admin/shifts/{{ shift.id }}?page={{ page - 1 }}&size={{ size }}"
-          class="bg-gray-700 hover:bg-gray-600 text-white px-3 py-1.5 rounded-lg transition">السابق</a>
+        <a href="/ui/admin/shifts/{{ shift.id }}?page={{ page - 1 }}&size={{ size }}" class="bg-gray-700 hover:bg-gray-600 text-white px-3 py-1.5 rounded-lg transition">السابق</a>
         {% endif %}
       </div>
       <div class="text-gray-400">
         صفحة {{ page | to_arabic_indic }} من {{ total_pages | to_arabic_indic }}
       </div>
       <div>
-        {% if page < total_pages %} <a href="/ui/admin/shifts/{{ shift.id }}?page={{ page + 1 }}&size={{ size }}"
-          class="bg-gray-700 hover:bg-gray-600 text-white px-3 py-1.5 rounded-lg transition">التالي</a>
-          {% endif %}
+        {% if page < total_pages %}
+        <a href="/ui/admin/shifts/{{ shift.id }}?page={{ page + 1 }}&size={{ size }}" class="bg-gray-700 hover:bg-gray-600 text-white px-3 py-1.5 rounded-lg transition">التالي</a>
+        {% endif %}
       </div>
     </div>
     {% endif %}
@@ -205,16 +202,16 @@
 
 <!-- Force Close HTML5 Dialog Modal -->
 {% if shift.ended_at is none %}
-<dialog id="force-close-modal"
-  class="bg-gray-900 border border-gray-700 text-white rounded-2xl p-6 max-w-md w-full backdrop:bg-black/70 shadow-2xl">
+<dialog id="force-close-modal" class="bg-gray-900 border border-gray-700 text-white rounded-2xl p-6 max-w-md w-full backdrop:bg-black/70 shadow-2xl">
   <div class="space-y-4">
     <div class="flex items-center justify-between border-b border-gray-800 pb-3">
       <h3 class="text-lg font-bold text-red-400 flex items-center gap-2">
-        <span>⚠️</span>
+        <svg class="w-5 h-5 text-red-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"></path>
+        </svg>
         <span>{{ t("admin.shifts.force_close") }}</span>
       </h3>
-      <button id="close-modal-btn" type="button"
-        class="text-gray-400 hover:text-white text-xl leading-none">&times;</button>
+      <button id="close-modal-btn" type="button" class="text-gray-400 hover:text-white text-xl leading-none">&times;</button>
     </div>
     <p class="text-sm text-gray-300">{{ t("admin.shifts.force_close_confirm") }}</p>
 
@@ -223,21 +220,15 @@
     <form id="force-close-form" class="space-y-4">
       <div>
         <label class="block text-xs font-medium text-gray-300 mb-1">النقدية عند الإغلاق (ج.م) - اختياري</label>
-        <input type="number" step="0.01" min="0" id="closing-cash-input" placeholder="0.00"
-          class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-red-500">
+        <input type="number" step="0.01" min="0" id="closing-cash-input" placeholder="0.00" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-red-500">
       </div>
       <div>
         <label class="block text-xs font-medium text-gray-300 mb-1">سبب الإغلاق الإداري / ملاحظات</label>
-        <textarea id="admin-note-input" rows="3"
-          class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-red-500"
-          placeholder="أدخل سبب إغلاق الشيفت إدارياً..."></textarea>
+        <textarea id="admin-note-input" rows="3" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-red-500" placeholder="أدخل سبب إغلاق الشيفت إدارياً..."></textarea>
       </div>
       <div class="flex items-center justify-end gap-3 pt-2">
-        <button type="button" id="cancel-modal-btn"
-          class="bg-gray-800 hover:bg-gray-700 text-gray-300 px-4 py-2 rounded-lg text-sm transition">إلغاء</button>
-        <button type="submit" id="submit-force-close-btn"
-          class="bg-red-600 hover:bg-red-500 text-white font-bold px-5 py-2 rounded-lg text-sm transition">تأكيد
-          الإغلاق</button>
+        <button type="button" id="cancel-modal-btn" class="bg-gray-800 hover:bg-gray-700 text-gray-300 px-4 py-2 rounded-lg text-sm transition">إلغاء</button>
+        <button type="submit" id="submit-force-close-btn" class="bg-red-600 hover:bg-red-500 text-white font-bold px-5 py-2 rounded-lg text-sm transition">تأكيد الإغلاق</button>
       </div>
     </form>
   </div>

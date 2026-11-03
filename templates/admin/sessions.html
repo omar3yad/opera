@@ -8,12 +8,16 @@
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div>
       <h1 class="text-2xl font-bold text-white">{{ t("admin.sessions.title") }}</h1>
-      <p class="text-sm text-gray-400 mt-1">سجل وبحث كافة حركات الدخول والخروج في المرآب</p>
+      <p class="text-sm text-gray-400 mt-1">سجل وبحث كافة حركات الدخول والخروج في المرآب (الجلسات)</p>
     </div>
     <div>
-      <a href="/api/v1/admin/sessions/export/csv?{% if filters.start_date %}start_date={{ filters.start_date }}&{% endif %}{% if filters.end_date %}end_date={{ filters.end_date }}&{% endif %}{% if filters.gate_number %}gate_number={{ filters.gate_number }}&{% endif %}{% if filters.operator_id %}operator_id={{ filters.operator_id }}&{% endif %}{% if filters.status %}status={{ filters.status }}&{% endif %}{% if filters.card_code %}card_code={{ filters.card_code }}&{% endif %}{% if filters.plate_number %}plate_number={{ filters.plate_number }}&{% endif %}{% if filters.long_stay %}long_stay=true&{% endif %}"
+      <a href="/api/v1/admin/sessions/export/csv?{% if filters.start_date %}start_date={{ filters.start_date }}&{% endif %}{% if filters.end_date %}end_date={{ filters.end_date }}&{% endif %}{% if filters.gate_number %}gate_number={{ filters.gate_number }}&{% endif %}{% if filters.operator_id %}operator_id={{ filters.operator_id }}&{% endif %}{% if filters.status %}status={{ filters.status.value if filters.status.value is defined else filters.status }}&{% endif %}{% if filters.card_code %}card_code={{ filters.card_code }}&{% endif %}{% if filters.plate_number %}plate_number={{ filters.plate_number }}&{% endif %}{% if filters.long_stay %}long_stay=true&{% endif %}"
         class="bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 px-4 py-2 rounded-lg text-sm transition flex items-center gap-2">
-        <span>📥</span>
+        <svg class="w-4 h-4 text-gray-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round"
+            d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3">
+          </path>
+        </svg>
         <span>{{ t("admin.export.csv_button") }}</span>
       </a>
     </div>
@@ -21,18 +25,19 @@
 
   <!-- Filter Bar -->
   <form method="GET" action="/ui/admin/sessions" class="bg-gray-800/80 border border-gray-700/60 rounded-xl p-4 shadow">
+    <input type="hidden" name="size" value="{{ size }}">
     <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
       <!-- Start Date -->
       <div>
         <label class="block text-xs font-medium text-gray-300 mb-1">{{ t("admin.filter.start_date") }}</label>
-        <input type="date" name="start_date" value="{{ filters.start_date or '' }}"
+        <input type="date" name="start_date" value="{{ filters.start_date or today }}"
           class="w-full bg-gray-900 border border-gray-700 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500">
       </div>
 
       <!-- End Date -->
       <div>
         <label class="block text-xs font-medium text-gray-300 mb-1">{{ t("admin.filter.end_date") }}</label>
-        <input type="date" name="end_date" value="{{ filters.end_date or '' }}"
+        <input type="date" name="end_date" value="{{ filters.end_date or today }}"
           class="w-full bg-gray-900 border border-gray-700 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500">
       </div>
 
@@ -66,15 +71,18 @@
         <select name="status"
           class="w-full bg-gray-900 border border-gray-700 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500">
           <option value="">الكل</option>
-          <option value="ACTIVE" {% if filters.status=='ACTIVE' %}selected{% endif %}>داخل</option>
-          <option value="COMPLETED" {% if filters.status=='COMPLETED' %}selected{% endif %}>خرج</option>
-          <option value="LOST_CARD" {% if filters.status=='LOST_CARD' %}selected{% endif %}>كارت مفقود</option>
+          <option value="ACTIVE" {% if (filters.status.value if filters.status.value is defined else
+            filters.status)=='ACTIVE' %}selected{% endif %}>داخل</option>
+          <option value="COMPLETED" {% if (filters.status.value if filters.status.value is defined else
+            filters.status)=='COMPLETED' %}selected{% endif %}>خرج</option>
+          <option value="LOST_CARD" {% if (filters.status.value if filters.status.value is defined else
+            filters.status)=='LOST_CARD' %}selected{% endif %}>كرت مفقود</option>
         </select>
       </div>
 
       <!-- Card Code -->
       <div>
-        <label class="block text-xs font-medium text-gray-300 mb-1">كود الكارت</label>
+        <label class="block text-xs font-medium text-gray-300 mb-1">كود الكرت</label>
         <input type="text" name="card_code" value="{{ filters.card_code or '' }}" placeholder="بحث بالكود..."
           class="w-full bg-gray-900 border border-gray-700 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500">
       </div>
@@ -120,8 +128,9 @@
         <thead class="bg-gray-900/60 text-gray-400 text-xs uppercase border-b border-gray-700">
           <tr>
             <th class="p-3">رقم الجلسة</th>
-            <th class="p-3">كود الكارت</th>
+            <th class="p-3">كود الكرت</th>
             <th class="p-3">رقم اللوحة</th>
+            <th class="p-3 text-center">صورة اللوحة</th>
             <th class="p-3">البوابة</th>
             <th class="p-3">عامل الدخول</th>
             <th class="p-3">عامل الخروج</th>
@@ -140,6 +149,35 @@
             <td class="p-3 font-mono font-medium text-white">#{{ s.id | zfill(8) | to_arabic_indic }}</td>
             <td class="p-3 font-mono text-indigo-300">{{ s.card_code }}</td>
             <td class="p-3 text-gray-200">{{ s.plate_number or "—" }}</td>
+            <td class="p-2 text-center" onclick="event.stopPropagation()">
+              <div class="inline-flex items-center gap-1.5 justify-center">
+                {% if s.plate_image_path %}
+                <a href="/ui/admin/sessions/{{ s.id }}/plate-image" target="_blank" title="عرض صورة الدخول"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-cyan-950 border border-slate-700 hover:border-cyan-500/60 text-cyan-300 hover:text-white transition group shadow-sm text-xs font-bold">
+                  <svg class="w-4 h-4 text-cyan-400 group-hover:text-cyan-200 transition shrink-0" fill="none"
+                    stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                    <circle cx="12" cy="13" r="4"></circle>
+                  </svg>
+                  <span>دخول</span>
+                </a>
+                {% endif %}
+                {% if s.exit_image_path %}
+                <a href="/ui/admin/sessions/{{ s.id }}/exit-image" target="_blank" title="عرض صورة الخروج"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-emerald-950 border border-slate-700 hover:border-emerald-500/60 text-emerald-300 hover:text-white transition group shadow-sm text-xs font-bold">
+                  <svg class="w-4 h-4 text-emerald-400 group-hover:text-emerald-200 transition shrink-0" fill="none"
+                    stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                    <circle cx="12" cy="13" r="4"></circle>
+                  </svg>
+                  <span>خروج</span>
+                </a>
+                {% endif %}
+                {% if not s.plate_image_path and not s.exit_image_path %}
+                <span class="text-gray-600 text-xs">—</span>
+                {% endif %}
+              </div>
+            </td>
             <td class="p-3 text-gray-300">بوابة {{ s.gate_number | to_arabic_indic }}</td>
             <td class="p-3 text-gray-300">{{ operator_names.get(s.operator_id, "—") }}</td>
             <td class="p-3 font-medium text-emerald-300">{{ operator_names.get(s.exit_operator_id, "—") if
@@ -152,6 +190,8 @@
             </td>
             <td class="p-3 text-gray-400 text-xs">{{ s.entry_time | format_datetime }}</td>
             <td class="p-3 text-gray-400 text-xs">{{ s.exit_time | format_datetime if s.exit_time else "—" }}</td>
+            <td class="p-3 text-gray-300">{{ s.duration_minutes | format_duration if s.duration_minutes is not none else
+              "—" }}</td>
             <td class="p-3 font-semibold text-emerald-400">
               {% if s.amount_charged is not none %}
               <span>{{ s.amount_charged | format_egp }}</span> <span
@@ -165,8 +205,13 @@
               <button type="button" data-id="{{ s.id }}" data-card="{{ s.card_code }}"
                 data-plate="{{ s.plate_number or '—' }}" data-entry="{{ s.entry_time | format_datetime }}"
                 onclick="openOverrideModalBtn(this)"
-                class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-600/20 text-amber-300 hover:bg-amber-600 hover:text-white border border-amber-500/30 transition">
-                <span>⚙️</span>
+                class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-600/20 text-amber-300 hover:bg-amber-600 hover:text-white border border-amber-500/30 transition">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="3"></circle>
+                  <path
+                    d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z">
+                  </path>
+                </svg>
                 <span>إغلاق إداري</span>
               </button>
               {% else %}
@@ -176,7 +221,7 @@
           </tr>
           {% else %}
           <tr>
-            <td colspan="12" class="p-6 text-center text-gray-400">{{ t("admin.table.no_results") }}</td>
+            <td colspan="13" class="p-6 text-center text-gray-400">{{ t("admin.table.no_results") }}</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -189,7 +234,7 @@
     <div class="p-4 border-t border-gray-700 flex items-center justify-between text-sm">
       <div>
         {% if page > 1 %}
-        <a href="/ui/admin/sessions?page={{ page - 1 }}&size={{ size }}{% if filters.gate_number %}&gate_number={{ filters.gate_number }}{% endif %}{% if filters.operator_id %}&operator_id={{ filters.operator_id }}{% endif %}{% if filters.status %}&status={{ filters.status }}{% endif %}{% if filters.card_code %}&card_code={{ filters.card_code }}{% endif %}{% if filters.plate_number %}&plate_number={{ filters.plate_number }}{% endif %}{% if filters.start_date %}&start_date={{ filters.start_date }}{% endif %}{% if filters.end_date %}&end_date={{ filters.end_date }}{% endif %}{% if filters.long_stay %}&long_stay=true{% endif %}"
+        <a href="/ui/admin/sessions?page={{ page - 1 }}&size={{ size }}{% if filters.gate_number %}&gate_number={{ filters.gate_number }}{% endif %}{% if filters.operator_id %}&operator_id={{ filters.operator_id }}{% endif %}{% if filters.status %}&status={{ filters.status.value if filters.status.value is defined else filters.status }}{% endif %}{% if filters.card_code %}&card_code={{ filters.card_code }}{% endif %}{% if filters.plate_number %}&plate_number={{ filters.plate_number }}{% endif %}{% if filters.start_date %}&start_date={{ filters.start_date }}{% endif %}{% if filters.end_date %}&end_date={{ filters.end_date }}{% endif %}{% if filters.long_stay %}&long_stay=true{% endif %}"
           class="bg-gray-700 hover:bg-gray-600 text-white px-3 py-1.5 rounded-lg transition">السابق</a>
         {% endif %}
       </div>
@@ -198,7 +243,7 @@
       </div>
       <div>
         {% if page < total_pages %} <a
-          href="/ui/admin/sessions?page={{ page + 1 }}&size={{ size }}{% if filters.gate_number %}&gate_number={{ filters.gate_number }}{% endif %}{% if filters.operator_id %}&operator_id={{ filters.operator_id }}{% endif %}{% if filters.status %}&status={{ filters.status }}{% endif %}{% if filters.card_code %}&card_code={{ filters.card_code }}{% endif %}{% if filters.plate_number %}&plate_number={{ filters.plate_number }}{% endif %}{% if filters.start_date %}&start_date={{ filters.start_date }}{% endif %}{% if filters.end_date %}&end_date={{ filters.end_date }}{% endif %}{% if filters.long_stay %}&long_stay=true{% endif %}"
+          href="/ui/admin/sessions?page={{ page + 1 }}&size={{ size }}{% if filters.gate_number %}&gate_number={{ filters.gate_number }}{% endif %}{% if filters.operator_id %}&operator_id={{ filters.operator_id }}{% endif %}{% if filters.status %}&status={{ filters.status.value if filters.status.value is defined else filters.status }}{% endif %}{% if filters.card_code %}&card_code={{ filters.card_code }}{% endif %}{% if filters.plate_number %}&plate_number={{ filters.plate_number }}{% endif %}{% if filters.start_date %}&start_date={{ filters.start_date }}{% endif %}{% if filters.end_date %}&end_date={{ filters.end_date }}{% endif %}{% if filters.long_stay %}&long_stay=true{% endif %}"
           class="bg-gray-700 hover:bg-gray-600 text-white px-3 py-1.5 rounded-lg transition">التالي</a>
           {% endif %}
       </div>
@@ -216,11 +261,22 @@
 
     <div class="flex items-center justify-between border-b border-gray-800 pb-3">
       <h3 class="text-lg font-bold text-white flex items-center gap-2">
-        <span>⚙️</span>
+        <svg class="w-5 h-5 text-amber-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2"
+          viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path
+            d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z">
+          </path>
+        </svg>
         <span>إغلاق وتسوية الجلسة إدارياً</span>
       </h3>
       <button type="button" onclick="closeOverrideModal()"
-        class="text-gray-400 hover:text-white text-xl font-bold p-1">✕</button>
+        class="text-gray-400 hover:text-white p-1 rounded-lg hover:bg-gray-800 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
     </div>
 
     <div id="modalAlertError"
@@ -229,15 +285,24 @@
     <div class="bg-gray-800/60 rounded-xl p-3 grid grid-cols-2 gap-2 text-xs">
       <div><span class="text-gray-400">رقم الجلسة:</span> <strong id="modalSessionId"
           class="text-white font-mono"></strong></div>
-      <div><span class="text-gray-400">كود الكارت:</span> <strong id="modalCardCode"
+      <div><span class="text-gray-400">كود الكرت:</span> <strong id="modalCardCode"
           class="text-indigo-300 font-mono"></strong></div>
       <div><span class="text-gray-400">رقم اللوحة:</span> <span id="modalPlateNumber" class="text-white"></span></div>
       <div><span class="text-gray-400">وقت الدخول:</span> <span id="modalEntryTime" class="text-gray-300"></span></div>
     </div>
 
-    <div class="bg-amber-950/30 border border-amber-800/50 rounded-xl p-3 text-xs text-amber-200">
-      💡 <strong>تنبيه:</strong> سيتم إنهاء الجلسة فوراً وتحرير الكارت ليصبح <strong>متاحاً (AVAILABLE)</strong>، وتحديد
-      المبلغ المحسوب (الافتراضي ٠ ج.م لتجنب التأثير على التقارير المالية).
+    <div
+      class="bg-amber-950/30 border border-amber-800/50 rounded-xl p-3 text-xs text-amber-200 flex items-start gap-2">
+      <svg class="w-4 h-4 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2"
+        viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10"></circle>
+        <line x1="12" y1="8" x2="12" y2="12"></line>
+        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+      </svg>
+      <div>
+        <strong>تنبيه:</strong> سيتم إنهاء الجلسة فوراً وتحرير الكرت ليصبح <strong>متاحاً (AVAILABLE)</strong>، وتحديد
+        المبلغ المحسوب (الافتراضي ٠ ج.م لتجنب التأثير على التقارير المالية).
+      </div>
     </div>
 
     <form id="overrideModalForm" onsubmit="submitOverrideModal(event)" class="space-y-4">
@@ -262,7 +327,7 @@
         </button>
         <button type="submit" id="modalSubmitBtn"
           class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-5 py-2 rounded-xl text-sm transition flex items-center gap-2">
-          <span>تأكيد الإغلاق وتحرير الكارت</span>
+          <span>تأكيد الإغلاق وتحرير الكرت</span>
         </button>
       </div>
     </form>

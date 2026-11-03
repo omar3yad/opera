@@ -82,7 +82,7 @@ async def admin_subscribers_page(
     expiring_days: _OptStr = Query(None),
     card_code: _OptStr = Query(None),
     page: int = Query(1, ge=1),
-    size: int = Query(30, ge=1, le=100),
+    size: int = Query(30, ge=1, le=500),
     current_user: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
@@ -331,14 +331,16 @@ async def admin_subscriptions_page(
     request: Request,
     status: _OptStr = Query(None),
     plan_id: _OptStr = Query(None),
+    operator_id: _OptStr = Query(None),
     card_code: _OptStr = Query(None),
     page: int = Query(1, ge=1),
-    size: int = Query(30, ge=1, le=100),
+    size: int = Query(30, ge=1, le=500),
     current_user: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
     parsed_plan_id = _parse_int(plan_id)
     parsed_status = _parse_subscription_status(status)
+    parsed_operator_id = _parse_int(operator_id)
 
     sub_repo = SubscriptionRepository(db)
     plan_repo = SubscriptionPlanRepository(db)
@@ -348,6 +350,7 @@ async def admin_subscriptions_page(
         status=parsed_status,
         plan_id=parsed_plan_id,
         card_code=card_code,
+        collected_by=parsed_operator_id,
         page=page,
         size=size,
     )
@@ -355,6 +358,11 @@ async def admin_subscriptions_page(
     all_plans = await plan_repo.get_all(active_only=False)
     active_plans = [p for p in all_plans if p.is_active]
     plans_map = {p.id: p for p in all_plans}
+
+    users_res = await db.execute(
+        select(User).where(User.is_active == True).order_by(User.full_name)
+    )
+    operators = list(users_res.scalars().all())
 
     # Fetch subscribers, cards, and collectors in batch
     subscriber_ids = list({s.subscriber_id for s in subscriptions})
@@ -407,5 +415,7 @@ async def admin_subscriptions_page(
             "status": parsed_status.value if parsed_status else "",
             "plan_id": parsed_plan_id,
             "card_code": card_code or "",
+            "operators": operators,
+            "operator_id": parsed_operator_id,
         },
     )

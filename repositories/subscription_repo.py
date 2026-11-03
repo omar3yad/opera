@@ -193,6 +193,7 @@ class SubscriptionRepository:
         status: SubscriptionStatus | None = None,
         plan_id: int | None = None,
         card_code: str | None = None,
+        collected_by: int | None = None,
         page: int = 1,
         size: int = 20,
     ) -> tuple[list[Subscription], int]:
@@ -204,6 +205,9 @@ class SubscriptionRepository:
         if plan_id is not None:
             query = query.where(Subscription.plan_id == plan_id)
             count_query = count_query.where(Subscription.plan_id == plan_id)
+        if collected_by is not None:
+            query = query.where(Subscription.collected_by == collected_by)
+            count_query = count_query.where(Subscription.collected_by == collected_by)
         if card_code and card_code.strip():
             code_pattern = f"%{card_code.strip()}%"
             card_subquery = (

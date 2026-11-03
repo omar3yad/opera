@@ -7,6 +7,7 @@ from models.subscription import Subscription, SubscriptionStatus
 from models.subscriber import Subscriber
 from models.parking_card import ParkingCard, CardStatus
 from models.subscription_plan import SubscriptionPlan
+from models.user import User
 from repositories.subscription_plan_repo import SubscriptionPlanRepository
 from repositories.subscription_repo import SubscriptionRepository
 from schemas.subscriptions import (
@@ -265,6 +266,133 @@ class SubscriptionService:
                 after={"old_id": old_sub.id, "new_id": new_sub.id},
             )
         return new_sub
+
+    async def bulk_renew_subscriptions(
+        self,
+        subscription_ids: list[int],
+        collected_by: int,
+        start_mode: str,
+        admin_id: int,
+        notes: str | None = None,
+    ) -> tuple[list[Subscription], int, list[str]]:
+        """
+        Renews multiple subscriptions at once, attributing revenue to collected_by.
+        Returns: (renewed_subscriptions_list, total_piastres, error_messages)
+        """
+        import calendar
+
+        today = cairo_now().date()
+        renewed_subs: list[Subscription] = []
+        errors: list[str] = []
+        total_piastres = 0
+
+        # Verify collector exists
+        collector_res = await self.db.execute(
+            select(User).where(User.id == collected_by, User.is_active == True).limit(1)
+        )
+        collector = collector_res.scalars().first()
+        if not collector:
+            raise ValueError("العامل المحدد غير موجود أو غير نشط")
+
+        for sub_id in subscription_ids:
+            old_sub = await self.subscription_repo.get_by_id(sub_id)
+            if not old_sub:
+                errors.append(f"الاشتراك #{sub_id} غير موجود")
+                continue
+            if old_sub.status not in (SubscriptionStatus.ACTIVE, SubscriptionStatus.EXPIRED):
+                errors.append(f"الاشتراك #{sub_id} بحالة '{old_sub.status.value}' ولا يمكن تجديده")
+                continue
+
+            # Check if this old_sub has ALREADY been renewed by an active/pending subscription
+            already_renewed = await self.db.execute(
+                select(Subscription.id).where(
+                    Subscription.previous_subscription_id == old_sub.id,
+                    Subscription.status.in_((SubscriptionStatus.ACTIVE, SubscriptionStatus.PENDING))
+                ).limit(1)
+            )
+            if already_renewed.scalar():
+                errors.append(f"الاشتراك #{sub_id} (المشترك: {old_sub.plate_number}) تم تجديده بالفعل باشتراك لاحق")
+                continue
+
+            plan = await self.plan_repo.get_by_id(old_sub.plan_id)
+            if not plan:
+                errors.append(f"باقة الاشتراك #{sub_id} غير موجودة")
+                continue
+
+            # Calculate dates
+            if start_mode == "today":
+                new_start = today
+            else:
+                # Auto mode: continue after end_date if in future/today, or today if expired
+                if old_sub.end_date >= today:
+                    new_start = old_sub.end_date + timedelta(days=1)
+                else:
+                    new_start = today
+
+            last_day_num = calendar.monthrange(new_start.year, new_start.month)[1]
+            new_end = date(new_start.year, new_start.month, last_day_num)
+            new_status = SubscriptionStatus.ACTIVE if new_start <= today else SubscriptionStatus.PENDING
+
+            # Card assignment
+            card = None
+            if old_sub.card_id:
+                card_res = await self.db.execute(
+                    select(ParkingCard).where(ParkingCard.id == old_sub.card_id).limit(1)
+                )
+                card = card_res.scalars().first()
+
+            amount_piastres = plan.price_piastres
+            now = datetime.utcnow()
+
+            new_sub = await self.subscription_repo.create(
+                subscriber_id=old_sub.subscriber_id,
+                plan_id=plan.id,
+                card_id=old_sub.card_id,
+                plate_number=old_sub.plate_number,
+                start_date=new_start,
+                end_date=new_end,
+                status=new_status,
+                amount_paid_piastres=amount_piastres,
+                plan_price_snapshot=plan.price_piastres,
+                paid_at=now,
+                collected_by=collected_by,
+                renewal_count=old_sub.renewal_count + 1,
+                previous_subscription_id=old_sub.id,
+                notes=notes or f"تجديد جماعي بواسطة {collector.full_name or collector.username}",
+            )
+
+            if new_status == SubscriptionStatus.ACTIVE:
+                if old_sub.status == SubscriptionStatus.ACTIVE:
+                    await self.subscription_repo.update_fields(
+                        old_sub,
+                        status=SubscriptionStatus.EXPIRED,
+                        ended_at=now,
+                    )
+                if card:
+                    card.status = CardStatus.IN_USE
+                    if self.card_service:
+                        await self.card_service.set_status(card, CardStatus.IN_USE)
+
+            total_piastres += amount_piastres
+            renewed_subs.append(new_sub)
+
+        await self.db.commit()
+
+        if self.audit_service and renewed_subs:
+            await self.audit_service.log(
+                actor_id=admin_id,
+                action="SUBSCRIPTIONS_BULK_RENEWED",
+                entity_type="subscription",
+                entity_id=0,
+                before={"requested_count": len(subscription_ids)},
+                after={
+                    "renewed_count": len(renewed_subs),
+                    "collector_id": collected_by,
+                    "total_piastres": total_piastres,
+                },
+            )
+
+        return renewed_subs, total_piastres, errors
 
     async def cancel_subscription(
         self,

@@ -16,7 +16,9 @@
   {% if long_stay_count > 0 %}
   <div class="bg-amber-950/60 border border-amber-500/50 rounded-xl p-4 flex items-center justify-between text-amber-200">
     <a href="/ui/admin/sessions?status=ACTIVE&long_stay=true" class="font-medium hover:underline flex items-center gap-2">
-      <span class="text-xl">⚠️</span>
+      <svg class="w-5 h-5 text-amber-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"></path>
+      </svg>
       <span>{{ t("admin.dashboard.long_stay_alert") }}: {{ long_stay_count | to_arabic_indic }}</span>
     </a>
     <a href="/ui/admin/sessions?status=ACTIVE&long_stay=true" class="text-xs bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-lg transition font-bold">عرض</a>
@@ -27,7 +29,9 @@
   {% if overdue_shift_count > 0 %}
   <div class="bg-red-950/60 border border-red-500/50 rounded-xl p-4 flex items-center justify-between text-red-200">
     <a href="/ui/admin/shifts?status=open&overdue=true" class="font-medium hover:underline flex items-center gap-2">
-      <span class="text-xl">⏰</span>
+      <svg class="w-5 h-5 text-red-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+      </svg>
       <span>{{ t("admin.dashboard.overdue_shift_alert") }}: {{ overdue_shift_count | to_arabic_indic }}</span>
     </a>
     <a href="/ui/admin/shifts?status=open&overdue=true" class="text-xs bg-red-600 hover:bg-red-500 text-white px-3 py-1.5 rounded-lg transition font-bold">عرض</a>
@@ -76,15 +80,19 @@
   <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl shadow overflow-hidden">
     <div class="p-4 border-b border-gray-700 flex items-center justify-between">
       <div class="flex items-center gap-2">
-        <span class="text-xl">⏱️</span>
+        <svg class="w-5 h-5 text-indigo-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+        </svg>
         <h2 class="font-bold text-white text-base">ورديات اليوم</h2>
         <span class="bg-indigo-900/60 text-indigo-300 border border-indigo-700/50 text-xs px-2.5 py-0.5 rounded-full font-bold">
           {{ today_shifts | length | to_arabic_indic }}
         </span>
       </div>
-      <a href="/ui/admin/shifts" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium transition flex items-center gap-1">
+      <a href="/ui/admin/shifts" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium transition flex items-center gap-1 group">
         <span>عرض كافة الورديات</span>
-        <span>←</span>
+        <svg class="w-4 h-4 transition-transform group-hover:-translate-x-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18"></path>
+        </svg>
       </a>
     </div>
     <div class="overflow-x-auto">
@@ -143,9 +151,11 @@
           </tr>
           {% else %}
           <tr>
-            <td colspan="6" class="p-6 text-center text-gray-400">
+            <td colspan="6" class="p-8 text-center text-gray-400">
               <div class="flex flex-col items-center justify-center gap-2">
-                <span class="text-2xl">⏳</span>
+                <svg class="w-8 h-8 text-gray-600 mb-1" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
                 <span>لا توجد ورديات مسجلة اليوم حتى الآن</span>
               </div>
             </td>

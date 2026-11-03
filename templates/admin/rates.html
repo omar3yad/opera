@@ -20,12 +20,16 @@
         data-min-charge="{{ rules[0].minimum_charge / 100 }}" data-lost-penalty="{{ rules[0].lost_card_penalty / 100 }}"
         onclick="handleEditBtnClick(this)"
         class="bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-4 py-2 rounded-lg text-sm transition flex items-center gap-2 shadow-lg shadow-emerald-600/30 cursor-pointer">
-        <span>✏️</span>
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round"
+            d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10">
+          </path>
+        </svg>
         <span>تعديل التسعيرة الحالية</span>
       </button>
       {% endif %}
       <!-- <button id="toggle-new-rate-btn" class="bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-4 py-2 rounded-lg text-sm transition flex items-center gap-2 shadow-lg shadow-indigo-600/30 cursor-pointer">
-        <span>➕</span>
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"></path></svg>
         <span>{{ t("admin.rates.create") }}</span>
       </button> -->
     </div>
@@ -39,11 +43,19 @@
     class="hidden bg-gray-800/95 border border-emerald-500/50 rounded-xl p-6 shadow-2xl backdrop-blur-sm">
     <div class="flex items-center justify-between border-b border-gray-700/80 pb-3 mb-4">
       <h2 class="text-base font-bold text-white flex items-center gap-2">
-        <span class="text-emerald-400">✏️</span>
+        <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round"
+            d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10">
+          </path>
+        </svg>
         <span id="edit-modal-title">تعديل التسعيرة</span>
       </h2>
-      <button type="button" onclick="closeEditModal()"
-        class="text-gray-400 hover:text-white text-lg cursor-pointer">✕</button>
+      <button type="button" onclick="closeEditModal()" class="text-gray-400 hover:text-white p-1 rounded-lg transition"
+        title="إغلاق">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
     </div>
 
     <div id="edit-form-error-msg"
@@ -100,7 +112,7 @@
 
         <!-- Lost Card Penalty (EGP) -->
         <div>
-          <label class="block text-xs font-medium text-gray-300 mb-1">غرامة الكارت المفقود (ج.م)</label>
+          <label class="block text-xs font-medium text-gray-300 mb-1">غرامة الكرت المفقود (ج.م)</label>
           <input type="number" id="edit-rate-lost-penalty" step="0.01" min="0"
             class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 non-negative">
         </div>
@@ -111,7 +123,9 @@
           class="bg-gray-700 hover:bg-gray-600 text-gray-300 px-4 py-2 rounded-lg text-sm transition cursor-pointer">إلغاء</button>
         <button type="submit" id="save-edit-rate-btn"
           class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-6 py-2 rounded-lg text-sm transition shadow-lg shadow-emerald-600/30 flex items-center gap-2 cursor-pointer">
-          <span>💾</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"></path>
+          </svg>
           <span>حفظ التعديلات</span>
         </button>
       </div>
@@ -123,11 +137,17 @@
     class="hidden bg-gray-800/95 border border-indigo-500/40 rounded-xl p-6 shadow-2xl backdrop-blur-sm">
     <div class="flex items-center justify-between border-b border-gray-700/80 pb-3 mb-4">
       <h2 class="text-base font-bold text-white flex items-center gap-2">
-        <span class="text-indigo-400">➕</span>
+        <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"></path>
+        </svg>
         <span>{{ t("admin.rates.create") }}</span>
       </h2>
       <button type="button" onclick="document.getElementById('new-rate-container').classList.add('hidden')"
-        class="text-gray-400 hover:text-white text-lg cursor-pointer">✕</button>
+        class="text-gray-400 hover:text-white p-1 rounded-lg transition" title="إغلاق">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
     </div>
 
     <div id="form-error-msg"
@@ -182,7 +202,7 @@
 
         <!-- Lost Card Penalty (EGP) -->
         <div>
-          <label class="block text-xs font-medium text-gray-300 mb-1">غرامة الكارت المفقود (ج.م)</label>
+          <label class="block text-xs font-medium text-gray-300 mb-1">غرامة الكرت المفقود (ج.م)</label>
           <input type="number" id="rate-lost-penalty" step="0.01" min="0" value="50.00"
             class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500 non-negative">
         </div>
@@ -272,7 +292,11 @@
                   data-min-charge="{{ r.minimum_charge / 100 }}" data-lost-penalty="{{ r.lost_card_penalty / 100 }}"
                   onclick="handleEditBtnClick(this)"
                   class="edit-action-btn bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs px-2.5 py-1 rounded transition flex items-center gap-1 shadow cursor-pointer">
-                  <span>✏️</span>
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10">
+                    </path>
+                  </svg>
                   <span>تعديل</span>
                 </button>
                 <button onclick="activateRule({{ r.id }})"
@@ -611,7 +635,9 @@
                     data-lost-penalty="${lostPenaltyVal}"
                     onclick="handleEditBtnClick(this)"
                     class="edit-action-btn bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs px-2.5 py-1 rounded transition flex items-center gap-1 shadow cursor-pointer">
-              <span>✏️</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10"></path>
+              </svg>
               <span>تعديل</span>
             </button>
             <button onclick="activateRule(${r.id})" class="activate-btn bg-indigo-600 hover:bg-indigo-500 text-white text-xs px-2.5 py-1 rounded transition cursor-pointer">

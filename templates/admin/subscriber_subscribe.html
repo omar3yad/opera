@@ -17,8 +17,11 @@
     <!-- 2-Step Progress Indicator -->
     <div class="grid grid-cols-2 gap-3 text-xs font-semibold">
         <div class="bg-gray-850 border border-gray-800 text-gray-400 rounded-xl p-3 flex items-center gap-2">
-            <span
-                class="w-6 h-6 rounded-full bg-emerald-700 text-white flex items-center justify-center font-bold text-xs">✓</span>
+            <span class="w-6 h-6 rounded-full bg-emerald-700 text-white flex items-center justify-center text-xs">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"></path>
+                </svg>
+            </span>
             <span>الخطوة الأولى: بيانات العميل واللوحة (مكتملة)</span>
         </div>
         <div
@@ -52,7 +55,7 @@
                 <label class="block text-sm font-semibold text-gray-300 mb-1.5">باقة الاشتراك</label>
                 <select id="subPlanSelect" onchange="onPlanSelected()"
                     class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-indigo-500">
-                    <option value="" data-duration="30" data-price="">✨ اشتراك مخصص (تحديد السعر يدوياً)</option>
+                    <option value="" data-duration="30" data-price="">اشتراك مخصص (تحديد السعر يدوياً)</option>
                     {% for plan in plans %}
                     <option value="{{ plan.id }}" data-duration="{{ plan.duration_days }}"
                         data-price="{{ plan.price_piastres / 100.0 }}" {% if latest_plan_id and plan.id==latest_plan_id
@@ -117,7 +120,11 @@
             <div id="endPreviewBox"
                 class="bg-indigo-950/40 border border-indigo-800/60 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                 <div class="flex items-center gap-2 text-indigo-200">
-                    <span>💡</span>
+                    <svg class="w-4 h-4 text-indigo-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M12 18v-5.25m0 0a6.01 6.01 0 001.5-.189m-1.5.189a6.01 6.01 0 01-1.5-.189m3.75 7.478a12.06 12.06 0 01-4.5 0m3.75 2.383a14.406 14.406 0 01-3 0M14.25 18v-.192c0-.983.658-1.823 1.508-2.316a7.5 7.5 0 10-7.516 0c.85.493 1.509 1.333 1.509 2.316V18">
+                        </path>
+                    </svg>
                     <span>ينتهي الاشتراك في <strong>آخر يوم من الشهر</strong> (<span
                             id="previewMonthText">—</span>)</span>
                 </div>

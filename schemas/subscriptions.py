@@ -135,6 +135,13 @@ class SubscriptionCancel(BaseModel):
     cancel_reason: str | None = None
 
 
+class BulkRenewRequest(BaseModel):
+    subscription_ids: list[int] = Field(min_length=1)
+    collected_by: int = Field(gt=0)
+    start_mode: str = Field("auto", pattern="^(auto|today)$")
+    notes: str | None = None
+
+
 # ==========================================
 # Subscriber Schemas
 # ==========================================
@@ -177,6 +184,7 @@ __all__ = [
     "SubscriptionRenew",
     "SubscriptionUpdate",
     "SubscriptionCancel",
+    "BulkRenewRequest",
     "SubscriptionResponse",
 ]
 

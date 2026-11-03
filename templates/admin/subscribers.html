@@ -6,18 +6,22 @@
 <div class="space-y-6">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-bold text-white">{{ t("subscriptions.subscriber.title") if t is defined else "المشتركين" }}</h1>
+            <h1 class="text-2xl font-bold text-white">{{ t("subscriptions.subscriber.title") if t is defined else
+                "المشتركين" }}</h1>
             <p class="text-sm text-gray-400 mt-1">إدارة المشتركين وباقاتهم وسجلات اشتراكاتهم</p>
         </div>
         <a href="/ui/admin/subscribers/new"
             class="bg-green-600 hover:bg-green-500 text-white font-medium px-4 py-2 rounded-lg transition flex items-center gap-2 justify-center">
-            <span>➕</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"></path>
+            </svg>
             <span>إضافة مشترك جديد</span>
         </a>
     </div>
 
     <div class="bg-gray-900 border border-gray-800 rounded-xl p-4 shadow-sm">
-        <form id="subscribersFilterForm" method="GET" action="/ui/admin/subscribers" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
+        <form id="subscribersFilterForm" method="GET" action="/ui/admin/subscribers"
+            class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
             {% if expiring_days %}
             <input type="hidden" name="expiring_days" value="{{ expiring_days }}">
             {% endif %}
@@ -26,10 +30,11 @@
                     class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3.5 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500">
             </div>
             <div class="relative">
-                <div style="position: absolute; right: 12px; top: 0; bottom: 0; display: flex; align-items: center; pointer-events: none;">
+                <div
+                    style="position: absolute; right: 12px; top: 0; bottom: 0; display: flex; align-items: center; pointer-events: none;">
                     <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <rect x="2" y="5" width="20" height="14" rx="2" stroke-width="1.8"/>
-                        <line x1="2" y1="10" x2="22" y2="10" stroke-width="1.8"/>
+                        <rect x="2" y="5" width="20" height="14" rx="2" stroke-width="1.8" />
+                        <line x1="2" y1="10" x2="22" y2="10" stroke-width="1.8" />
                     </svg>
                 </div>
                 <input type="text" name="card_code" value="{{ card_code }}" placeholder="كود / رقم الكارت..."
@@ -37,28 +42,34 @@
                     class="w-full bg-gray-800 border border-gray-700 rounded-lg py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 font-mono">
             </div>
             <div>
-                <select name="status" onchange="this.form.submit()" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3.5 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
+                <select name="status" onchange="this.form.submit()"
+                    class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3.5 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
                     <option value="">كل الحالات</option>
-                    <option value="active" {% if status == 'active' %}selected{% endif %}>نشط</option>
-                    <option value="expiring" {% if status == 'expiring' or expiring_days %}selected{% endif %}>ينتهي قريباً</option>
-                    <option value="expired" {% if status == 'expired' %}selected{% endif %}>منتهي</option>
-                    <option value="cancelled" {% if status == 'cancelled' %}selected{% endif %}>ملغي</option>
-                    <option value="no_subscription" {% if status == 'no_subscription' %}selected{% endif %}>بدون اشتراك</option>
+                    <option value="active" {% if status=='active' %}selected{% endif %}>نشط</option>
+                    <option value="expiring" {% if status=='expiring' or expiring_days %}selected{% endif %}>ينتهي
+                        قريباً</option>
+                    <option value="expired" {% if status=='expired' %}selected{% endif %}>منتهي</option>
+                    <option value="cancelled" {% if status=='cancelled' %}selected{% endif %}>ملغي</option>
+                    <option value="no_subscription" {% if status=='no_subscription' %}selected{% endif %}>بدون اشتراك
+                    </option>
                 </select>
             </div>
             <div>
-                <select name="plan_id" onchange="this.form.submit()" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3.5 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
+                <select name="plan_id" onchange="this.form.submit()"
+                    class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3.5 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
                     <option value="">كل الباقات</option>
                     {% for p in plans %}
-                    <option value="{{ p.id }}" {% if plan_id == p.id %}selected{% endif %}>{{ p.label }}</option>
+                    <option value="{{ p.id }}" {% if plan_id==p.id %}selected{% endif %}>{{ p.label }}</option>
                     {% endfor %}
                 </select>
             </div>
             <div class="flex gap-2">
-                <button type="submit" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-lg px-4 py-2 transition">
+                <button type="submit"
+                    class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-lg px-4 py-2 transition">
                     تصفية
                 </button>
-                <a href="/ui/admin/subscribers" class="bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm font-medium rounded-lg px-3 py-2 flex items-center justify-center transition">
+                <a href="/ui/admin/subscribers"
+                    class="bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm font-medium rounded-lg px-3 py-2 flex items-center justify-center transition">
                     إعادة تعيين
                 </a>
             </div>
@@ -66,8 +77,10 @@
     </div>
 
     <div class="flex items-center justify-between text-xs text-gray-400 px-1">
-        <span>إجمالي النتائج: <strong class="text-white font-mono font-bold">{{ total | to_arabic_indic }}</strong></span>
-        <span>الصفحة <strong class="text-white font-mono">{{ page | to_arabic_indic }}</strong> من <strong class="text-white font-mono">{{ total_pages | to_arabic_indic }}</strong></span>
+        <span>إجمالي النتائج: <strong class="text-white font-mono font-bold">{{ total | to_arabic_indic
+                }}</strong></span>
+        <span>الصفحة <strong class="text-white font-mono">{{ page | to_arabic_indic }}</strong> من <strong
+                class="text-white font-mono">{{ total_pages | to_arabic_indic }}</strong></span>
     </div>
 
     <div class="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden shadow-sm">
@@ -91,17 +104,28 @@
                     <tr onclick="window.location.href='/ui/admin/subscribers/{{ sub.id }}'"
                         class="hover:bg-gray-800/50 cursor-pointer transition">
                         <td class="p-4 font-bold text-white flex items-center gap-2">
-                            <span>👤</span>
+                            <div
+                                class="w-7 h-7 rounded-full bg-gray-800 flex items-center justify-center text-gray-400 shrink-0">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"
+                                    viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                        d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z">
+                                    </path>
+                                </svg>
+                            </div>
                             <span>{{ sub.full_name }}</span>
                         </td>
                         <td class="p-4 font-mono font-semibold text-indigo-300">{{ sub.plate_number }}</td>
                         <td class="p-4">
-                            {% set cc = sub.card_code or (sub.active_subscription.card_code if sub.active_subscription else None) %}
+                            {% set cc = sub.card_code or (sub.active_subscription.card_code if sub.active_subscription
+                            else None) %}
                             {% if cc %}
-                            <span class="inline-flex items-center gap-1.5 font-mono font-bold text-amber-300 bg-amber-950/40 border border-amber-800/50 px-2.5 py-0.5 rounded-lg text-xs">
-                                <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <rect x="2" y="5" width="20" height="14" rx="2" stroke-width="1.8"/>
-                                    <line x1="2" y1="10" x2="22" y2="10" stroke-width="1.8"/>
+                            <span
+                                class="inline-flex items-center gap-1.5 font-mono font-bold text-amber-300 bg-amber-950/40 border border-amber-800/50 px-2.5 py-0.5 rounded-lg text-xs border-gray-700"">
+                                <svg class=" w-4 h-4 text-amber-400" fill="none" stroke="currentColor"
+                                viewBox="0 0 24 24">
+                                <rect x="2" y="5" width="20" height="14" rx="2" stroke-width="1.8" />
+                                <line x1="2" y1="10" x2="22" y2="10" stroke-width="1.8" />
                                 </svg>
                                 <span>{{ cc }}</span>
                             </span>
@@ -119,29 +143,35 @@
                         </td>
                         <td class="p-4">
                             {% if sub.active_subscription %}
-                                {% if sub.active_subscription.status.value == 'ACTIVE' %}
-                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-900/60 text-emerald-300 border border-emerald-700/50">
-                                    نشط
-                                </span>
-                                {% elif sub.active_subscription.status.value == 'EXPIRED' %}
-                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-900/60 text-red-300 border border-red-700/50">
-                                    منتهي
-                                </span>
-                                {% elif sub.active_subscription.status.value == 'PENDING' %}
-                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-700/50">
-                                    معلق
-                                </span>
-                                {% elif sub.active_subscription.status.value == 'CANCELLED' %}
-                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-800 text-gray-400 border border-gray-700">
-                                    ملغي
-                                </span>
-                                {% else %}
-                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-800 text-gray-400 border border-gray-700">
-                                    {{ sub.active_subscription.status.value }}
-                                </span>
-                                {% endif %}
+                            {% if sub.active_subscription.status.value == 'ACTIVE' %}
+                            <span
+                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-900/60 text-emerald-300 border border-emerald-700/50">
+                                نشط
+                            </span>
+                            {% elif sub.active_subscription.status.value == 'EXPIRED' %}
+                            <span
+                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-900/60 text-red-300 border border-red-700/50">
+                                منتهي
+                            </span>
+                            {% elif sub.active_subscription.status.value == 'PENDING' %}
+                            <span
+                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-700/50">
+                                معلق
+                            </span>
+                            {% elif sub.active_subscription.status.value == 'CANCELLED' %}
+                            <span
+                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-800 text-gray-400 border border-gray-700">
+                                ملغي
+                            </span>
                             {% else %}
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-800 text-gray-500 border border-gray-700">
+                            <span
+                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-800 text-gray-400 border border-gray-700">
+                                {{ sub.active_subscription.status.value }}
+                            </span>
+                            {% endif %}
+                            {% else %}
+                            <span
+                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-800 text-gray-500 border border-gray-700">
                                 بدون اشتراك
                             </span>
                             {% endif %}
@@ -156,21 +186,23 @@
                         <td class="p-4 font-medium">
                             {% if sub.active_subscription and sub.active_subscription.end_date %}
                             {% set rem = sub.active_subscription.end_date | days_remaining %}
-                            <span class="{% if rem <= 0 %}text-red-400 font-bold{% elif rem <= 7 %}text-amber-400{% else %}text-green-400{% endif %}">
-                                {% if rem <= 0 %}
-                                منتهي
-                                {% else %}
-                                {{ rem }} يوم
-                                {% endif %}
-                            </span>
-                            {% else %}
-                            <span class="text-gray-600">—</span>
-                            {% endif %}
+                            <span
+                                class="{% if rem <= 0 %}text-red-400 font-bold{% elif rem <= 7 %}text-amber-400{% else %}text-green-400{% endif %}">
+                                {% if rem <= 0 %} منتهي {% else %} {{ rem }} يوم {% endif %} </span>
+                                    {% else %}
+                                    <span class="text-gray-600">—</span>
+                                    {% endif %}
                         </td>
                         <td class="p-4 text-center" onclick="event.stopPropagation()">
-                            <button type="button" data-id="{{ sub.id }}" data-name="{{ sub.full_name }}" onclick="deleteSubscriberBtn(this)"
+                            <button type="button" data-id="{{ sub.id }}" data-name="{{ sub.full_name }}"
+                                onclick="deleteSubscriberBtn(this)"
                                 class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-red-600/20 text-red-400 hover:bg-red-600 hover:text-white border border-red-500/30 transition">
-                                <span>🗑️</span>
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"
+                                    viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                        d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0">
+                                    </path>
+                                </svg>
                                 <span>حذف</span>
                             </button>
                         </td>
@@ -199,43 +231,42 @@
 
             <span class="text-gray-400">{{ page | to_arabic_indic }} / {{ total_pages | to_arabic_indic }}</span>
 
-            {% if page < total_pages %}
-            <a href="/ui/admin/subscribers?page={{ page + 1 }}&size={{ size }}{% if search %}&search={{ search }}{% endif %}{% if card_code %}&card_code={{ card_code }}{% endif %}{% if status %}&status={{ status }}{% endif %}{% if plan_id %}&plan_id={{ plan_id }}{% endif %}{% if expiring_days %}&expiring_days={{ expiring_days }}{% endif %}"
+            {% if page < total_pages %} <a
+                href="/ui/admin/subscribers?page={{ page + 1 }}&size={{ size }}{% if search %}&search={{ search }}{% endif %}{% if card_code %}&card_code={{ card_code }}{% endif %}{% if status %}&status={{ status }}{% endif %}{% if plan_id %}&plan_id={{ plan_id }}{% endif %}{% if expiring_days %}&expiring_days={{ expiring_days }}{% endif %}"
                 class="bg-gray-800 hover:bg-gray-700 text-white px-3 py-1.5 rounded-lg transition">
                 التالي
-            </a>
-            {% else %}
-            <span class="text-gray-600 px-3 py-1.5">التالي</span>
-            {% endif %}
+                </a>
+                {% else %}
+                <span class="text-gray-600 px-3 py-1.5">التالي</span>
+                {% endif %}
         </div>
         {% endif %}
     </div>
 </div>
 
 <script>
-async function deleteSubscriberBtn(btn) {
-    const subscriberId = btn.getAttribute('data-id');
-    const name = btn.getAttribute('data-name');
-    if (!confirm(`هل أنت متأكد من حذف المشترك "${name}" نهائياً وجميع اشتراكاته؟`)) {
-        return;
-    }
-    try {
-        const res = await fetch(`/api/v1/subscriptions/subscribers/${subscriberId}`, {
-            method: 'DELETE',
-            headers: {
-                'Content-Type': 'application/json',
-            }
-        });
-        if (res.ok || res.status === 204) {
-            window.location.reload();
-        } else {
-            const data = await res.json().catch(() => ({}));
-            alert(data.detail || 'حدث خطأ أثناء حذف المشترك');
+    async function deleteSubscriberBtn(btn) {
+        const subscriberId = btn.getAttribute('data-id');
+        const name = btn.getAttribute('data-name');
+        if (!confirm(`هل أنت متأكد من حذف المشترك "${name}" نهائياً وجميع اشتراكاته؟`)) {
+            return;
         }
-    } catch (err) {
-        alert('حدث خطأ في الاتصال بالسيرفر');
+        try {
+            const res = await fetch(`/api/v1/subscriptions/subscribers/${subscriberId}`, {
+                method: 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            });
+            if (res.ok || res.status === 204) {
+                window.location.reload();
+            } else {
+                const data = await res.json().catch(() => ({}));
+                alert(data.detail || 'حدث خطأ أثناء حذف المشترك');
+            }
+        } catch (err) {
+            alert('حدث خطأ في الاتصال بالسيرفر');
+        }
     }
-}
 </script>
 {% endblock %}
-
