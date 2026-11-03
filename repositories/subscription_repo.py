@@ -46,6 +46,17 @@ class SubscriptionRepository:
         )
         return result.scalars().first()
 
+    async def get_latest_for_subscriber(
+        self, subscriber_id: int
+    ) -> Subscription | None:
+        result = await self.db.execute(
+            select(Subscription)
+            .where(Subscription.subscriber_id == subscriber_id)
+            .order_by(Subscription.end_date.desc(), Subscription.id.desc())
+            .limit(1)
+        )
+        return result.scalars().first()
+
     async def get_all_by_subscriber(
         self, subscriber_id: int
     ) -> list[Subscription]:
@@ -181,6 +192,7 @@ class SubscriptionRepository:
         self,
         status: SubscriptionStatus | None = None,
         plan_id: int | None = None,
+        card_code: str | None = None,
         page: int = 1,
         size: int = 20,
     ) -> tuple[list[Subscription], int]:
@@ -192,6 +204,14 @@ class SubscriptionRepository:
         if plan_id is not None:
             query = query.where(Subscription.plan_id == plan_id)
             count_query = count_query.where(Subscription.plan_id == plan_id)
+        if card_code and card_code.strip():
+            code_pattern = f"%{card_code.strip()}%"
+            card_subquery = (
+                select(ParkingCard.id)
+                .where(ParkingCard.card_code.ilike(code_pattern))
+            )
+            query = query.where(Subscription.card_id.in_(card_subquery))
+            count_query = count_query.where(Subscription.card_id.in_(card_subquery))
 
         count_res = await self.db.execute(count_query)
         total = count_res.scalar_one()

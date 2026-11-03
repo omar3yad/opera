@@ -308,7 +308,7 @@ async def admin_override_close_session(
 
     return {
         "success": True,
-        "message": "تم إغلاق الجلسة وتحرير الكرت بنجاح",
+        "message": "تم إغلاق الجلسة وتحرير الكارت بنجاح",
         "data": {
             "session_id": session.id,
             "card_code": session.card_code,

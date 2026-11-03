@@ -1,6 +1,6 @@
 import asyncio
 from datetime import date, datetime, timedelta
-from sqlalchemy import select, func
+from sqlalchemy import select, update, func, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.subscription import Subscription, SubscriptionStatus
@@ -107,12 +107,12 @@ class SubscriptionService:
             )
             card = result.scalars().first()
         else:
-            raise CardNotFoundError("يجب إدخال كود الكرت")
+            raise CardNotFoundError("يجب إدخال كود الكارت")
 
         if card is None:
-            raise CardNotFoundError(f"الكرت رقم '{data.card_code or data.card_id}' غير موجود بالنظام")
+            raise CardNotFoundError(f"الكارت رقم '{data.card_code or data.card_id}' غير موجود بالنظام")
         if card.status != CardStatus.AVAILABLE:
-            raise CardNotAvailableError(f"الكرت رقم '{card.card_code}' غير متاح أو مستخدم بالفعل")
+            raise CardNotAvailableError(f"الكارت رقم '{card.card_code}' غير متاح أو مستخدم بالفعل")
 
         # Check subscriber existence
         sub_res = await self.db.execute(
@@ -150,7 +150,7 @@ class SubscriptionService:
             amount_paid_piastres=data.amount_paid_piastres,
             plan_price_snapshot=data.amount_paid_piastres if not data.plan_id else plan.price_piastres,
             paid_at=datetime.utcnow(),
-            collected_by=admin_id,
+            collected_by=data.collected_by if data.collected_by is not None else admin_id,
             renewal_count=0,
             previous_subscription_id=None,
             notes=data.notes,
@@ -184,12 +184,12 @@ class SubscriptionService:
     async def renew_subscription(
         self, subscription_id: int, data: SubscriptionRenew, admin_id: int
     ) -> Subscription:
-        """Renews an existing subscription, creating a new continuation record."""
+        """Renews an existing subscription (active or expired), creating a new continuation record."""
         old_sub = await self.subscription_repo.get_by_id(subscription_id)
         if old_sub is None:
             raise SubscriptionNotFoundError("Subscription not found")
-        if old_sub.status != SubscriptionStatus.ACTIVE:
-            raise SubscriptionNotActiveError("Only ACTIVE subscriptions can be renewed")
+        if old_sub.status not in (SubscriptionStatus.ACTIVE, SubscriptionStatus.EXPIRED):
+            raise SubscriptionNotActiveError("Only ACTIVE or EXPIRED subscriptions can be renewed")
 
         plan_id = data.plan_id if data.plan_id is not None else old_sub.plan_id
         plan = await self.plan_repo.get_by_id(plan_id)
@@ -215,6 +215,15 @@ class SubscriptionService:
 
         new_status = SubscriptionStatus.ACTIVE if new_start <= today else SubscriptionStatus.PENDING
 
+        # Ensure card is assigned and available
+        card = None
+        if old_sub.card_id:
+            card_res = await self.db.execute(
+                select(ParkingCard).where(ParkingCard.id == old_sub.card_id).limit(1)
+            )
+            card = card_res.scalars().first()
+            if card and card.status not in (CardStatus.AVAILABLE, CardStatus.IN_USE):
+                raise CardNotAvailableError(f"الكارت رقم '{card.card_code}' غير متاح حالياً")
 
         new_sub = await self.subscription_repo.create(
             subscriber_id=old_sub.subscriber_id,
@@ -227,18 +236,21 @@ class SubscriptionService:
             amount_paid_piastres=data.amount_paid_piastres,
             plan_price_snapshot=plan.price_piastres,
             paid_at=datetime.utcnow(),
-            collected_by=admin_id,
+            collected_by=data.collected_by if data.collected_by is not None else admin_id,
             renewal_count=old_sub.renewal_count + 1,
             previous_subscription_id=old_sub.id,
             notes=data.notes,
         )
 
         if new_status == SubscriptionStatus.ACTIVE:
-            await self.subscription_repo.update_fields(
-                old_sub,
-                status=SubscriptionStatus.EXPIRED,
-                ended_at=datetime.utcnow(),
-            )
+            if old_sub.status == SubscriptionStatus.ACTIVE:
+                await self.subscription_repo.update_fields(
+                    old_sub,
+                    status=SubscriptionStatus.EXPIRED,
+                    ended_at=datetime.utcnow(),
+                )
+            if card and self.card_service:
+                await self.card_service.set_status(card, CardStatus.IN_USE)
 
         await self.db.commit()
         await self.db.refresh(new_sub)
@@ -260,18 +272,19 @@ class SubscriptionService:
         cancel_reason: str | None,
         admin_id: int,
     ) -> Subscription:
-        """Cancels an active or pending subscription and frees the card."""
+        """Cancels an active, pending, or expired subscription and frees the card."""
         subscription = await self.subscription_repo.get_by_id(subscription_id)
         if subscription is None:
             raise SubscriptionNotFoundError("Subscription not found")
-        if subscription.status not in (SubscriptionStatus.ACTIVE, SubscriptionStatus.PENDING):
-            raise SubscriptionNotActiveError("Subscription is not active or pending")
+        if subscription.status not in (SubscriptionStatus.ACTIVE, SubscriptionStatus.PENDING, SubscriptionStatus.EXPIRED):
+            raise SubscriptionNotActiveError("Subscription is not active, pending, or expired")
 
         result = await self.db.execute(
             select(ParkingCard).where(ParkingCard.id == subscription.card_id).limit(1)
         )
         card = result.scalars().first()
 
+        old_status = subscription.status.value
         now = datetime.utcnow()
         await self.subscription_repo.update_fields(
             subscription,
@@ -280,8 +293,10 @@ class SubscriptionService:
             cancel_reason=cancel_reason,
         )
 
-        if card and self.card_service:
-            await self.card_service.set_status(card, CardStatus.AVAILABLE)
+        if card:
+            card.status = CardStatus.AVAILABLE
+            if self.card_service:
+                await self.card_service.set_status(card, CardStatus.AVAILABLE)
 
         await self.db.commit()
         await self.db.refresh(subscription)
@@ -292,7 +307,7 @@ class SubscriptionService:
                 action="SUBSCRIPTION_CANCELLED",
                 entity_type="subscription",
                 entity_id=subscription.id,
-                before={"status": "ACTIVE"},
+                before={"status": old_status},
                 after={"status": "CANCELLED", "cancel_reason": cancel_reason},
             )
         return subscription
@@ -356,6 +371,12 @@ class SubscriptionService:
             get_expired_unrenewed_count(),
         )
 
+        return SubscriptionDashboardStats(
+            active_subscriptions_count=active_cnt,
+            expiring_soon_count=expiring_cnt,
+            expired_unrenewed_count=unrenewed_cnt,
+        )
+
     async def delete_subscription(self, subscription_id: int, admin_id: int) -> None:
         """Deletes a subscription and frees any linked card back to AVAILABLE status."""
         sub = await self.subscription_repo.get_by_id(subscription_id)
@@ -378,6 +399,19 @@ class SubscriptionService:
             "start_date": str(sub.start_date),
             "end_date": str(sub.end_date),
         }
+
+        # Nullify references in any renewed subscription pointing to this one
+        await self.db.execute(
+            update(Subscription)
+            .where(Subscription.previous_subscription_id == subscription_id)
+            .values(previous_subscription_id=None)
+        )
+        # Nullify references in parking_sessions
+        await self.db.execute(
+            text("UPDATE parking_sessions SET subscription_id = NULL WHERE subscription_id = :sid"),
+            {"sid": subscription_id},
+        )
+        await self.db.flush()
 
         await self.db.delete(sub)
         await self.db.commit()

@@ -90,7 +90,7 @@ def session_status_label_filter(status: str | Any) -> str:
     labels = {
         "ACTIVE": "داخل",
         "COMPLETED": "خرج",
-        "LOST_CARD": "كرت مفقود",
+        "LOST_CARD": "كارت مفقود",
     }
     return labels.get(str(val), str(status) if status is not None else "")
 

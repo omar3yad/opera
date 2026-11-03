@@ -45,8 +45,10 @@
         <td>{{ data.summary.lost_card_sessions | to_arabic_indic }}</td>
         <td>{{ data.summary.active_sessions | to_arabic_indic }}</td>
         <td style="font-weight: bold;">{{ data.summary.computed_total_piastres | format_egp }} ج.م</td>
-        <td style="font-weight: bold;">{{ data.summary.closing_cash_piastres | format_egp if data.summary.closing_cash_piastres is not none else "—" }}</td>
-        <td style="font-weight: bold;">{{ data.summary.discrepancy_piastres | format_egp if data.summary.discrepancy_piastres is not none else "—" }}</td>
+        <td style="font-weight: bold;">{{ data.summary.closing_cash_piastres | format_egp if
+          data.summary.closing_cash_piastres is not none else "—" }}</td>
+        <td style="font-weight: bold;">{{ data.summary.discrepancy_piastres | format_egp if
+          data.summary.discrepancy_piastres is not none else "—" }}</td>
       </tr>
     </tbody>
   </table>
@@ -57,7 +59,7 @@
     <thead>
       <tr>
         <th>رقم الجلسة</th>
-        <th>كود الكرت</th>
+        <th>كود الكارت</th>
         <th>رقم اللوحة</th>
         <th>عامل الدخول</th>
         <th>عامل الخروج</th>

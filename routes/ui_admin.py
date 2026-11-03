@@ -1,4 +1,5 @@
 import asyncio
+import json
 from datetime import date
 from typing import Annotated, Literal, Optional
 
@@ -178,7 +179,7 @@ async def admin_shifts_page(
     end_date: _OptStr = Query(None),
     overdue: bool = Query(False),
     page: int = Query(1, ge=1),
-    size: int = Query(20, ge=1, le=100),
+    size: int = Query(30, ge=1, le=100),
     current_user: User = Depends(require_admin_ui),
     db: AsyncSession = Depends(get_db),
 ):
@@ -308,7 +309,7 @@ async def admin_sessions_page(
     plate_number: str | None = Query(None, max_length=30),
     long_stay: bool = Query(False),
     page: int = Query(1, ge=1),
-    size: int = Query(20, ge=1, le=100),
+    size: int = Query(30, ge=1, le=100),
     current_user: User = Depends(require_admin_ui),
     db: AsyncSession = Depends(get_db),
 ):
@@ -461,9 +462,9 @@ async def admin_revenue_report_page(
     )
 
     all_operators_res = await db.execute(
-        select(User).where(User.role == UserRole.OPERATOR)
+        select(User).where(User.is_active == True).order_by(User.full_name)
     )
-    all_operators = all_operators_res.scalars().all()
+    all_operators = list(all_operators_res.scalars().all())
 
     templates = request.app.state.templates
     return templates.TemplateResponse(
@@ -478,6 +479,8 @@ async def admin_revenue_report_page(
             "by_operator": by_operator,
             "daily": daily,
             "all_operators": all_operators,
+            "by_operator_json": json.dumps([m.model_dump() for m in by_operator]),
+            "all_operators_json": json.dumps([{"id": u.id, "name": u.full_name or u.username} for u in all_operators]),
         },
     )
 

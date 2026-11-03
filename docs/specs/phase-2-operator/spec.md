@@ -74,7 +74,7 @@
 
 **Acceptance Criteria:**
 - `GET /ui/operator/entry` renders a full-screen scan input: one large `<input>`
-  autofocused, labelled "امسح الكرت" in Arabic, with `inputmode="none"` so the
+  autofocused, labelled "امسح الكارت" in Arabic, with `inputmode="none"` so the
   software keyboard does not appear (the Sunmi hardware scanner injects text directly).
 - The input accepts the barcode value and auto-submits on receiving a carriage return
   (which the Sunmi scanner appends by default).
@@ -118,7 +118,7 @@
 
 **Acceptance Criteria:**
 - `GET /ui/operator/exit` renders an identical full-screen scan input to the entry
-  screen, labelled "امسح الكرت للخروج".
+  screen, labelled "امسح الكارت للخروج".
 - `POST /ui/operator/exit/lookup` calls `CardService.validate_for_exit(card_code)`
   then `PricingService.calculate(session)`.
 - The response renders `operator/exit_confirm.html` showing:
@@ -163,7 +163,7 @@
 > that I can charge the correct penalty and close the session.*
 
 **Acceptance Criteria:**
-- The dashboard has a third button: "كرت مفقود" styled distinctly (warning colour).
+- The dashboard has a third button: "كارت مفقود" styled distinctly (warning colour).
 - `GET /ui/operator/lost-card` renders a form with one field: plate number (required
   in this flow as the primary lookup since no card is available), plus an optional
   notes field.
@@ -178,7 +178,7 @@
   `PricingRule`.
 - The card's status is set to `lost`.
 - The session's `is_lost_card` is set to `TRUE`.
-- A penalty receipt is printed (distinct template, marked "كرت مفقود").
+- A penalty receipt is printed (distinct template, marked "كارت مفقود").
 - The action is recorded in `audit_logs` with action `LOST_CARD_RESOLVED`.
 
 ---
@@ -340,8 +340,8 @@ clause on update queries to prevent race conditions.
 | FR-RCPT-001 | Receipt template path: `templates/receipts/thermal.html`. It does NOT extend `base.html`. It is a standalone HTML file with only receipt content. |
 | FR-RCPT-002 | The receipt `<body>` has `style="width:58mm; font-family: 'Courier New', monospace; font-size:10pt; direction:rtl;"`. |
 | FR-RCPT-003 | `@media print` in `static/print.css` sets: `@page { size: 58mm auto; margin: 2mm; }` and `body { width: 58mm; }`. All other UI is `display:none !important`. |
-| FR-RCPT-004 | **Required fields on every receipt:** Garage name (`APP_NAME` from config), receipt type label ("إيصال وقوف سيارات" or "إيصال كرت مفقود"), ticket/session ID, card code, plate number (or "غير مسجل"), gate number, operator name, entry time (`DD/MM/YYYY HH:mm`), exit time, duration (Arabic string from `format_duration`), pricing rule label, amount charged (format: `٢٥٫٠٠ ج.م`), payment method ("نقداً"), and a footer line: "شكراً لزيارتكم". |
-| FR-RCPT-005 | Lost card receipts add two additional lines: "نوع الإيصال: كرت مفقود", "غرامة الكرت المفقود: XX.XX ج.م". |
+| FR-RCPT-004 | **Required fields on every receipt:** Garage name (`APP_NAME` from config), receipt type label ("إيصال وقوف سيارات" or "إيصال كارت مفقود"), ticket/session ID, card code, plate number (or "غير مسجل"), gate number, operator name, entry time (`DD/MM/YYYY HH:mm`), exit time, duration (Arabic string from `format_duration`), pricing rule label, amount charged (format: `٢٥٫٠٠ ج.م`), payment method ("نقداً"), and a footer line: "شكراً لزيارتكم". |
+| FR-RCPT-005 | Lost card receipts add two additional lines: "نوع الإيصال: كارت مفقود", "غرامة الكارت المفقود: XX.XX ج.م". |
 | FR-RCPT-006 | Amounts are formatted as Arabic-Indic numerals with two decimal places using a Jinja2 `format_egp` filter. Example: `2500` piastres → `"٢٥٫٠٠ ج.م"`. |
 | FR-RCPT-007 | A separator line is rendered as 32 dashes: `"--------------------------------"` (fits 58mm monospace width). |
 | FR-RCPT-008 | `window.print()` is called inside `<script>window.addEventListener('load', () => { window.print(); setTimeout(() => { window.location.href='/ui/operator/dashboard'; }, 2000); });</script>`. The 2000ms delay gives the print dialog time to appear before redirect. |
@@ -355,12 +355,12 @@ clause on update queries to prevent race conditions.
 
 | ID | Requirement |
 |---|---|
-| FR-UI-101 | `templates/operator/dashboard.html` — extends `base.html`. Two primary buttons: `[دخول]` and `[خروج]`, each `min-height: 120px`, `width: 50%`, inline-block, large Arabic label (`font-size: 1.5rem`). Third button `[كرت مفقود]` full-width below, `min-height: 60px`, amber/warning colour. |
+| FR-UI-101 | `templates/operator/dashboard.html` — extends `base.html`. Two primary buttons: `[دخول]` and `[خروج]`, each `min-height: 120px`, `width: 50%`, inline-block, large Arabic label (`font-size: 1.5rem`). Third button `[كارت مفقود]` full-width below, `min-height: 60px`, amber/warning colour. |
 | FR-UI-102 | `templates/operator/entry.html` — full-screen scan view: single centred `<input>` with label, autofocused, large border with pulse animation. No other interactive elements except a "رجوع" back link. |
 | FR-UI-103 | `templates/operator/entry_confirm.html` — success screen after entry: large green checkmark SVG (inline, no external request), card code in large monospace, entry time. Auto-redirect to dashboard after 3 seconds via `setTimeout`. |
 | FR-UI-104 | `templates/operator/exit_scan.html` — identical layout to `entry.html` but labelled for exit. |
 | FR-UI-105 | `templates/operator/exit_confirm.html` — shows all pricing details, duration, and total. The confirm button is `min-height: 64px`, full-width, green. A "إلغاء" cancel link returns to dashboard without closing the session. |
-| FR-UI-106 | `templates/operator/lost_card.html` — plate input form (required), notes field (optional), a prominent warning banner: "سيتم تطبيق غرامة الكرت المفقود". |
+| FR-UI-106 | `templates/operator/lost_card.html` — plate input form (required), notes field (optional), a prominent warning banner: "سيتم تطبيق غرامة الكارت المفقود". |
 | FR-UI-107 | `templates/operator/lost_card_confirm.html` — shows the session details found by plate, calculated penalty total, and a confirm button. |
 | FR-UI-108 | `templates/operator/shift_start.html` — form with one numeric field: "الكاش الافتتاحي (بالجنيه)" and a large "ابدأ الشيفت" button. |
 | FR-UI-109 | `templates/operator/shift_end.html` — shows computed session totals for the shift, one numeric input for closing cash, discrepancy preview (auto-computed via inline JS as the operator types), and a "أنهِ الشيفت" button. |
@@ -482,11 +482,11 @@ clause on update queries to prevent race conditions.
 
 | ID | Scenario | Expected Behaviour |
 |---|---|---|
-| EC-SCAN-001 | Operator scans a card that is already `in_use` (ACTIVE session exists) on the **entry** screen | `409` with code `CARD_ALREADY_ACTIVE`. Page shows: "الكرت ده جوه الجراج بالفعل". Entry is not created. Card is not touched. |
-| EC-SCAN-002 | Operator scans a card that is marked `lost` on the entry screen | `409` with code `CARD_NOT_AVAILABLE`. Page shows: "الكرت ده متعطل — تواصل مع الإدارة". |
+| EC-SCAN-001 | Operator scans a card that is already `in_use` (ACTIVE session exists) on the **entry** screen | `409` with code `CARD_ALREADY_ACTIVE`. Page shows: "الكارت ده جوه الجراج بالفعل". Entry is not created. Card is not touched. |
+| EC-SCAN-002 | Operator scans a card that is marked `lost` on the entry screen | `409` with code `CARD_NOT_AVAILABLE`. Page shows: "الكارت ده متعطل — تواصل مع الإدارة". |
 | EC-SCAN-003 | Operator scans a card that is marked `damaged` on the entry screen | `409` with code `CARD_NOT_AVAILABLE`. Same message as EC-SCAN-002. |
-| EC-SCAN-004 | Operator scans a `card_code` that does not exist in the `parking_cards` table | `404` with code `CARD_NOT_FOUND`. Page shows: "الكرت ده مش مسجل في النظام". |
-| EC-SCAN-005 | Operator scans an `available` card on the **exit** screen (no active session) | `404` with code `CARD_HAS_NO_ACTIVE_SESSION`. Page shows: "مفيش جلسة مفتوحة لهذا الكرت". |
+| EC-SCAN-004 | Operator scans a `card_code` that does not exist in the `parking_cards` table | `404` with code `CARD_NOT_FOUND`. Page shows: "الكارت ده مش مسجل في النظام". |
+| EC-SCAN-005 | Operator scans an `available` card on the **exit** screen (no active session) | `404` with code `CARD_HAS_NO_ACTIVE_SESSION`. Page shows: "مفيش جلسة مفتوحة لهذا الكارت". |
 | EC-SCAN-006 | Operator scans a `COMPLETED` session's card on the exit screen (card already freed) | Card will be `available`; falls through to EC-SCAN-005 behaviour. |
 | EC-SCAN-007 | Scanner injects barcode with leading/trailing whitespace or newline characters | `CardService.normalize_code` strips whitespace before lookup. The raw input is never logged or stored. |
 | EC-SCAN-008 | Scanner injects an empty string (scanner misfire) | `normalize_code` returns empty string → raises `InvalidBarcodeFormatError` → `422` with code `INVALID_BARCODE_FORMAT`. Page re-focuses input silently. |

@@ -5,7 +5,7 @@
 
 {% block content %}
 <div class="container mx-auto px-4 py-6 max-w-lg flex flex-col flex-grow">
-    
+
     {% if not shift %}
     <div class="bg-amber-600 text-white font-bold px-4 py-3 rounded-lg mb-6 shadow-md text-center">
         {{ t("operator.dashboard.no_shift_banner") }}
@@ -31,31 +31,39 @@
     <div class="flex flex-col gap-4 mb-6">
         <div class="flex gap-4">
             <a href="/ui/operator/entry"
-               class="flex-1 flex flex-col items-center justify-center bg-green-600 hover:bg-green-700 text-white rounded-xl shadow-lg transition duration-200 py-6 text-xl font-bold min-h-[120px] {% if not shift %}opacity-50 pointer-events-none{% endif %}"
-               {% if not shift %}tabindex="-1" aria-disabled="true"{% endif %}>
-                <svg class="w-8 h-8 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"></path>
+                class="flex-1 flex flex-col items-center justify-center bg-green-600 hover:bg-green-700 text-white rounded-xl shadow-lg transition duration-200 py-6 text-xl font-bold min-h-[120px] {% if not shift %}opacity-50 pointer-events-none{% endif %}"
+                {% if not shift %}tabindex="-1" aria-disabled="true" {% endif %}>
+                <svg class="w-8 h-8 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                    xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                        d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1">
+                    </path>
                 </svg>
                 {{ t("operator.dashboard.entry_button") }}
             </a>
-            
-            <a href="/ui/operator/exit" 
-               class="flex-1 flex flex-col items-center justify-center bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-lg transition duration-200 py-6 text-xl font-bold min-h-[120px] {% if not shift %}opacity-50 pointer-events-none{% endif %}"
-               {% if not shift %}tabindex="-1" aria-disabled="true"{% endif %}>
-                <svg class="w-8 h-8 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path>
+
+            <a href="/ui/operator/exit"
+                class="flex-1 flex flex-col items-center justify-center bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-lg transition duration-200 py-6 text-xl font-bold min-h-[120px] {% if not shift %}opacity-50 pointer-events-none{% endif %}"
+                {% if not shift %}tabindex="-1" aria-disabled="true" {% endif %}>
+                <svg class="w-8 h-8 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                    xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                        d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1">
+                    </path>
                 </svg>
                 {{ t("operator.dashboard.exit_button") }}
             </a>
         </div>
 
         <div>
-            <a href="/ui/operator/lost-card"
-               id="btn-lost-card"
-               class="w-full flex items-center justify-center bg-amber-600 hover:bg-amber-700 text-white rounded-xl shadow-lg transition duration-200 py-4 text-lg font-bold min-h-[64px] {% if not shift %}opacity-50 pointer-events-none{% endif %}"
-               {% if not shift %}tabindex="-1" aria-disabled="true"{% endif %}>
-                <svg class="w-6 h-6 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+            <a href="/ui/operator/lost-card" id="btn-lost-card"
+                class="w-full flex items-center justify-center bg-amber-600 hover:bg-amber-700 text-white rounded-xl shadow-lg transition duration-200 py-4 text-lg font-bold min-h-[64px] {% if not shift %}opacity-50 pointer-events-none{% endif %}"
+                {% if not shift %}tabindex="-1" aria-disabled="true" {% endif %}>
+                <svg class="w-6 h-6 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                    xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z">
+                    </path>
                 </svg>
                 {{ t("operator.dashboard.lost_card_button") }}
             </a>
@@ -64,11 +72,13 @@
 
     <div class="mt-auto mb-6">
         {% if shift %}
-        <a href="/ui/operator/shift/end" class="w-full flex items-center justify-center bg-red-600 hover:bg-red-700 text-white py-3 rounded-lg font-bold shadow-md transition duration-200">
+        <a href="/ui/operator/shift/end"
+            class="w-full flex items-center justify-center bg-red-600 hover:bg-red-700 text-white py-3 rounded-lg font-bold shadow-md transition duration-200">
             {{ t("operator.shift.end_button") }}
         </a>
         {% else %}
-        <a href="/ui/operator/shift/start" class="w-full flex items-center justify-center bg-green-600 hover:bg-green-700 text-white py-3 rounded-lg font-bold shadow-md transition duration-200">
+        <a href="/ui/operator/shift/start"
+            class="w-full flex items-center justify-center bg-green-600 hover:bg-green-700 text-white py-3 rounded-lg font-bold shadow-md transition duration-200">
             {{ t("operator.shift.start_button") }}
         </a>
         {% endif %}
@@ -80,7 +90,7 @@
         <table class="w-full text-right border-collapse">
             <thead>
                 <tr class="text-xs text-gray-500 border-b border-gray-700 bg-gray-900/50">
-                    <th class="p-3">رقم الكرت</th>
+                    <th class="p-3">رقم الكارت</th>
                     <th class="p-3">الدخول</th>
                     <th class="p-3">الخروج</th>
                     <th class="p-3">المبلغ</th>
@@ -93,16 +103,16 @@
                     <td class="p-3 text-xs text-gray-400">{{ s.entry_time | format_datetime }}</td>
                     <td class="p-3 text-xs text-gray-400">
                         {% if s.exit_time %}
-                            {{ s.exit_time | format_datetime }}
+                        {{ s.exit_time | format_datetime }}
                         {% else %}
-                            <span class="text-green-500 font-bold">داخل</span>
+                        <span class="text-green-500 font-bold">داخل</span>
                         {% endif %}
                     </td>
                     <td class="p-3 font-medium">
                         {% if s.amount_charged is not none %}
-                            {{ s.amount_charged | format_egp }}
+                        {{ s.amount_charged | format_egp }}
                         {% else %}
-                            —
+                        —
                         {% endif %}
                     </td>
                 </tr>

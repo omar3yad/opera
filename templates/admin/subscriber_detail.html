@@ -17,21 +17,43 @@
             <p class="text-sm text-gray-400 mt-1">تاريخ التسجيل: {{ subscriber.created_at | format_datetime }}</p>
         </div>
         <div class="flex items-center gap-3">
-            <a href="/ui/admin/subscribers" class="bg-gray-800 hover:bg-gray-700 text-gray-300 font-semibold px-4 py-2 rounded-xl transition text-sm">
+            <a href="/ui/admin/subscribers"
+                class="bg-gray-800 hover:bg-gray-700 text-gray-300 font-semibold px-4 py-2 rounded-xl transition text-sm">
                 العودة للقائمة
             </a>
-            <button type="button" data-id="{{ subscriber.id }}" data-name="{{ subscriber.full_name }}" onclick="deleteSubscriberDetailBtn(this)"
+            <!-- <button type="button" onclick="toggleEditSubscriber(true)"
+                class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-4 py-2 rounded-xl transition text-sm flex items-center gap-1.5 shadow-sm cursor-pointer">
+                <span>✏️</span>
+                <span>تعديل المشترك</span>
+            </button> -->
+            <button type="button" data-id="{{ subscriber.id }}" data-name="{{ subscriber.full_name }}"
+                onclick="deleteSubscriberDetailBtn(this)"
                 class="bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 font-bold px-4 py-2 rounded-xl transition text-sm flex items-center gap-1.5">
                 <span>🗑️</span>
                 <span>حذف المشترك</span>
             </button>
             {% if active_subscription %}
-            <a href="/ui/admin/subscribers/{{ subscriber.id }}/renew" class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-4 py-2 rounded-xl transition text-sm flex items-center gap-1.5">
+            <a href="/ui/admin/subscribers/{{ subscriber.id }}/renew"
+                class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-4 py-2 rounded-xl transition text-sm flex items-center gap-1.5 shadow-sm">
                 <span>🔄</span>
                 <span>تجديد الاشتراك</span>
             </a>
+            {% elif latest_subscription %}
+            <a href="/ui/admin/subscribers/{{ subscriber.id }}/renew"
+                class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-4 py-2 rounded-xl transition text-sm flex items-center gap-1.5 shadow-sm"
+                title="تجديد الاشتراك بالكارت السابق مباشرة">
+                <span>🔄</span>
+                <span>تجديد الاشتراك (كارت: {{ latest_card.card_code if latest_card else (latest_subscription.card_id or
+                    '—') }})</span>
+            </a>
+            <a href="/ui/admin/subscribers/{{ subscriber.id }}/subscribe"
+                class="bg-gray-800 hover:bg-gray-700 text-gray-300 font-semibold px-3 py-2 rounded-xl transition text-sm flex items-center gap-1.5">
+                <span>➕</span>
+                <span>كارت جديد</span>
+            </a>
             {% else %}
-            <a href="/ui/admin/subscribers/{{ subscriber.id }}/subscribe" class="bg-green-600 hover:bg-green-500 text-white font-bold px-4 py-2 rounded-xl transition text-sm flex items-center gap-1.5">
+            <a href="/ui/admin/subscribers/{{ subscriber.id }}/subscribe"
+                class="bg-green-600 hover:bg-green-500 text-white font-bold px-4 py-2 rounded-xl transition text-sm flex items-center gap-1.5">
                 <span>➕</span>
                 <span>اشتراك جديد</span>
             </a>
@@ -42,45 +64,123 @@
     <!-- Info Cards Grid -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         <!-- Subscriber Card -->
-        <div class="bg-gray-900 border border-gray-800 rounded-2xl p-6 shadow-sm">
-            <h2 class="text-base font-bold text-white mb-4 border-b border-gray-800 pb-3 flex items-center gap-2">
-                <span>📋</span>
-                <span>بيانات المشترك</span>
-            </h2>
-            <dl class="space-y-3 text-sm">
-                <div>
-                    <dt class="text-gray-400">الاسم الكامل</dt>
-                    <dd class="font-bold text-white text-base mt-0.5">{{ subscriber.full_name }}</dd>
+        <div id="subscriberCardContainer" class="bg-gray-900 border border-gray-800 rounded-2xl p-6 shadow-sm transition-all duration-200">
+            <!-- View Mode -->
+            <div id="subscriberViewMode">
+                <div class="flex items-center justify-between mb-4 border-b border-gray-800 pb-3">
+                    <h2 class="text-base font-bold text-white flex items-center gap-2">
+                        <span>📋</span>
+                        <span>بيانات المشترك</span>
+                    </h2>
+                    <button type="button" onclick="toggleEditSubscriber(true)"
+                        class="text-xs text-indigo-400 hover:text-indigo-300 font-semibold flex items-center gap-1 bg-indigo-950/40 border border-indigo-800/50 px-2.5 py-1 rounded-lg transition cursor-pointer hover:bg-indigo-900/40">
+                        <span>✏️</span>
+                        <span>تعديل</span>
+                    </button>
                 </div>
-                <div>
-                    <dt class="text-gray-400">رقم اللوحة</dt>
-                    <dd class="font-bold text-indigo-400 text-base mt-0.5" dir="rtl">{{ subscriber.plate_number or "—" }}</dd>
+                <dl class="space-y-3 text-sm">
+                    <div>
+                        <dt class="text-gray-400">الاسم الكامل</dt>
+                        <dd id="display_full_name" class="font-bold text-white text-base mt-0.5">{{ subscriber.full_name }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-400">رقم اللوحة</dt>
+                        <dd id="display_plate_number" class="font-bold text-indigo-400 text-base mt-0.5" dir="rtl">{{ subscriber.plate_number or "—" }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-400">رقم الهاتف</dt>
+                        <dd id="display_phone_number" class="font-medium text-gray-300 mt-0.5">{{ subscriber.phone_number or "—" }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-400">ملاحظات</dt>
+                        <dd id="display_notes" class="text-gray-300 mt-0.5">{{ subscriber.notes or "—" }}</dd>
+                    </div>
+                </dl>
+            </div>
+
+            <!-- Edit Mode (Inline Form directly in Section) -->
+            <div id="subscriberEditMode" class="hidden">
+                <div class="flex items-center justify-between mb-4 border-b border-gray-800 pb-3">
+                    <h2 class="text-base font-bold text-indigo-400 flex items-center gap-2">
+                        <span>✏️</span>
+                        <span>تعديل بيانات المشترك</span>
+                    </h2>
+                    <button type="button" onclick="toggleEditSubscriber(false)"
+                        class="text-xs text-gray-400 hover:text-white flex items-center gap-1 bg-gray-800 hover:bg-gray-700 border border-gray-700 px-2.5 py-1 rounded-lg transition cursor-pointer">
+                        <span>✕</span>
+                        <span>إلغاء</span>
+                    </button>
                 </div>
-                <div>
-                    <dt class="text-gray-400">رقم الهاتف</dt>
-                    <dd class="font-medium text-gray-300 mt-0.5">{{ subscriber.phone_number or "—" }}</dd>
-                </div>
-                <div>
-                    <dt class="text-gray-400">ملاحظات</dt>
-                    <dd class="text-gray-300 mt-0.5">{{ subscriber.notes or "—" }}</dd>
-                </div>
-            </dl>
+
+                <form id="editSubscriberInlineForm" onsubmit="handleEditSubscriberSubmit(event)" class="space-y-3.5">
+                    <div id="editSubscriberInlineError"
+                        class="hidden bg-red-950/40 border border-red-800/60 text-red-300 text-xs p-2.5 rounded-xl"></div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-400 mb-1">الاسم الكامل <span class="text-red-400">*</span></label>
+                        <input type="text" id="inline_edit_full_name" name="full_name" value="{{ subscriber.full_name }}" required
+                            class="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-400 mb-1">رقم اللوحة <span class="text-red-400">*</span></label>
+                        <input type="text" id="inline_edit_plate_number" name="plate_number" value="{{ subscriber.plate_number }}" required dir="rtl"
+                            class="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white font-mono placeholder-gray-500 focus:outline-none focus:border-indigo-500">
+                        <p class="text-[11px] text-gray-500 mt-1">مثال: س ق ص 6365 أو أ ب ج 1234</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-400 mb-1">رقم الهاتف</label>
+                        <input type="tel" id="inline_edit_phone_number" name="phone_number" value="{{ subscriber.phone_number or '' }}"
+                            class="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white font-mono placeholder-gray-500 focus:outline-none focus:border-indigo-500"
+                            placeholder="01xxxxxxxxx">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-400 mb-1">ملاحظات</label>
+                        <textarea id="inline_edit_notes" name="notes" rows="2"
+                            class="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500"
+                            placeholder="أي ملاحظات إضافية...">{{ subscriber.notes or '' }}</textarea>
+                    </div>
+
+                    <div class="flex items-center gap-2 pt-2 border-t border-gray-800">
+                        <button type="submit" id="btnSaveInlineSubscriber"
+                            class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2 px-3 rounded-xl text-xs transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer">
+                            <span>💾</span>
+                            <span>حفظ التعديلات</span>
+                        </button>
+                        <button type="button" onclick="toggleEditSubscriber(false)"
+                            class="bg-gray-800 hover:bg-gray-700 text-gray-300 font-semibold py-2 px-3 rounded-xl text-xs transition cursor-pointer">
+                            إلغاء
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
 
         <!-- Active Subscription Summary Card -->
-        <div class="md:col-span-2 bg-gray-900 border border-gray-800 rounded-2xl p-6 shadow-sm flex flex-col justify-between">
+        <div
+            class="md:col-span-2 bg-gray-900 border border-gray-800 rounded-2xl p-6 shadow-sm flex flex-col justify-between">
             <div>
-                <h2 class="text-base font-bold text-white mb-4 border-b border-gray-800 pb-3 flex items-center justify-between">
+                <h2
+                    class="text-base font-bold text-white mb-4 border-b border-gray-800 pb-3 flex items-center justify-between">
                     <span class="flex items-center gap-2">
                         <span>💳</span>
                         <span>الاشتراك الحالي</span>
                     </span>
                     {% if active_subscription %}
-                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-green-500/20 text-green-400 border border-green-500/30">
+                    <span
+                        class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-green-500/20 text-green-400 border border-green-500/30">
                         نشط
                     </span>
+                    {% elif latest_subscription %}
+                    <span
+                        class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                        منتهي في {{ latest_subscription.end_date | cairo_date }}
+                    </span>
                     {% else %}
-                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-gray-800 text-gray-400 border border-gray-700">
+                    <span
+                        class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-gray-800 text-gray-400 border border-gray-700">
                         لا يوجد اشتراك نشط
                     </span>
                     {% endif %}
@@ -90,42 +190,114 @@
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
                     <div class="bg-gray-800/40 p-3 rounded-xl border border-gray-800">
                         <span class="text-xs text-gray-400 block">الباقة</span>
-                        <span class="font-bold text-white text-base mt-1 block">{{ active_plan.label if active_plan else "اشتراك" }}</span>
+                        <span class="font-bold text-white text-base mt-1 block">{{ active_plan.label if active_plan else
+                            "اشتراك" }}</span>
                     </div>
                     <div class="bg-gray-800/40 p-3 rounded-xl border border-gray-800">
-                        <span class="text-xs text-gray-400 block">رقم الكرت</span>
-                        <span class="font-mono font-bold text-indigo-400 text-base mt-1 block">{{ active_card.card_code if active_card else (active_subscription.card_id or "—") }}</span>
+                        <span class="text-xs text-gray-400 block">رقم الكارت</span>
+                        <span class="font-mono font-bold text-indigo-400 text-base mt-1 block">{{ active_card.card_code
+                            if active_card else (active_subscription.card_id or "—") }}</span>
                     </div>
                     <div class="bg-gray-800/40 p-3 rounded-xl border border-gray-800">
                         <span class="text-xs text-gray-400 block">تاريخ الانتهاء</span>
-                        <span class="font-mono font-bold text-white text-base mt-1 block">{{ active_subscription.end_date | cairo_date }}</span>
+                        <span class="font-mono font-bold text-white text-base mt-1 block">{{
+                            active_subscription.end_date | cairo_date }}</span>
                     </div>
                     <div class="bg-gray-800/40 p-3 rounded-xl border border-gray-800">
                         <span class="text-xs text-gray-400 block">الأيام المتبقية</span>
-                        <span class="font-bold text-base mt-1 block {% if (active_subscription.end_date | days_remaining) <= 0 %}text-red-400{% elif (active_subscription.end_date | days_remaining) <= 7 %}text-amber-400{% else %}text-green-400{% endif %}">
+                        <span
+                            class="font-bold text-base mt-1 block {% if (active_subscription.end_date | days_remaining) <= 0 %}text-red-400{% elif (active_subscription.end_date | days_remaining) <= 7 %}text-amber-400{% else %}text-green-400{% endif %}">
                             {{ active_subscription.end_date | days_remaining }} يوم
                         </span>
                     </div>
                 </div>
 
                 <div class="flex items-center justify-between text-xs text-gray-400 border-t border-gray-800/60 pt-4">
-                    <div>بدأ في: <span class="font-mono text-gray-300">{{ active_subscription.start_date | cairo_date }}</span></div>
+                    <div>بدأ في: <span class="font-mono text-gray-300">{{ active_subscription.start_date | cairo_date
+                            }}</span></div>
                     <div class="flex items-center gap-2">
-                        <button type="button" data-id="{{ active_subscription.id }}" onclick="deleteSubscriptionBtn(this)"
-                            class="bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 font-semibold px-3 py-1.5 rounded-lg transition">
-                            حذف الاشتراك
+                        <button type="button" data-id="{{ active_subscription.id }}"
+                            data-card="{{ active_card.card_code if active_card else (active_subscription.card_id or '') }}"
+                            onclick="openCancelSubscriptionModal(this)"
+                            class="bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 font-semibold px-3.5 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5">
+                            <span>🚫</span>
+                            <span>إلغاء الاشتراك وتحرير الكارت</span>
                         </button>
-                        <a href="/ui/admin/subscribers/{{ subscriber.id }}/renew" 
-                           class="bg-amber-600 hover:bg-amber-500 text-white font-semibold px-3 py-1.5 rounded-lg transition">
-                            تجديد الاشتراك
+                        <a href="/ui/admin/subscribers/{{ subscriber.id }}/renew"
+                            class="bg-amber-600 hover:bg-amber-500 text-white font-semibold px-4 py-1.5 rounded-lg transition shadow-sm flex items-center gap-1.5">
+                            <span>🔄</span>
+                            <span>تجديد الاشتراك</span>
                         </a>
+                    </div>
+                </div>
+                {% elif latest_subscription %}
+                <!-- Expired Previous Subscription Details with One-Click Renewal -->
+                <div class="space-y-4">
+                    <div
+                        class="bg-amber-950/20 border border-amber-800/40 rounded-xl p-3 text-xs text-amber-300 flex items-center justify-between">
+                        <span class="flex items-center gap-1.5">
+                            <span>ℹ️</span>
+                            <span>انتهى اشتراك هذا العميل في <strong>{{ latest_subscription.end_date | cairo_date
+                                    }}</strong>، ولديه كارت دخول مسجل بالفعل. يمكنك تجديده فوراً.</span>
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                        <div class="bg-gray-800/40 p-3 rounded-xl border border-gray-800">
+                            <span class="text-xs text-gray-400 block">الباقة السابقة</span>
+                            <span class="font-bold text-white text-base mt-1 block">{{ latest_plan.label if latest_plan
+                                else "اشتراك" }}</span>
+                        </div>
+                        <div class="bg-gray-800/40 p-3 rounded-xl border border-gray-800">
+                            <span class="text-xs text-gray-400 block">كود كارت العميل</span>
+                            <span class="font-mono font-bold text-indigo-400 text-base mt-1 block">{{
+                                latest_card.card_code if latest_card else (latest_subscription.card_id or "—") }}</span>
+                        </div>
+                        <div class="bg-gray-800/40 p-3 rounded-xl border border-gray-800">
+                            <span class="text-xs text-gray-400 block">انتهى في</span>
+                            <span class="font-mono font-bold text-red-400 text-base mt-1 block">{{
+                                latest_subscription.end_date | cairo_date }}</span>
+                        </div>
+                        <div class="bg-gray-800/40 p-3 rounded-xl border border-gray-800">
+                            <span class="text-xs text-gray-400 block">المبلغ السابق</span>
+                            <span class="font-mono font-bold text-emerald-400 text-base mt-1 block">
+                                <span>{{ latest_subscription.amount_paid_piastres | format_egp }}</span> <span
+                                    class="text-xs font-normal text-gray-400 mr-1">ج.م</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-800/60 pt-4">
+                        <div class="text-xs text-gray-400">
+                            اضغط تجديد للاستمرار بنفس الكارت والباقة، أو اختر "كارت جديد" إذا تم تغيير الكارت
+                        </div>
+                        <div class="flex items-center gap-2">
+                            {% if latest_subscription.status.value != 'CANCELLED' %}
+                            <button type="button" data-id="{{ latest_subscription.id }}"
+                                data-card="{{ latest_card.card_code if latest_card else (latest_subscription.card_id or '') }}"
+                                onclick="openCancelSubscriptionModal(this)"
+                                class="bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 font-semibold px-3 py-2 rounded-xl transition text-xs flex items-center gap-1.5 cursor-pointer">
+                                <span>🚫</span>
+                                <span>إلغاء الاشتراك وتحرير الكارت</span>
+                            </button>
+                            {% endif %}
+                            <a href="/ui/admin/subscribers/{{ subscriber.id }}/subscribe"
+                                class="bg-gray-800 hover:bg-gray-700 text-gray-300 font-semibold px-3 py-2 rounded-xl transition text-xs border border-gray-700">
+                                ➕ إدخال كارت آخر
+                            </a>
+                            <a href="/ui/admin/subscribers/{{ subscriber.id }}/renew"
+                                class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-5 py-2 rounded-xl transition text-sm flex items-center gap-1.5 shadow-md shadow-amber-900/30">
+                                <span>🔄</span>
+                                <span>تجديد الاشتراك بنفس الكارت</span>
+                            </a>
+                        </div>
                     </div>
                 </div>
                 {% else %}
                 <div class="text-center py-8">
-                    <p class="text-gray-500 mb-4">لا يوجد اشتراك نشط لهذا المشترك حالياً</p>
-                    <a href="/ui/admin/subscribers/{{ subscriber.id }}/subscribe" 
-                       class="inline-flex items-center gap-2 bg-green-600 hover:bg-green-500 text-white font-bold px-5 py-2.5 rounded-xl transition text-sm">
+                    <p class="text-gray-500 mb-4">لا يوجد اشتراك نشط أو سابق لهذا المشترك حالياً</p>
+                    <a href="/ui/admin/subscribers/{{ subscriber.id }}/subscribe"
+                        class="inline-flex items-center gap-2 bg-green-600 hover:bg-green-500 text-white font-bold px-5 py-2.5 rounded-xl transition text-sm">
                         <span>➕</span>
                         <span>إنشاء اشتراك الآن</span>
                     </a>
@@ -147,7 +319,7 @@
             <table class="w-full text-right text-sm text-gray-300">
                 <thead class="bg-gray-800/80 text-gray-400 font-semibold border-b border-gray-800">
                     <tr>
-                        <th class="p-4">رقم الكرت</th>
+                        <th class="p-4">رقم الكارت</th>
                         <th class="p-4">وقت الدخول</th>
                         <th class="p-4">وقت الخروج</th>
                         <th class="p-4">المدة</th>
@@ -160,7 +332,8 @@
                     <tr class="hover:bg-gray-800/40 transition">
                         <td class="p-4 font-mono font-bold text-white">{{ sess.card_code }}</td>
                         <td class="p-4 font-mono text-xs">{{ sess.entry_time | format_datetime }}</td>
-                        <td class="p-4 font-mono text-xs">{{ sess.exit_time | format_datetime if sess.exit_time else "داخل الجراج" }}</td>
+                        <td class="p-4 font-mono text-xs">{{ sess.exit_time | format_datetime if sess.exit_time else
+                            "داخل الجراج" }}</td>
                         <td class="p-4">{{ sess.duration_minutes | duration_ar if sess.duration_minutes else "—" }}</td>
                         <td class="p-4 font-mono font-bold text-green-400">
                             {% if sess.is_subscribed %}
@@ -171,11 +344,13 @@
                         </td>
                         <td class="p-4">
                             {% if sess.is_subscribed %}
-                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-indigo-950 text-indigo-300 border border-indigo-800">
+                            <span
+                                class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-indigo-950 text-indigo-300 border border-indigo-800">
                                 اشتراك
                             </span>
                             {% else %}
-                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-gray-800 text-gray-300">
+                            <span
+                                class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-gray-800 text-gray-300">
                                 نقدي
                             </span>
                             {% endif %}
@@ -221,14 +396,17 @@
                         <td class="p-4 font-bold text-white">{{ item.plan.label if item.plan else "اشتراك" }}</td>
                         <td class="p-4 font-mono text-xs">{{ item.subscription.start_date | cairo_date }}</td>
                         <td class="p-4 font-mono text-xs">{{ item.subscription.end_date | cairo_date }}</td>
-                        <td class="p-4 font-mono font-bold text-green-400">{{ item.subscription.amount_paid_piastres | format_egp }}</td>
+                        <td class="p-4 font-mono font-bold text-green-400">{{ item.subscription.amount_paid_piastres |
+                            format_egp }}</td>
                         <td class="p-4">
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold {{ item.subscription.status.value | subscription_status_class }}">
+                            <span
+                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold {{ item.subscription.status.value | subscription_status_class }}">
                                 {{ item.subscription.status.value }}
                             </span>
                         </td>
                         <td class="p-4 text-center">
-                            <button type="button" data-id="{{ item.subscription.id }}" onclick="deleteSubscriptionBtn(this)"
+                            <button type="button" data-id="{{ item.subscription.id }}"
+                                onclick="deleteSubscriptionBtn(this)"
                                 class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-red-600/20 text-red-400 hover:bg-red-600 hover:text-white border border-red-500/30 transition">
                                 <span>🗑️</span>
                                 <span>حذف</span>
@@ -248,53 +426,237 @@
     </div>
 </div>
 
-<script>
-async function deleteSubscriberDetailBtn(btn) {
-    const subscriberId = btn.getAttribute('data-id');
-    const name = btn.getAttribute('data-name');
-    if (!confirm(`هل أنت متأكد من حذف المشترك "${name}" نهائياً وجميع اشتراكاته؟`)) {
-        return;
-    }
-    try {
-        const res = await fetch(`/api/v1/subscriptions/subscribers/${subscriberId}`, {
-            method: 'DELETE',
-            headers: {
-                'Content-Type': 'application/json',
-            }
-        });
-        if (res.ok || res.status === 204) {
-            window.location.href = '/ui/admin/subscribers';
-        } else {
-            const data = await res.json().catch(() => ({}));
-            alert(data.detail || 'حدث خطأ أثناء حذف المشترك');
-        }
-    } catch (err) {
-        alert('حدث خطأ في الاتصال بالسيرفر');
-    }
-}
+<!-- Cancel Subscription Modal -->
+<div id="cancelSubscriptionModal"
+    class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+    style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 9999; background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center;">
+    <div class="bg-gray-900 border border-red-900/50 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+        <div class="p-6 border-b border-gray-800 flex items-center justify-between">
+            <h3 class="text-lg font-bold text-red-400 flex items-center gap-2">
+                <span>🚫</span>
+                <span>إلغاء الاشتراك وتحرير الكارت</span>
+            </h3>
+            <button type="button" onclick="closeCancelSubscriptionModal()"
+                class="text-gray-400 hover:text-white p-1 rounded-lg">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+        <form id="cancelSubscriptionForm" onsubmit="handleCancelSubscriptionSubmit(event)" class="p-6 space-y-4">
+            <input type="hidden" id="cancel_sub_id" name="subscription_id">
 
-async function deleteSubscriptionBtn(btn) {
-    const subscriptionId = btn.getAttribute('data-id');
-    if (!confirm(`هل أنت متأكد من حذف هذا الاشتراك نهائياً وإلغاء ربط الكرت؟`)) {
-        return;
-    }
-    try {
-        const res = await fetch(`/api/v1/subscriptions/${subscriptionId}`, {
-            method: 'DELETE',
-            headers: {
-                'Content-Type': 'application/json',
-            }
-        });
-        if (res.ok || res.status === 204) {
-            window.location.reload();
-        } else {
-            const data = await res.json().catch(() => ({}));
-            alert(data.detail || 'حدث خطأ أثناء حذف الاشتراك');
+            <div class="bg-red-950/30 border border-red-800/40 p-4 rounded-xl text-xs text-red-200 space-y-2">
+                <p class="font-bold flex items-center gap-1.5 text-sm text-red-300">
+                    <span>⚠️</span>
+                    <span>تأكيد إنهاء الاشتراك:</span>
+                </p>
+                <ul class="list-disc list-inside space-y-1 text-gray-300">
+                    <li>سيتم إنهاء هذا الاشتراك فوراً وتحويل حالته إلى "ملغي".</li>
+                    <li>سيتم تحرير الكارت رقم <strong id="cancel_card_code_display"
+                            class="font-mono text-amber-300"></strong> ليصبح متاحاً فوراً لتسليمه لعميل آخر.</li>
+                    <li><strong class="text-emerald-400">لن تُحذف بيانات الاشتراك</strong> وستبقى محفوظة ومحسوبة في
+                        تقارير الإيرادات المالية.</li>
+                </ul>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-gray-400 mb-1.5">سبب الإلغاء (اختياري)</label>
+                <input type="text" id="cancel_reason_input" name="cancel_reason"
+                    value="بناءً على طلب العميل واسترجاع الكارت"
+                    class="w-full bg-gray-800 border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-red-500">
+            </div>
+
+            <div class="flex items-center justify-end gap-3 pt-3 border-t border-gray-800">
+                <button type="button" onclick="closeCancelSubscriptionModal()"
+                    class="bg-gray-800 hover:bg-gray-700 text-gray-300 font-semibold px-4 py-2 rounded-xl text-sm transition">
+                    تراجع
+                </button>
+                <button type="submit" id="btnConfirmCancelSubscription"
+                    class="bg-red-600 hover:bg-red-500 text-white font-bold px-5 py-2 rounded-xl text-sm transition flex items-center gap-1.5 shadow-md shadow-red-900/40 cursor-pointer">
+                    <span>🚫</span>
+                    <span>تأكيد الإلغاء وتحرير الكارت</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    const SUBSCRIBER_ID = {{ subscriber.id }};
+
+    function toggleEditSubscriber(show) {
+        const viewDiv = document.getElementById('subscriberViewMode');
+        const editDiv = document.getElementById('subscriberEditMode');
+        const errDiv = document.getElementById('editSubscriberInlineError');
+        if (errDiv) {
+            errDiv.classList.add('hidden');
+            errDiv.textContent = '';
         }
-    } catch (err) {
-        alert('حدث خطأ في الاتصال بالسيرفر');
+
+        if (show) {
+            viewDiv.classList.add('hidden');
+            editDiv.classList.remove('hidden');
+            const container = document.getElementById('subscriberCardContainer');
+            if (container) {
+                container.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+            const nameInput = document.getElementById('inline_edit_full_name');
+            if (nameInput) {
+                setTimeout(() => nameInput.focus(), 150);
+            }
+        } else {
+            editDiv.classList.add('hidden');
+            viewDiv.classList.remove('hidden');
+        }
     }
-}
+
+    async function handleEditSubscriberSubmit(e) {
+        e.preventDefault();
+        const btn = document.getElementById('btnSaveInlineSubscriber');
+        const errDiv = document.getElementById('editSubscriberInlineError');
+        errDiv.classList.add('hidden');
+        errDiv.textContent = '';
+
+        const fullName = document.getElementById('inline_edit_full_name').value.trim();
+        const plateNumber = document.getElementById('inline_edit_plate_number').value.trim();
+        const phoneNumber = document.getElementById('inline_edit_phone_number').value.trim();
+        const notes = document.getElementById('inline_edit_notes').value.trim();
+
+        if (!fullName || !plateNumber) {
+            errDiv.textContent = 'يرجى إدخال الاسم الكامل ورقم اللوحة';
+            errDiv.classList.remove('hidden');
+            return;
+        }
+
+        btn.disabled = true;
+        btn.classList.add('opacity-50');
+
+        try {
+            const res = await fetch(`/api/v1/subscriptions/subscribers/${SUBSCRIBER_ID}`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    full_name: fullName,
+                    plate_number: plateNumber,
+                    phone_number: phoneNumber || '',
+                    notes: notes || ''
+                })
+            });
+
+            if (res.ok) {
+                window.location.reload();
+            } else {
+                const data = await res.json().catch(() => ({}));
+                errDiv.textContent = data.detail || 'حدث خطأ أثناء تعديل بيانات المشترك';
+                errDiv.classList.remove('hidden');
+                btn.disabled = false;
+                btn.classList.remove('opacity-50');
+            }
+        } catch (err) {
+            errDiv.textContent = 'حدث خطأ في الاتصال بالسيرفر';
+            errDiv.classList.remove('hidden');
+            btn.disabled = false;
+            btn.classList.remove('opacity-50');
+        }
+    }
+
+    function openCancelSubscriptionModal(btn) {
+        const subId = btn.getAttribute('data-id');
+        const cardCode = btn.getAttribute('data-card') || '—';
+        document.getElementById('cancel_sub_id').value = subId;
+        document.getElementById('cancel_card_code_display').textContent = cardCode ? `(${cardCode})` : '';
+        const modal = document.getElementById('cancelSubscriptionModal');
+        modal.style.display = 'flex';
+    }
+
+    function closeCancelSubscriptionModal() {
+        const modal = document.getElementById('cancelSubscriptionModal');
+        modal.style.display = 'none';
+    }
+
+    async function handleCancelSubscriptionSubmit(e) {
+        e.preventDefault();
+        const subId = document.getElementById('cancel_sub_id').value;
+        const reason = document.getElementById('cancel_reason_input').value.trim();
+        const btn = document.getElementById('btnConfirmCancelSubscription');
+
+        btn.disabled = true;
+        btn.classList.add('opacity-50');
+
+        try {
+            const res = await fetch(`/api/v1/subscriptions/${subId}/cancel`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    cancel_reason: reason || 'بناءً على طلب العميل واسترجاع الكارت'
+                })
+            });
+
+            if (res.ok) {
+                window.location.reload();
+            } else {
+                const data = await res.json().catch(() => ({}));
+                alert(data.detail || 'حدث خطأ أثناء إلغاء الاشتراك');
+                btn.disabled = false;
+                btn.classList.remove('opacity-50');
+            }
+        } catch (err) {
+            alert('حدث خطأ في الاتصال بالسيرفر');
+            btn.disabled = false;
+            btn.classList.remove('opacity-50');
+        }
+    }
+
+    async function deleteSubscriberDetailBtn(btn) {
+        const subscriberId = btn.getAttribute('data-id');
+        const name = btn.getAttribute('data-name');
+        if (!confirm(`هل أنت متأكد من حذف المشترك "${name}" نهائياً وجميع اشتراكاته؟`)) {
+            return;
+        }
+        try {
+            const res = await fetch(`/api/v1/subscriptions/subscribers/${subscriberId}`, {
+                method: 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            });
+            if (res.ok || res.status === 204) {
+                window.location.href = '/ui/admin/subscribers';
+            } else {
+                const data = await res.json().catch(() => ({}));
+                alert(data.detail || 'حدث خطأ أثناء حذف المشترك');
+            }
+        } catch (err) {
+            alert('حدث خطأ في الاتصال بالسيرفر');
+        }
+    }
+
+    async function deleteSubscriptionBtn(btn) {
+        const subscriptionId = btn.getAttribute('data-id');
+        if (!confirm(`هل أنت متأكد من حذف هذا الاشتراك نهائياً وإلغاء ربط الكارت؟`)) {
+            return;
+        }
+        try {
+            const res = await fetch(`/api/v1/subscriptions/${subscriptionId}`, {
+                method: 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            });
+            if (res.ok || res.status === 204) {
+                window.location.reload();
+            } else {
+                const data = await res.json().catch(() => ({}));
+                alert(data.detail || 'حدث خطأ أثناء حذف الاشتراك');
+            }
+        } catch (err) {
+            alert('حدث خطأ في الاتصال بالسيرفر');
+        }
+    }
 </script>
 {% endblock %}
-

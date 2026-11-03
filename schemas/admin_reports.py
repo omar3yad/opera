@@ -60,6 +60,9 @@ class OperatorRevenueResponse(BaseModel):
     operator_name: str
     session_count: int
     total_piastres: int
+    tickets_piastres: int = 0
+    subscription_count: int = 0
+    subscription_piastres: int = 0
 
 
 class DailyRevenueResponse(BaseModel):

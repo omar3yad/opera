@@ -40,7 +40,7 @@ def test_discrepancy_class_filter_zero_computed_total():
 def test_session_status_label_filter():
     assert session_status_label_filter("ACTIVE") == "داخل"
     assert session_status_label_filter("COMPLETED") == "خرج"
-    assert session_status_label_filter("LOST_CARD") == "كرت مفقود"
+    assert session_status_label_filter("LOST_CARD") == "كارت مفقود"
     assert session_status_label_filter("UNKNOWN") == "UNKNOWN"
 
 

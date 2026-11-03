@@ -2,6 +2,8 @@ from sqlalchemy import select, func, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.subscriber import Subscriber
+from models.subscription import Subscription
+from models.parking_card import ParkingCard
 
 
 class SubscriberRepository:
@@ -53,21 +55,47 @@ class SubscriberRepository:
         self,
         search: str | None = None,
         plan_id: int | None = None,
+        card_code: str | None = None,
         page: int = 1,
         size: int = 20,
     ) -> tuple[list[Subscriber], int]:
-        """Returns paginated subscribers with optional search filter and total count."""
+        """Returns paginated subscribers with optional search, card_code, plan_id filter and total count."""
         query = select(Subscriber)
         count_query = select(func.count()).select_from(Subscriber)
 
-        if search:
-            search_pattern = f"%{search}%"
+        if search and search.strip():
+            search_pattern = f"%{search.strip()}%"
+            sub_card_subquery = (
+                select(Subscription.subscriber_id)
+                .join(ParkingCard, Subscription.card_id == ParkingCard.id)
+                .where(ParkingCard.card_code.ilike(search_pattern))
+            )
             search_filter = or_(
                 Subscriber.full_name.ilike(search_pattern),
                 Subscriber.plate_number.ilike(search_pattern),
+                Subscriber.phone_number.ilike(search_pattern),
+                Subscriber.id.in_(sub_card_subquery),
             )
             query = query.where(search_filter)
             count_query = count_query.where(search_filter)
+
+        if card_code and card_code.strip():
+            card_pattern = f"%{card_code.strip()}%"
+            card_subquery = (
+                select(Subscription.subscriber_id)
+                .join(ParkingCard, Subscription.card_id == ParkingCard.id)
+                .where(ParkingCard.card_code.ilike(card_pattern))
+            )
+            query = query.where(Subscriber.id.in_(card_subquery))
+            count_query = count_query.where(Subscriber.id.in_(card_subquery))
+
+        if plan_id is not None:
+            plan_subquery = (
+                select(Subscription.subscriber_id)
+                .where(Subscription.plan_id == plan_id)
+            )
+            query = query.where(Subscriber.id.in_(plan_subquery))
+            count_query = count_query.where(Subscriber.id.in_(plan_subquery))
 
         count_result = await self.db.execute(count_query)
         total_count = count_result.scalar_one()

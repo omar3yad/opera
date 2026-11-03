@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 
-{% block title %}تأكيد كرت مفقود - garage4u{% endblock %}
+{% block title %}تأكيد كارت مفقود - garage4u{% endblock %}
 
 {% block nav %}
 <nav class="bg-gray-800 border-b border-gray-700 px-4 py-3 flex items-center">
     <a href="/ui/operator/lost-card" class="text-indigo-400 hover:text-indigo-300 font-bold flex items-center gap-2">
         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18">
+            </path>
         </svg>
         <span>إلغاء الخروج والرجوع</span>
     </a>
@@ -18,10 +19,10 @@
 
     <!-- Card details and price breakdown -->
     <div class="bg-gray-800 border border-gray-700 rounded-2xl shadow-xl overflow-hidden mb-6">
-        
+
         <!-- Header -->
         <div class="bg-red-900 px-6 py-4 border-b border-gray-700 text-center">
-            <span class="text-xs text-red-200 block mb-1">تسوية كرت مفقود</span>
+            <span class="text-xs text-red-200 block mb-1">تسوية كارت مفقود</span>
             <h2 class="font-mono text-2xl font-bold tracking-widest text-white">{{ session.card_code }}</h2>
         </div>
 
@@ -52,14 +53,14 @@
                     <span class="text-gray-400">الساعات المحسوبة:</span>
                     <span class="font-semibold text-gray-300">{{ calc.billable_hours }} ساعة</span>
                 </div>
-                
+
                 <!-- Financial items -->
                 <div class="flex justify-between border-t border-gray-700/50 pt-2">
                     <span class="text-gray-400">المبلغ الأساسي للوقوف:</span>
                     <span class="font-semibold text-gray-300">{{ calc.base_amount | format_egp }}</span>
                 </div>
                 <div class="flex justify-between text-red-400">
-                    <span>غرامة الكرت المفقود:</span>
+                    <span>غرامة الكارت المفقود:</span>
                     <span class="font-bold">+ {{ calc.penalty_amount | format_egp }}</span>
                 </div>
             </div>
@@ -76,11 +77,13 @@
     <form method="POST" action="/ui/operator/lost-card/confirm/{{ session.id }}" class="w-full flex flex-col gap-4">
         <!-- Hidden notes field to pass notes forwarded from lookup screen -->
         <input type="hidden" name="notes" value="{{ notes or '' }}">
-        
-        <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-4 rounded-xl shadow-lg transition duration-200 text-xl min-h-[64px]">
-            تأكيد الدفع والتسوية للكرت
+
+        <button type="submit"
+            class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-4 rounded-xl shadow-lg transition duration-200 text-xl min-h-[64px]">
+            تأكيد الدفع والتسوية للكارت
         </button>
-        <a href="/ui/operator/dashboard" class="w-full border border-gray-700 hover:bg-gray-800 text-gray-400 font-bold py-3 rounded-lg transition duration-200 text-center text-sm">
+        <a href="/ui/operator/dashboard"
+            class="w-full border border-gray-700 hover:bg-gray-800 text-gray-400 font-bold py-3 rounded-lg transition duration-200 text-center text-sm">
             إلغاء الرجوع للوحة التحكم
         </a>
     </form>

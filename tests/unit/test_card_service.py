@@ -23,7 +23,7 @@ def test_invalid_chars_raises():
 def test_arabic_raises():
     service = CardService(db=None)
     with pytest.raises(InvalidBarcodeFormatError):
-        service.normalize_code("كرت-001")
+        service.normalize_code("كارت-001")
 
 def test_too_long_raises():
     service = CardService(db=None)

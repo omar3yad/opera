@@ -12,7 +12,7 @@ CSV_BOM = "\ufeff"
 STATUS_LABELS: dict[str, str] = {
     "ACTIVE": "داخل",
     "COMPLETED": "خرج",
-    "LOST_CARD": "كرت مفقود",
+    "LOST_CARD": "كارت مفقود",
 }
 
 PAYMENT_METHOD_LABELS: dict[str, str] = {
@@ -45,7 +45,7 @@ async def generate_sessions_csv(
     # 2. Yield Arabic header row
     headers = [
         "رقم الجلسة",
-        "رمز الكرت",
+        "رمز الكارت",
         "رقم اللوحة",
         "البوابة",
         "عامل الدخول",
@@ -55,7 +55,7 @@ async def generate_sessions_csv(
         "المدة (دقيقة)",
         "الحالة",
         "المبلغ (جنيه)",
-        "كرت مفقود",
+        "كارت مفقود",
         "طريقة الدفع",
     ]
     yield _row_to_str(headers)
@@ -374,57 +374,73 @@ async def generate_operator_revenue_csv(
     headers = [
         "اسم العامل",
         "معرف العامل",
-        "عدد العمليات / الجلسات",
+        "عدد الجلسات",
+        "إيراد التذاكر (جنيه)",
+        "عدد الاشتراكات",
+        "إيراد الاشتراكات (جنيه)",
         "إجمالي الإيراد (جنيه)",
-        "متوسط قيمة العملية (جنيه)",
         "نسبة التحصيل (٪)",
     ]
     yield _row_to_str(headers)
 
     grand_sessions = 0
+    grand_tickets_piastres = 0
+    grand_subs = 0
+    grand_subs_piastres = 0
     grand_piastres = 0
 
     for op in operator_data:
         s_cnt = int(getattr(op, "session_count", None) if hasattr(op, "session_count") else (op.get("session_count", 0) if isinstance(op, dict) else 0) or 0)
+        t_pias = int(getattr(op, "tickets_piastres", None) if hasattr(op, "tickets_piastres") else (op.get("tickets_piastres", 0) if isinstance(op, dict) else 0) or 0)
+        sub_cnt = int(getattr(op, "subscription_count", None) if hasattr(op, "subscription_count") else (op.get("subscription_count", 0) if isinstance(op, dict) else 0) or 0)
+        sub_pias = int(getattr(op, "subscription_piastres", None) if hasattr(op, "subscription_piastres") else (op.get("subscription_piastres", 0) if isinstance(op, dict) else 0) or 0)
         t_piastres = int(getattr(op, "total_piastres", None) if hasattr(op, "total_piastres") else (op.get("total_piastres", 0) if isinstance(op, dict) else 0) or 0)
+        
+        # If tickets_piastres wasn't specifically provided, fallback to total minus subs
+        if t_pias == 0 and sub_pias == 0 and t_piastres > 0:
+            t_pias = t_piastres
+
         grand_sessions += s_cnt
+        grand_tickets_piastres += t_pias
+        grand_subs += sub_cnt
+        grand_subs_piastres += sub_pias
         grand_piastres += t_piastres
 
     for op in operator_data:
         op_name = str(getattr(op, "operator_name", None) or (op.get("operator_name") if isinstance(op, dict) else "") or "")
         op_id = getattr(op, "operator_id", None) if hasattr(op, "operator_id") else (op.get("operator_id") if isinstance(op, dict) else "")
         s_cnt = int(getattr(op, "session_count", None) if hasattr(op, "session_count") else (op.get("session_count", 0) if isinstance(op, dict) else 0) or 0)
+        t_pias = int(getattr(op, "tickets_piastres", None) if hasattr(op, "tickets_piastres") else (op.get("tickets_piastres", 0) if isinstance(op, dict) else 0) or 0)
+        sub_cnt = int(getattr(op, "subscription_count", None) if hasattr(op, "subscription_count") else (op.get("subscription_count", 0) if isinstance(op, dict) else 0) or 0)
+        sub_pias = int(getattr(op, "subscription_piastres", None) if hasattr(op, "subscription_piastres") else (op.get("subscription_piastres", 0) if isinstance(op, dict) else 0) or 0)
         t_piastres = int(getattr(op, "total_piastres", None) if hasattr(op, "total_piastres") else (op.get("total_piastres", 0) if isinstance(op, dict) else 0) or 0)
 
-        avg_str = (
-            _piastres_to_egp_str(t_piastres // s_cnt)
-            if s_cnt > 0
-            else "0.00"
-        )
+        if t_pias == 0 and sub_pias == 0 and t_piastres > 0:
+            t_pias = t_piastres
+
         pct = (t_piastres / grand_piastres * 100) if grand_piastres > 0 else 0.0
 
         row = [
             op_name,
             op_id if op_id is not None else "",
             s_cnt,
+            _piastres_to_egp_str(t_pias),
+            sub_cnt,
+            _piastres_to_egp_str(sub_pias),
             _piastres_to_egp_str(t_piastres),
-            avg_str,
             f"{pct:.1f}%",
         ]
         yield _row_to_str(row)
         await asyncio.sleep(0)
 
-    grand_avg_str = (
-        _piastres_to_egp_str(grand_piastres // grand_sessions)
-        if grand_sessions > 0
-        else "0.00"
-    )
     summary_row = [
         "الإجمالي العام",
         "",
         grand_sessions,
+        _piastres_to_egp_str(grand_tickets_piastres),
+        grand_subs,
+        _piastres_to_egp_str(grand_subs_piastres),
         _piastres_to_egp_str(grand_piastres),
-        grand_avg_str,
         "100%" if grand_piastres > 0 else "0%",
     ]
     yield _row_to_str(summary_row)

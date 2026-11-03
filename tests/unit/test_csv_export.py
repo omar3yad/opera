@@ -66,7 +66,7 @@ async def test_csv_header_row_is_arabic():
 
     # Chunk 1 is header
     assert "رقم الجلسة" in chunks[1]
-    assert "رمز الكرت" in chunks[1]
+    assert "رمز الكارت" in chunks[1]
     assert "رقم اللوحة" in chunks[1]
 
 

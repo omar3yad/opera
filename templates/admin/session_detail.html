@@ -7,7 +7,8 @@
   <!-- Top Navigation & Actions -->
   <div class="flex items-center justify-between">
     <div class="flex items-center gap-3">
-      <a href="/ui/admin/sessions" class="text-sm text-indigo-400 hover:text-indigo-300 transition flex items-center gap-1">
+      <a href="/ui/admin/sessions"
+        class="text-sm text-indigo-400 hover:text-indigo-300 transition flex items-center gap-1">
         <span>←</span>
         <span>رجوع إلى دخول وخروج</span>
       </a>
@@ -15,7 +16,8 @@
     </div>
 
     <div>
-      <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold {% if session.status.value == 'ACTIVE' or session.status == 'ACTIVE' %}bg-cyan-900/60 text-cyan-300 border border-cyan-700/50{% elif session.status.value == 'COMPLETED' or session.status == 'COMPLETED' %}bg-emerald-900/60 text-emerald-300 border border-emerald-700/50{% else %}bg-red-900/60 text-red-300 border border-red-700/50{% endif %}">
+      <span
+        class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold {% if session.status.value == 'ACTIVE' or session.status == 'ACTIVE' %}bg-cyan-900/60 text-cyan-300 border border-cyan-700/50{% elif session.status.value == 'COMPLETED' or session.status == 'COMPLETED' %}bg-emerald-900/60 text-emerald-300 border border-emerald-700/50{% else %}bg-red-900/60 text-red-300 border border-red-700/50{% endif %}">
         {{ session.status | session_status_label }}
       </span>
     </div>
@@ -31,7 +33,7 @@
       </div>
 
       <div class="flex justify-between border-b border-gray-700/30 pb-2">
-        <dt class="text-gray-400">كود الكرت</dt>
+        <dt class="text-gray-400">كود الكارت</dt>
         <dd class="font-mono text-indigo-300 font-medium">{{ session.card_code }}</dd>
       </div>
 
@@ -67,7 +69,8 @@
 
       <div class="flex justify-between border-b border-gray-700/30 pb-2">
         <dt class="text-gray-400">مدة الوقوف</dt>
-        <dd class="text-indigo-300 font-medium">{{ session.duration_minutes | format_duration if session.duration_minutes is not none else "—" }}</dd>
+        <dd class="text-indigo-300 font-medium">{{ session.duration_minutes | format_duration if
+          session.duration_minutes is not none else "—" }}</dd>
       </div>
 
       <div class="flex justify-between border-b border-gray-700/30 pb-2">
@@ -79,25 +82,28 @@
         <dt class="text-gray-400">المبلغ المحسوب</dt>
         <dd class="font-bold text-emerald-400">
           {% if session.amount_charged is not none %}
-            <span>{{ session.amount_charged | format_egp }}</span> <span class="text-xs font-normal text-gray-400 mr-1">ج.م</span>
+          <span>{{ session.amount_charged | format_egp }}</span> <span
+            class="text-xs font-normal text-gray-400 mr-1">ج.م</span>
           {% else %}
-            —
+          —
           {% endif %}
         </dd>
       </div>
 
       <div class="flex justify-between border-b border-gray-700/30 pb-2">
-        <dt class="text-gray-400">كرت مفقود</dt>
-        <dd class="font-medium {{ 'text-red-400' if session.is_lost_card else 'text-gray-300' }}">{{ "نعم" if session.is_lost_card else "لا" }}</dd>
+        <dt class="text-gray-400">كارت مفقود</dt>
+        <dd class="font-medium {{ 'text-red-400' if session.is_lost_card else 'text-gray-300' }}">{{ "نعم" if
+          session.is_lost_card else "لا" }}</dd>
       </div>
 
       <div class="flex justify-between border-b border-gray-700/30 pb-2">
         <dt class="text-gray-400">غرامة الفقدان</dt>
         <dd class="text-white">
           {% if session.lost_card_penalty_applied is not none %}
-            <span>{{ session.lost_card_penalty_applied | format_egp }}</span> <span class="text-xs font-normal text-gray-400 mr-1">ج.م</span>
+          <span>{{ session.lost_card_penalty_applied | format_egp }}</span> <span
+            class="text-xs font-normal text-gray-400 mr-1">ج.م</span>
           {% else %}
-            —
+          —
           {% endif %}
         </dd>
       </div>
@@ -109,12 +115,14 @@
 
       <div class="flex justify-between border-b border-gray-700/30 pb-2">
         <dt class="text-gray-400">حالة السداد</dt>
-        <dd class="font-semibold {{ 'text-emerald-400' if session.is_paid else 'text-amber-400' }}">{{ "نعم" if session.is_paid else "لا" }}</dd>
+        <dd class="font-semibold {{ 'text-emerald-400' if session.is_paid else 'text-amber-400' }}">{{ "نعم" if
+          session.is_paid else "لا" }}</dd>
       </div>
 
       <div class="flex justify-between border-b border-gray-700/30 pb-2">
         <dt class="text-gray-400">تاريخ طباعة الإيصال</dt>
-        <dd class="text-gray-300">{{ session.receipt_printed_at | format_datetime if session.receipt_printed_at else "—" }}</dd>
+        <dd class="text-gray-300">{{ session.receipt_printed_at | format_datetime if session.receipt_printed_at else "—"
+          }}</dd>
       </div>
 
       <div class="flex justify-between border-b border-gray-700/30 pb-2">
@@ -131,22 +139,28 @@
 
   <!-- Admin Override Action Box for ACTIVE sessions -->
   {% if session.status.value == 'ACTIVE' or session.status == 'ACTIVE' %}
-  <div class="bg-gradient-to-l from-amber-950/50 to-gray-850 border border-amber-500/40 rounded-xl p-6 shadow space-y-4">
+  <div
+    class="bg-gradient-to-l from-amber-950/50 to-gray-850 border border-amber-500/40 rounded-xl p-6 shadow space-y-4">
     <div class="flex items-center justify-between border-b border-gray-700/60 pb-3">
       <h2 class="text-base font-bold text-amber-300 flex items-center gap-2">
         <span>⚙️</span>
-        <span>إغلاق وتسوية الجلسة إدارياً (تصفير الحساب / تحرير الكرت)</span>
+        <span>إغلاق وتسوية الجلسة إدارياً (تصفير الحساب / تحرير الكارت)</span>
       </h2>
-      <span class="text-xs text-amber-200 bg-amber-900/60 border border-amber-700/50 px-2.5 py-1 rounded-full font-medium">خاص بالإدارة</span>
+      <span
+        class="text-xs text-amber-200 bg-amber-900/60 border border-amber-700/50 px-2.5 py-1 rounded-full font-medium">خاص
+        بالإدارة</span>
     </div>
 
     <p class="text-xs text-gray-300">
-      يمكنك كمسؤول إنهاء هذه الجلسة وتحديد المبلغ المحصل (مثلاً ٠ ج.م لإلغاء أي رسوم خاطئة وتجنب التأثير على التقارير المالية)، وسيتم تحرير الكرت فوراً ليصبح متاحاً للاستخدام.
+      يمكنك كمسؤول إنهاء هذه الجلسة وتحديد المبلغ المحصل (مثلاً ٠ ج.م لإلغاء أي رسوم خاطئة وتجنب التأثير على التقارير
+      المالية)، وسيتم تحرير الكارت فوراً ليصبح متاحاً للاستخدام.
     </p>
 
-    <div id="detailAlertError" class="hidden bg-red-950/60 border border-red-500/60 text-red-300 px-3 py-2 rounded-lg text-xs"></div>
+    <div id="detailAlertError"
+      class="hidden bg-red-950/60 border border-red-500/60 text-red-300 px-3 py-2 rounded-lg text-xs"></div>
 
-    <form id="detailOverrideForm" onsubmit="handleDetailOverride(event)" class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
+    <form id="detailOverrideForm" onsubmit="handleDetailOverride(event)"
+      class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
       <div>
         <label class="block text-xs font-semibold text-gray-300 mb-1">المبلغ المحصل الفعلي (ج.م)</label>
         <input type="number" step="0.01" min="0" id="detailAmountPaid" value="0.00" required
@@ -164,7 +178,7 @@
       <div class="flex items-end pb-4">
         <button type="submit" id="detailSubmitBtn"
           class="w-full bg-amber-600 hover:bg-amber-500 text-white font-bold py-2.5 px-4 rounded-xl transition text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-900/40">
-          <span>تأكيد الإغلاق وتحرير الكرت</span>
+          <span>تأكيد الإغلاق وتحرير الكارت</span>
         </button>
       </div>
     </form>
@@ -195,10 +209,12 @@
             <td class="p-3 text-indigo-300 whitespace-nowrap">مستخدم #{{ log.actor_id | to_arabic_indic }}</td>
             <td class="p-3 font-semibold text-amber-300 whitespace-nowrap">{{ log.action }}</td>
             <td class="p-3 text-gray-400 max-w-xs truncate" title="{{ log.payload_before or '' }}">
-              {{ (log.payload_before[:80] + '...') if log.payload_before and log.payload_before|length > 80 else (log.payload_before or '—') }}
+              {{ (log.payload_before[:80] + '...') if log.payload_before and log.payload_before|length > 80 else
+              (log.payload_before or '—') }}
             </td>
             <td class="p-3 text-gray-300 max-w-xs truncate" title="{{ log.payload_after or '' }}">
-              {{ (log.payload_after[:80] + '...') if log.payload_after and log.payload_after|length > 80 else (log.payload_after or '—') }}
+              {{ (log.payload_after[:80] + '...') if log.payload_after and log.payload_after|length > 80 else
+              (log.payload_after or '—') }}
             </td>
           </tr>
           {% else %}
@@ -213,40 +229,39 @@
 </div>
 
 <script>
-async function handleDetailOverride(e) {
-  e.preventDefault();
-  var amount = parseFloat(document.getElementById('detailAmountPaid').value) || 0;
-  var note = document.getElementById('detailOverrideNote').value.trim();
-  var btn = document.getElementById('detailSubmitBtn');
-  var errDiv = document.getElementById('detailAlertError');
+  async function handleDetailOverride(e) {
+    e.preventDefault();
+    var amount = parseFloat(document.getElementById('detailAmountPaid').value) || 0;
+    var note = document.getElementById('detailOverrideNote').value.trim();
+    var btn = document.getElementById('detailSubmitBtn');
+    var errDiv = document.getElementById('detailAlertError');
 
-  btn.disabled = true;
-  errDiv.classList.add('hidden');
+    btn.disabled = true;
+    errDiv.classList.add('hidden');
 
-  try {
-    var res = await fetch('/api/v1/admin/sessions/{{ session.id }}/override-close', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        amount_charged_egp: amount,
-        override_note: note
-      })
-    });
+    try {
+      var res = await fetch('/api/v1/admin/sessions/{{ session.id }}/override-close', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amount_charged_egp: amount,
+          override_note: note
+        })
+      });
 
-    var data = await res.json();
-    if (res.ok && data.success) {
-      window.location.reload();
-    } else {
-      errDiv.innerText = data.detail || data.message || 'حدث خطأ أثناء إغلاق الجلسة';
+      var data = await res.json();
+      if (res.ok && data.success) {
+        window.location.reload();
+      } else {
+        errDiv.innerText = data.detail || data.message || 'حدث خطأ أثناء إغلاق الجلسة';
+        errDiv.classList.remove('hidden');
+        btn.disabled = false;
+      }
+    } catch (err) {
+      errDiv.innerText = 'تعذر الاتصال بالخادم';
       errDiv.classList.remove('hidden');
       btn.disabled = false;
     }
-  } catch (err) {
-    errDiv.innerText = 'تعذر الاتصال بالخادم';
-    errDiv.classList.remove('hidden');
-    btn.disabled = false;
   }
-}
 </script>
 {% endblock %}
-

@@ -85,6 +85,7 @@ async def test_report_and_shift_repos(db_session: AsyncSession) -> None:
         status=SessionStatus.COMPLETED,
         gate_number=1,
         shift_id=shift2.id,
+        exit_shift_id=shift2.id,
         operator_id=operator.id,
         entry_time=now - timedelta(hours=10),
         exit_time=now - timedelta(hours=8),

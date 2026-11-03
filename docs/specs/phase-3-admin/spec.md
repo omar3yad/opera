@@ -259,7 +259,7 @@
   `Content-Disposition: attachment; filename="pgms_report_YYYYMMDD.csv"`.
 - CSV files include a UTF-8 BOM (`\ufeff`) so that Microsoft Excel opens them
   correctly with Arabic text.
-- Column headers are in Arabic (e.g., `"رقم الجلسة"`, `"رمز الكرت"`).
+- Column headers are in Arabic (e.g., `"رقم الجلسة"`, `"رمز الكارت"`).
 - Monetary columns are formatted as plain decimal numbers (e.g., `25.00`) — not
   Arabic-Indic — so that spreadsheet software treats them as numbers.
 - Datetime columns are formatted as `YYYY-MM-DD HH:mm` in Cairo local time.
@@ -386,7 +386,7 @@
 | FR-CSV-001 | All CSV export routes return `StreamingResponse` with `media_type="text/csv"` and a UTF-8 BOM as the first bytes of the stream. |
 | FR-CSV-002 | CSV generation uses Python's built-in `csv.writer` (no external library). Rows are yielded from an async generator, encoded to `UTF-8`, and streamed. |
 | FR-CSV-003 | The `Content-Disposition` header filename uses the current Cairo date: `pgms_sessions_20240815.csv`. |
-| FR-CSV-004 | **Session CSV columns (in order):** `رقم الجلسة`, `رمز الكرت`, `رقم اللوحة`, `البوابة`, `العامل`, `وقت الدخول`, `وقت الخروج`, `المدة (دقيقة)`, `الحالة`, `المبلغ (جنيه)`, `كرت مفقود`, `طريقة الدفع`. |
+| FR-CSV-004 | **Session CSV columns (in order):** `رقم الجلسة`, `رمز الكارت`, `رقم اللوحة`, `البوابة`, `العامل`, `وقت الدخول`, `وقت الخروج`, `المدة (دقيقة)`, `الحالة`, `المبلغ (جنيه)`, `كارت مفقود`, `طريقة الدفع`. |
 | FR-CSV-005 | **Shift CSV columns (in order):** `رقم الشيفت`, `العامل`, `البوابة`, `بداية الشيفت`, `نهاية الشيفت`, `عدد الجلسات`, `الإجمالي المحسوب (جنيه)`, `الكاش الختامي (جنيه)`, `الفرق (جنيه)`. |
 | FR-CSV-006 | Monetary values in CSV are written as plain two-decimal-place strings using Python `f"{piastres / 100:.2f}"` (Latin digits, dot decimal separator). This is intentional for spreadsheet compatibility. |
 | FR-CSV-007 | `None` / `NULL` values render as empty strings `""` in CSV. Booleans render as `"نعم"` / `"لا"`. |
@@ -494,7 +494,7 @@
 |---|---|
 | FR-JINJA-301 | `discrepancy_class(discrepancy_piastres: int | None) -> str` — returns a Tailwind CSS class string: `"text-green-600"` if 0, `"text-amber-500"` if `abs(discrepancy) / max(computed_total, 1) <= 0.05`, `"text-red-600"` otherwise. Returns `"text-gray-400"` if `None`. |
 | FR-JINJA-302 | `cairo_date(dt: datetime | None) -> str` — converts UTC datetime to Cairo local date string `"YYYY-MM-DD"`. Returns `"—"` if `None`. |
-| FR-JINJA-303 | `session_status_label(status: str) -> str` — returns Arabic label: `"ACTIVE"` → `"داخل"`, `"COMPLETED"` → `"خرج"`, `"LOST_CARD"` → `"كرت مفقود"`. |
+| FR-JINJA-303 | `session_status_label(status: str) -> str` — returns Arabic label: `"ACTIVE"` → `"داخل"`, `"COMPLETED"` → `"خرج"`, `"LOST_CARD"` → `"كارت مفقود"`. |
 | FR-JINJA-304 | `shift_status_label(shift: Shift) -> str` — returns `"مفتوح"` if `ended_at IS NULL`, else `"مغلق"`. |
 | FR-JINJA-305 | Register `zfill` as a Jinja2 filter: `lambda s, w: str(s).zfill(w)`. Used for session ID display: `{{ session.id | zfill(8) }}`. |
 | FR-JINJA-306 | All new filters are registered in `utils/jinja.py` inside `create_jinja2_environment`. No filter logic lives in templates. |

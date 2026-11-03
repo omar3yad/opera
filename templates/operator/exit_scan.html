@@ -4,30 +4,52 @@
 
 {% block head %}
 <style>
-  @keyframes pulse-border {
-    0% { border-color: rgba(79, 70, 229, 0.4); box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.4); }
-    70% { border-color: rgba(79, 70, 229, 1); box-shadow: 0 0 0 6px rgba(79, 70, 229, 0); }
-    100% { border-color: rgba(79, 70, 229, 0.4); box-shadow: 0 0 0 0 rgba(79, 70, 229, 0); }
-  }
-  .pulse-focus {
-    animation: pulse-border 2s infinite;
-  }
-  @keyframes scan-line {
-    0% { top: 10%; }
-    50% { top: 90%; }
-    100% { top: 10%; }
-  }
-  .laser-line {
-    position: absolute;
-    left: 10%;
-    top: 50%;
-    width: 80%;
-    height: 3px;
-    background: #ef4444;
-    box-shadow: 0 0 10px 3px rgba(239, 68, 68, 0.8);
-    animation: scan-line 2s infinite linear;
-    z-index: 10;
-  }
+    @keyframes pulse-border {
+        0% {
+            border-color: rgba(79, 70, 229, 0.4);
+            box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.4);
+        }
+
+        70% {
+            border-color: rgba(79, 70, 229, 1);
+            box-shadow: 0 0 0 6px rgba(79, 70, 229, 0);
+        }
+
+        100% {
+            border-color: rgba(79, 70, 229, 0.4);
+            box-shadow: 0 0 0 0 rgba(79, 70, 229, 0);
+        }
+    }
+
+    .pulse-focus {
+        animation: pulse-border 2s infinite;
+    }
+
+    @keyframes scan-line {
+        0% {
+            top: 10%;
+        }
+
+        50% {
+            top: 90%;
+        }
+
+        100% {
+            top: 10%;
+        }
+    }
+
+    .laser-line {
+        position: absolute;
+        left: 10%;
+        top: 50%;
+        width: 80%;
+        height: 3px;
+        background: #ef4444;
+        box-shadow: 0 0 10px 3px rgba(239, 68, 68, 0.8);
+        animation: scan-line 2s infinite linear;
+        z-index: 10;
+    }
 </style>
 {% endblock %}
 
@@ -35,7 +57,8 @@
 <nav class="bg-gray-800 border-b border-gray-700 px-4 py-3 flex items-center">
     <a href="/ui/operator/dashboard" class="text-indigo-400 hover:text-indigo-300 font-bold flex items-center gap-2">
         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18">
+            </path>
         </svg>
         <span>رجوع لوحة التحكم</span>
     </a>
@@ -44,7 +67,7 @@
 
 {% block content %}
 <div class="container mx-auto px-4 py-8 max-w-md flex flex-col justify-center flex-grow">
-    
+
     {% if error %}
     <!-- Red error banner -->
     <div class="bg-red-900 border-l-4 border-red-500 text-white p-4 rounded-lg mb-6 shadow-md">
@@ -56,15 +79,17 @@
     <!-- Card Scan Container -->
     <div class="bg-gray-800 border border-gray-700 rounded-2xl p-6 shadow-xl text-center">
         <h2 class="text-2xl font-bold mb-5 text-indigo-300">{{ t("operator.exit.scan_label") }}</h2>
-        
+
         <!-- Open Camera Button (Visible by default) -->
-        <button type="button" 
-                id="btn-start-camera" 
-                class="w-full bg-gray-900/90 hover:bg-gray-900 border-2 border-dashed border-indigo-500/40 hover:border-indigo-400 text-white font-bold py-3.5 px-4 rounded-xl mb-5 transition duration-200 flex items-center justify-center gap-3 cursor-pointer group active:scale-[0.99] shadow-inner">
+        <button type="button" id="btn-start-camera"
+            class="w-full bg-gray-900/90 hover:bg-gray-900 border-2 border-dashed border-indigo-500/40 hover:border-indigo-400 text-white font-bold py-3.5 px-4 rounded-xl mb-5 transition duration-200 flex items-center justify-center gap-3 cursor-pointer group active:scale-[0.99] shadow-inner">
             <div class="bg-indigo-600 group-hover:bg-indigo-500 text-white p-2.5 rounded-lg shadow-md transition">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path>
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z">
+                    </path>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path>
                 </svg>
             </div>
             <div class="text-right">
@@ -74,19 +99,24 @@
         </button>
 
         <!-- Camera Scanner Element (Hidden by default) -->
-        <div class="relative w-full aspect-[4/3] bg-gray-900 border border-gray-700 rounded-xl overflow-hidden mb-6 hidden" id="scanner-wrapper">
+        <div class="relative w-full aspect-[4/3] bg-gray-900 border border-gray-700 rounded-xl overflow-hidden mb-6 hidden"
+            id="scanner-wrapper">
             <!-- Loading indicator -->
-            <div id="scanner-loading" class="absolute inset-0 flex flex-col items-center justify-center bg-gray-900 z-20 text-gray-400">
-                <svg class="animate-spin h-8 w-8 text-indigo-500 mb-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <div id="scanner-loading"
+                class="absolute inset-0 flex flex-col items-center justify-center bg-gray-900 z-20 text-gray-400">
+                <svg class="animate-spin h-8 w-8 text-indigo-500 mb-2" xmlns="http://www.w3.org/2000/svg" fill="none"
+                    viewBox="0 0 24 24">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    <path class="opacity-75" fill="currentColor"
+                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
+                    </path>
                 </svg>
                 <span>جاري تشغيل الكاميرا...</span>
             </div>
-            
+
             <!-- Camera Feed -->
             <div id="qr-reader" class="w-full h-full"></div>
-            
+
             <!-- Custom Scanning Overlay -->
             <div class="absolute inset-0 pointer-events-none border border-indigo-500/20 z-10">
                 <!-- Glowing laser line -->
@@ -100,10 +130,12 @@
 
             <!-- Controls overlay -->
             <div class="absolute bottom-2 left-2 right-2 flex justify-between z-20 pointer-events-auto">
-                <button type="button" id="btn-toggle-torch" class="hidden bg-gray-800/85 hover:bg-gray-700/85 text-white text-xs px-3 py-1.5 rounded-lg border border-gray-700 backdrop-blur-sm transition duration-200">
+                <button type="button" id="btn-toggle-torch"
+                    class="hidden bg-gray-800/85 hover:bg-gray-700/85 text-white text-xs px-3 py-1.5 rounded-lg border border-gray-700 backdrop-blur-sm transition duration-200">
                     تشغيل الكشاف
                 </button>
-                <button type="button" id="btn-stop-camera" class="bg-red-950/85 hover:bg-red-900/85 text-red-300 text-xs px-3 py-1.5 rounded-lg border border-red-900/50 backdrop-blur-sm transition duration-200">
+                <button type="button" id="btn-stop-camera"
+                    class="bg-red-950/85 hover:bg-red-900/85 text-red-300 text-xs px-3 py-1.5 rounded-lg border border-red-900/50 backdrop-blur-sm transition duration-200">
                     إيقاف الكاميرا
                 </button>
             </div>
@@ -112,19 +144,11 @@
         <form id="scan-form" method="POST" action="/ui/operator/exit/lookup" class="flex flex-col">
             <!-- Card Code Input (Manual / Barcoded Scanner Target) -->
             <div class="mb-4">
-                <label class="block text-sm text-gray-400 mb-1 text-right">أدخل كود الكرت يدوياً أو امسحه</label>
-                <input id="scan-input" 
-                       type="text" 
-                       inputmode="numeric" 
-                       pattern="[0-9]*" 
-                       name="card_code" 
-                       autocomplete="off" 
-                       autocorrect="off" 
-                       autocapitalize="off" 
-                       spellcheck="false" 
-                       autofocus 
-                       placeholder="كود الكرت..."
-                       class="w-full bg-gray-900 border border-gray-700 rounded-lg p-4 text-center text-white text-xl font-mono focus:outline-none pulse-focus transition duration-200">
+                <label class="block text-sm text-gray-400 mb-1 text-right">أدخل كود الكارت يدوياً أو امسحه</label>
+                <input id="scan-input" type="text" inputmode="numeric" pattern="[0-9]*" name="card_code"
+                    autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" autofocus
+                    placeholder="كود الكارت..."
+                    class="w-full bg-gray-900 border border-gray-700 rounded-lg p-4 text-center text-white text-xl font-mono focus:outline-none pulse-focus transition duration-200">
             </div>
 
             <button type="submit" class="hidden">إرسال</button>
@@ -139,4 +163,3 @@
 <script src="/static/js/scan.js?v=2"></script>
 <script src="/static/js/camera-scan.js?v=2"></script>
 {% endblock %}
-

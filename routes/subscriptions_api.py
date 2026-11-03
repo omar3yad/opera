@@ -1,12 +1,42 @@
 from dependencies import require_operator
 from datetime import date
+from typing import Annotated, Optional, Any
 from fastapi import APIRouter, Depends, Query, HTTPException, status
+from pydantic import BeforeValidator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
 from dependencies import require_admin, require_any_role
 from models.user import User, UserRole
 from models.subscription import SubscriptionStatus
+
+
+def _empty_to_none(v: str | None) -> str | None:
+    """Coerce empty-string query params (from HTML forms) to None."""
+    if v == "":
+        return None
+    return v
+
+
+_OptStr = Annotated[Optional[str], BeforeValidator(_empty_to_none)]
+
+
+def _parse_int(v: str | None) -> int | None:
+    if not v:
+        return None
+    try:
+        return int(v)
+    except (ValueError, TypeError):
+        return None
+
+
+def _parse_subscription_status(v: str | None) -> SubscriptionStatus | None:
+    if not v:
+        return None
+    try:
+        return SubscriptionStatus[v.strip().upper()]
+    except KeyError:
+        return None
 from repositories.subscription_plan_repo import SubscriptionPlanRepository
 from repositories.subscriber_repo import SubscriberRepository
 from repositories.subscription_repo import SubscriptionRepository
@@ -177,15 +207,18 @@ async def create_subscriber(
 
 @router.get("/subscribers", response_model=PaginatedResponse[SubscriberResponse])
 async def get_subscribers(
-    search: str | None = None,
-    status: str | None = None,
-    plan_id: int | None = None,
-    expiring_days: int | None = None,
+    search: _OptStr = Query(None),
+    status: _OptStr = Query(None),
+    plan_id: _OptStr = Query(None),
+    expiring_days: _OptStr = Query(None),
     page: int = Query(1, ge=1),
-    size: int = Query(20, ge=1, le=100),
+    size: int = Query(30, ge=1, le=100),
     current_user: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
+    parsed_plan_id = _parse_int(plan_id)
+    parsed_expiring_days = _parse_int(expiring_days)
+
     subscriber_repo = SubscriberRepository(db)
     audit_service = AuditService(db)
     subscriber_service = SubscriberService(db, subscriber_repo, PlateService(), audit_service)
@@ -194,20 +227,19 @@ async def get_subscribers(
     subscribers, total = await subscriber_service.get_filtered(
         search=search,
         status_filter=status,
-        plan_id=plan_id,
-        expiring_days=expiring_days,
+        plan_id=parsed_plan_id,
+        expiring_days=parsed_expiring_days,
         subscription_repo=sub_repo,
         page=page,
         size=size,
     )
 
-    sub_repo = SubscriptionRepository(db)
     responses: list[SubscriberResponse] = []
     for subr in subscribers:
-        active_sub = await sub_repo.get_active_for_subscriber(subr.id)
-        active_sub_resp = SubscriptionResponse.model_validate(active_sub) if active_sub else None
+        current_sub = getattr(subr, "active_subscription", None)
+        sub_resp = SubscriptionResponse.model_validate(current_sub) if current_sub else None
         resp = SubscriberResponse.model_validate(subr)
-        resp.active_subscription = active_sub_resp
+        resp.active_subscription = sub_resp
         responses.append(resp)
 
     return PaginatedResponse[SubscriberResponse](
@@ -261,6 +293,12 @@ async def update_subscriber(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=e.message,
             headers={"X-Error-Code": "SUBSCRIBER_NOT_FOUND"},
+        )
+    except SubscriberPlateAlreadyExistsError as e:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(e),
+            headers={"X-Error-Code": "SUBSCRIBER_PLATE_EXISTS"},
         )
 
     return {"data": SubscriberResponse.model_validate(subscriber).model_dump(mode="json")}
@@ -348,17 +386,22 @@ async def create_subscription(
 
 @router.get("/", response_model=PaginatedResponse[SubscriptionResponse])
 async def get_subscriptions(
-    status_filter: SubscriptionStatus | None = Query(None, alias="status"),
-    plan_id: int | None = None,
+    status_filter: _OptStr = Query(None, alias="status"),
+    plan_id: _OptStr = Query(None),
+    card_code: _OptStr = Query(None),
     page: int = Query(1, ge=1),
-    size: int = Query(20, ge=1, le=100),
+    size: int = Query(30, ge=1, le=100),
     current_user: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
+    parsed_plan_id = _parse_int(plan_id)
+    parsed_status = _parse_subscription_status(status_filter)
+
     sub_repo = SubscriptionRepository(db)
     subs, total = await sub_repo.get_filtered(
-        status=status_filter,
-        plan_id=plan_id,
+        status=parsed_status,
+        plan_id=parsed_plan_id,
+        card_code=card_code,
         page=page,
         size=size,
     )

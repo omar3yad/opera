@@ -1034,25 +1034,25 @@
   Arabic values:
   `"operator.dashboard.title"`, `"operator.dashboard.entry_button"` (`"دخول"`)
   , `"operator.dashboard.exit_button"` (`"خروج"`),
-  `"operator.dashboard.lost_card_button"` (`"كرت مفقود"`),
+  `"operator.dashboard.lost_card_button"` (`"كارت مفقود"`),
   `"operator.dashboard.no_shift_banner"` (`"افتح شيفتك أولاً"`),
-  `"operator.entry.title"` (`"مسح كرت الدخول"`),
-  `"operator.entry.scan_label"` (`"امسح الكرت"`),
+  `"operator.entry.title"` (`"مسح كارت الدخول"`),
+  `"operator.entry.scan_label"` (`"امسح الكارت"`),
   `"operator.entry.success_title"` (`"تم تسجيل الدخول"`),
-  `"operator.exit.title"` (`"مسح كرت الخروج"`),
-  `"operator.exit.scan_label"` (`"امسح الكرت للخروج"`),
+  `"operator.exit.title"` (`"مسح كارت الخروج"`),
+  `"operator.exit.scan_label"` (`"امسح الكارت للخروج"`),
   `"operator.exit.confirm_button"` (`"تأكيد الدفع وطباعة الإيصال"`),
   `"operator.lost_card.title"` (`"تذكرة مفقودة"`),
-  `"operator.lost_card.warning"` (`"سيتم تطبيق غرامة الكرت المفقود"`),
+  `"operator.lost_card.warning"` (`"سيتم تطبيق غرامة الكارت المفقود"`),
   `"operator.shift.start_button"` (`"ابدأ الشيفت"`),
   `"operator.shift.end_button"` (`"أنهِ الشيفت"`),
   `"receipt.title"` (`"إيصال وقوف سيارات"`),
-  `"receipt.lost_card_title"` (`"إيصال كرت مفقود"`),
+  `"receipt.lost_card_title"` (`"إيصال كارت مفقود"`),
   `"receipt.footer"` (`"شكراً لزيارتكم"`),
-  `"errors.card_already_active"` (`"الكرت ده جوه الجراج بالفعل"`),
-  `"errors.card_not_found"` (`"الكرت ده مش مسجل في النظام"`),
-  `"errors.card_not_available"` (`"الكرت ده متعطل — تواصل مع الإدارة"`),
-  `"errors.no_active_session"` (`"مفيش جلسة مفتوحة لهذا الكرت"`),
+  `"errors.card_already_active"` (`"الكارت ده جوه الجراج بالفعل"`),
+  `"errors.card_not_found"` (`"الكارت ده مش مسجل في النظام"`),
+  `"errors.card_not_available"` (`"الكارت ده متعطل — تواصل مع الإدارة"`),
+  `"errors.no_active_session"` (`"مفيش جلسة مفتوحة لهذا الكارت"`),
   `"errors.no_active_shift"` (`"افتح شيفتك الأول قبل ما تبدأ"`),
   `"errors.no_pricing_rule"` (`"لا توجد تعريفة سعرية نشطة — تواصل مع الإدارة"`).
 
@@ -1292,7 +1292,7 @@
     with `disabled` attribute and 50% opacity.
   - If `shift is not None`: Entry and Exit buttons enabled. Each button:
     `min-height: 120px`, `width: calc(50% - 0.5rem)`, inline-flex, font-size
-    `1.5rem`. Amber "كرت مفقود" button full-width `min-height: 60px` below.
+    `1.5rem`. Amber "كارت مفقود" button full-width `min-height: 60px` below.
   - Shift info bar: operator name, gate number, shift start time (via
     `format_datetime` filter), session count today.
   - Element `<span id="live-clock"></span>` for the JS clock.
@@ -1562,7 +1562,7 @@
   - `test_empty_raises`: `normalize_code("")` raises `InvalidBarcodeFormatError`.
   - `test_invalid_chars_raises`: `normalize_code("CARD@001")` raises
     `InvalidBarcodeFormatError`.
-  - `test_arabic_raises`: `normalize_code("كرت-001")` raises
+  - `test_arabic_raises`: `normalize_code("كارت-001")` raises
     `InvalidBarcodeFormatError`.
   - `test_too_long_raises`: `normalize_code("A" * 51)` raises
     `InvalidBarcodeFormatError`.
@@ -1659,7 +1659,7 @@
   "CARD_CODE_ALREADY_EXISTS"`.
 
 - [ ] **Task 10.3:** Write `test_create_card_invalid_barcode` (async): sends
-  `card_code = "كرت-001"`. Asserts `422` and `code == "INVALID_BARCODE_FORMAT"`.
+  `card_code = "كارت-001"`. Asserts `422` and `code == "INVALID_BARCODE_FORMAT"`.
 
 - [ ] **Task 10.4:** Write `test_bulk_create_cards` (async): POST `/api/v1/cards/
   bulk` with 5 unique codes. Asserts `201` and `created == 5`.

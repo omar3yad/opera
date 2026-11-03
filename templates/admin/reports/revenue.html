@@ -13,40 +13,73 @@
     <div class="flex items-center gap-3">
       <!-- CSV Export Dropdown -->
       <div class="relative inline-block text-right" id="csvDropdownContainer">
-        <button type="button" id="csvDropdownBtn" class="bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 px-4 py-2 rounded-lg text-sm transition flex items-center gap-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm cursor-pointer">
-          <span>📥</span>
-          <span>{{ t("admin.export.csv_button") }}</span>
-          <svg class="w-4 h-4 text-gray-400 transition-transform duration-200" id="csvDropdownArrow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <button type="button" id="csvDropdownBtn"
+          class="bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 px-4 py-2 rounded-xl text-sm transition flex items-center gap-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm cursor-pointer">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          <span class="font-medium">{{ t("admin.export.csv_button") }}</span>
+          <svg class="w-4 h-4 text-gray-400 transition-transform duration-200" id="csvDropdownArrow" fill="none"
+            stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
           </svg>
         </button>
 
         <!-- Dropdown Menu -->
-        <div id="csvDropdownMenu" class="hidden absolute right-0 mt-2 rounded-xl shadow-2xl bg-gray-900 border border-gray-700 divide-y divide-gray-800 z-50" style="min-width: 175px;">
+        <div id="csvDropdownMenu"
+          class="hidden absolute right-0 mt-2 rounded-xl shadow-2xl bg-gray-900 border border-gray-700 divide-y divide-gray-800 z-50"
+          style="min-width: 190px;">
           <div class="p-1 space-y-0.5 text-right">
             <!-- شهر -->
-            <a href="/api/v1/admin/reports/export/csv?type=monthly{% if request.query_params.get('start_date') %}&start_date={{ request.query_params.get('start_date') }}{% endif %}{% if request.query_params.get('end_date') %}&end_date={{ request.query_params.get('end_date') }}{% endif %}{% if filters.gate_number %}&gate_number={{ filters.gate_number }}{% endif %}{% if filters.operator_id %}&operator_id={{ filters.operator_id }}{% endif %}" class="flex items-center gap-2.5 px-3 py-2 text-sm text-gray-200 hover:text-white hover:bg-gray-800 rounded-lg transition whitespace-nowrap">
-              <span class="text-base">📅</span>
+            <a href="/api/v1/admin/reports/export/csv?type=monthly{% if request.query_params.get('start_date') %}&start_date={{ request.query_params.get('start_date') }}{% endif %}{% if request.query_params.get('end_date') %}&end_date={{ request.query_params.get('end_date') }}{% endif %}{% if filters.gate_number %}&gate_number={{ filters.gate_number }}{% endif %}{% if filters.operator_id %}&operator_id={{ filters.operator_id }}{% endif %}"
+              class="flex items-center gap-2.5 px-3 py-2 text-xs text-gray-200 hover:text-white hover:bg-gray-800 rounded-lg transition whitespace-nowrap">
+              <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
               <span class="font-medium">تقرير شهر</span>
             </a>
 
             <!-- يوم -->
-            <a href="/api/v1/admin/reports/export/csv?type=daily{% if request.query_params.get('start_date') %}&start_date={{ request.query_params.get('start_date') }}{% endif %}{% if request.query_params.get('end_date') %}&end_date={{ request.query_params.get('end_date') }}{% endif %}{% if filters.gate_number %}&gate_number={{ filters.gate_number }}{% endif %}{% if filters.operator_id %}&operator_id={{ filters.operator_id }}{% endif %}" class="flex items-center gap-2.5 px-3 py-2 text-sm text-gray-200 hover:text-white hover:bg-gray-800 rounded-lg transition whitespace-nowrap">
-              <span class="text-base">📆</span>
+            <a href="/api/v1/admin/reports/export/csv?type=daily{% if request.query_params.get('start_date') %}&start_date={{ request.query_params.get('start_date') }}{% endif %}{% if request.query_params.get('end_date') %}&end_date={{ request.query_params.get('end_date') }}{% endif %}{% if filters.gate_number %}&gate_number={{ filters.gate_number }}{% endif %}{% if filters.operator_id %}&operator_id={{ filters.operator_id }}{% endif %}"
+              class="flex items-center gap-2.5 px-3 py-2 text-xs text-gray-200 hover:text-white hover:bg-gray-800 rounded-lg transition whitespace-nowrap">
+              <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+              </svg>
               <span class="font-medium">تقرير يوم</span>
             </a>
 
-            <!-- عمال -->
-            <a href="/api/v1/admin/reports/export/csv?type=operator{% if request.query_params.get('start_date') %}&start_date={{ request.query_params.get('start_date') }}{% endif %}{% if request.query_params.get('end_date') %}&end_date={{ request.query_params.get('end_date') }}{% endif %}{% if filters.gate_number %}&gate_number={{ filters.gate_number }}{% endif %}{% if filters.operator_id %}&operator_id={{ filters.operator_id }}{% endif %}" class="flex items-center gap-2.5 px-3 py-2 text-sm text-gray-200 hover:text-white hover:bg-gray-800 rounded-lg transition whitespace-nowrap">
-              <span class="text-base">👷</span>
-              <span class="font-medium">تقرير عمال</span>
+            <!-- عمال فردي -->
+            <a href="/api/v1/admin/reports/export/csv?type=operator{% if request.query_params.get('start_date') %}&start_date={{ request.query_params.get('start_date') }}{% endif %}{% if request.query_params.get('end_date') %}&end_date={{ request.query_params.get('end_date') }}{% endif %}{% if filters.gate_number %}&gate_number={{ filters.gate_number }}{% endif %}{% if filters.operator_id %}&operator_id={{ filters.operator_id }}{% endif %}"
+              class="flex items-center gap-2.5 px-3 py-2 text-xs text-gray-200 hover:text-white hover:bg-gray-800 rounded-lg transition whitespace-nowrap">
+              <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+              </svg>
+              <span class="font-medium">تقرير عمال (فردي)</span>
             </a>
+
+            <!-- تيمات ومجموعات -->
+            <button type="button" onclick="openTeamsModal()"
+              class="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-indigo-300 hover:text-white hover:bg-indigo-600/20 rounded-lg transition whitespace-nowrap text-right cursor-pointer">
+              <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+              </svg>
+              <span class="font-semibold">تقرير تيمات (فرق العمل)</span>
+            </button>
           </div>
 
           <!-- تفصيلي -->
           <div class="p-1">
-            <a href="/api/v1/admin/reports/export/csv?type=detailed{% if request.query_params.get('start_date') %}&start_date={{ request.query_params.get('start_date') }}{% endif %}{% if request.query_params.get('end_date') %}&end_date={{ request.query_params.get('end_date') }}{% endif %}{% if filters.gate_number %}&gate_number={{ filters.gate_number }}{% endif %}{% if filters.operator_id %}&operator_id={{ filters.operator_id }}{% endif %}" class="flex items-center gap-2 px-3 py-1.5 text-xs text-gray-400 hover:text-gray-200 hover:bg-gray-800 rounded-lg transition whitespace-nowrap">
-              <span class="text-sm">📋</span>
+            <a href="/api/v1/admin/reports/export/csv?type=detailed{% if request.query_params.get('start_date') %}&start_date={{ request.query_params.get('start_date') }}{% endif %}{% if request.query_params.get('end_date') %}&end_date={{ request.query_params.get('end_date') }}{% endif %}{% if filters.gate_number %}&gate_number={{ filters.gate_number }}{% endif %}{% if filters.operator_id %}&operator_id={{ filters.operator_id }}{% endif %}"
+              class="flex items-center gap-2 px-3 py-1.5 text-xs text-gray-400 hover:text-gray-200 hover:bg-gray-800 rounded-lg transition whitespace-nowrap">
+              <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
               <span>تقرير تفصيلي</span>
             </a>
           </div>
@@ -54,35 +87,45 @@
       </div>
 
       <!-- Print Button -->
-      <a href="/ui/admin/reports/print?report_type=revenue&{% if filters.start_date %}start_date={{ filters.start_date }}&{% endif %}{% if filters.end_date %}end_date={{ filters.end_date }}&{% endif %}{% if filters.gate_number %}gate_number={{ filters.gate_number }}&{% endif %}{% if filters.operator_id %}operator_id={{ filters.operator_id }}&{% endif %}" target="_blank" class="bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 px-4 py-2 rounded-lg text-sm transition flex items-center gap-2">
-        <span>🖨️</span>
+      <a href="/ui/admin/reports/print?report_type=revenue&{% if filters.start_date %}start_date={{ filters.start_date }}&{% endif %}{% if filters.end_date %}end_date={{ filters.end_date }}&{% endif %}{% if filters.gate_number %}gate_number={{ filters.gate_number }}&{% endif %}{% if filters.operator_id %}operator_id={{ filters.operator_id }}&{% endif %}"
+        target="_blank"
+        class="bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 px-4 py-2 rounded-xl text-sm transition flex items-center gap-2">
+        <svg class="w-4 h-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4H7v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+        </svg>
         <span>{{ t("admin.print.button") }}</span>
       </a>
     </div>
   </div>
 
   <!-- Filter Bar -->
-  <form method="GET" action="/ui/admin/reports/revenue" class="bg-gray-800/80 border border-gray-700/60 rounded-xl p-4 shadow">
+  <form method="GET" action="/ui/admin/reports/revenue"
+    class="bg-gray-800/80 border border-gray-700/60 rounded-xl p-4 shadow">
     <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
       <!-- Start Date -->
       <div>
         <label class="block text-xs font-medium text-gray-300 mb-1">{{ t("admin.filter.start_date") }}</label>
-        <input type="date" name="start_date" value="{{ filters.start_date or '' }}" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:border-indigo-500">
+        <input type="date" name="start_date" value="{{ filters.start_date or '' }}"
+          class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:border-indigo-500">
       </div>
 
       <!-- End Date -->
       <div>
         <label class="block text-xs font-medium text-gray-300 mb-1">{{ t("admin.filter.end_date") }}</label>
-        <input type="date" name="end_date" value="{{ filters.end_date or '' }}" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:border-indigo-500">
+        <input type="date" name="end_date" value="{{ filters.end_date or '' }}"
+          class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:border-indigo-500">
       </div>
 
       <!-- Gate Number -->
       <div>
         <label class="block text-xs font-medium text-gray-300 mb-1">البوابة</label>
-        <select name="gate_number" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:border-indigo-500">
+        <select name="gate_number"
+          class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:border-indigo-500">
           <option value="">{{ t("admin.filter.all_gates") }}</option>
           {% for g in range(1, 6) %}
-          <option value="{{ g }}" {% if filters.gate_number == g %}selected{% endif %}>بوابة {{ g | to_arabic_indic }}</option>
+          <option value="{{ g }}" {% if filters.gate_number==g %}selected{% endif %}>بوابة {{ g | to_arabic_indic }}
+          </option>
           {% endfor %}
         </select>
       </div>
@@ -90,17 +133,19 @@
       <!-- Operator -->
       <div>
         <label class="block text-xs font-medium text-gray-300 mb-1">العامل</label>
-        <select name="operator_id" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:border-indigo-500">
+        <select name="operator_id"
+          class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:border-indigo-500">
           <option value="">{{ t("admin.filter.all_operators") }}</option>
           {% for op in all_operators %}
-          <option value="{{ op.id }}" {% if filters.operator_id == op.id %}selected{% endif %}>{{ op.full_name }}</option>
+          <option value="{{ op.id }}" {% if filters.operator_id==op.id %}selected{% endif %}>{{ op.full_name }}</option>
           {% endfor %}
         </select>
       </div>
 
       <!-- Submit -->
       <div class="flex items-end">
-        <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-1.5 px-3 rounded-lg text-sm transition">
+        <button type="submit"
+          class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-1.5 px-3 rounded-lg text-sm transition">
           {{ t("admin.filter.submit") }}
         </button>
       </div>
@@ -109,25 +154,58 @@
 
   <!-- Summary KPI Cards -->
   <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-    <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl p-5 shadow">
-      <p class="text-xs text-gray-400 font-medium">إجمالي الإيرادات</p>
+    <div class="bg-gray-800/80 border border-gray-700 rounded-2xl p-4 shadow-sm hover:border-gray-600 transition">
+      <div class="flex items-center justify-between">
+        <p class="text-xs text-gray-400 font-medium">إجمالي الإيرادات</p>
+        <span class="w-8 h-8 rounded-xl bg-emerald-950/70 text-emerald-400 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </span>
+      </div>
       <div class="flex items-baseline gap-1.5 mt-2">
-        <span class="text-2xl font-bold text-emerald-400">{{ summary.total_revenue_piastres | format_egp }}</span>
+        <span class="text-2xl font-bold text-emerald-400 font-mono">{{ summary.total_revenue_piastres | format_egp
+          }}</span>
         <span class="text-xs font-normal text-gray-400">ج.م</span>
       </div>
     </div>
-    <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl p-5 shadow">
-      <p class="text-xs text-gray-400 font-medium">إجمالي الجلسات</p>
-      <p class="text-2xl font-bold text-white mt-2">{{ summary.total_sessions | to_arabic_indic }}</p>
+    <div class="bg-gray-800/80 border border-gray-700 rounded-2xl p-4 shadow-sm hover:border-gray-600 transition">
+      <div class="flex items-center justify-between">
+        <p class="text-xs text-gray-400 font-medium">إجمالي الجلسات</p>
+        <span class="w-8 h-8 rounded-xl bg-gray-700/60 text-gray-300 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+          </svg>
+        </span>
+      </div>
+      <p class="text-2xl font-bold text-white mt-2 font-mono">{{ summary.total_sessions | to_arabic_indic }}</p>
     </div>
-    <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl p-5 shadow">
-      <p class="text-xs text-gray-400 font-medium">متوسط مدة الجلسة</p>
+    <div class="bg-gray-800/80 border border-gray-700 rounded-2xl p-4 shadow-sm hover:border-gray-600 transition">
+      <div class="flex items-center justify-between">
+        <p class="text-xs text-gray-400 font-medium">متوسط مدة الجلسة</p>
+        <span class="w-8 h-8 rounded-xl bg-indigo-950/70 text-indigo-400 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </span>
+      </div>
       <p class="text-2xl font-bold text-indigo-400 mt-2">{{ summary.avg_duration_minutes | format_duration }}</p>
     </div>
-    <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl p-5 shadow">
-      <p class="text-xs text-gray-400 font-medium">متوسط قيمة التذكرة</p>
+    <div class="bg-gray-800/80 border border-gray-700 rounded-2xl p-4 shadow-sm hover:border-gray-600 transition">
+      <div class="flex items-center justify-between">
+        <p class="text-xs text-gray-400 font-medium">متوسط قيمة التذكرة</p>
+        <span class="w-8 h-8 rounded-xl bg-cyan-950/70 text-cyan-400 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
+          </svg>
+        </span>
+      </div>
       <div class="flex items-baseline gap-1.5 mt-2">
-        <span class="text-2xl font-bold text-cyan-400">{{ summary.avg_revenue_piastres | format_egp }}</span>
+        <span class="text-2xl font-bold text-cyan-400 font-mono">{{ summary.avg_revenue_piastres | format_egp }}</span>
         <span class="text-xs font-normal text-gray-400">ج.م</span>
       </div>
     </div>
@@ -135,14 +213,14 @@
 
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
     <!-- By Service Type Table -->
-    <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl shadow overflow-hidden">
-      <div class="p-4 border-b border-gray-700 flex items-center justify-between">
-        <h2 class="font-bold text-white text-base">الإيرادات حسب نوع الخدمة</h2>
-        <span class="text-xs text-gray-400">تذاكر / اشتراكات / غرامات</span>
+    <div class="bg-gray-800/80 border border-gray-700/60 rounded-2xl shadow overflow-hidden">
+      <div class="p-4 border-b border-gray-700/60 flex items-center justify-between bg-gray-900/30">
+        <h2 class="font-bold text-white text-sm">الإيرادات حسب نوع الخدمة</h2>
+        <span class="text-[11px] text-gray-400">تذاكر / اشتراكات / غرامات</span>
       </div>
       <div class="overflow-x-auto">
         <table class="w-full text-right text-sm">
-          <thead class="bg-gray-900/60 text-gray-400 text-xs uppercase border-b border-gray-700">
+          <thead class="bg-gray-900/60 text-gray-400 text-xs uppercase border-b border-gray-700/60">
             <tr>
               <th class="p-3">نوع الخدمة</th>
               <th class="p-3">العدد</th>
@@ -152,33 +230,53 @@
           </thead>
           <tbody class="divide-y divide-gray-700/60">
             {% for st in by_service_type %}
-            <tr class="hover:bg-gray-700/30">
+            <tr class="hover:bg-gray-700/30 transition">
               <td class="p-3">
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2.5">
                   {% if st.service_type == 'tickets' %}
-                    <span class="text-lg">🎟️</span>
+                  <span
+                    class="w-7 h-7 rounded-lg bg-indigo-950/70 text-indigo-400 flex items-center justify-center flex-shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
+                    </svg>
+                  </span>
                   {% elif st.service_type == 'subscriptions' %}
-                    <span class="text-lg">💳</span>
+                  <span
+                    class="w-7 h-7 rounded-lg bg-amber-950/70 text-amber-400 flex items-center justify-center flex-shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+                    </svg>
+                  </span>
                   {% else %}
-                    <span class="text-lg">⚠️</span>
+                  <span
+                    class="w-7 h-7 rounded-lg bg-rose-950/70 text-rose-400 flex items-center justify-center flex-shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                  </span>
                   {% endif %}
-                  <span class="font-semibold text-white">{{ st.label }}</span>
+                  <span class="font-semibold text-white text-xs">{{ st.label }}</span>
                 </div>
               </td>
-              <td class="p-3 text-indigo-300">{{ st.session_count | to_arabic_indic }}</td>
-              <td class="p-3 font-bold text-emerald-400"><span>{{ st.total_piastres | format_egp }}</span> <span class="text-xs font-normal text-gray-400 mr-1">ج.م</span></td>
+              <td class="p-3 text-indigo-300 font-mono text-xs">{{ st.session_count | to_arabic_indic }}</td>
+              <td class="p-3 font-bold text-emerald-400 font-mono text-xs"><span>{{ st.total_piastres | format_egp
+                  }}</span> <span class="text-[10px] font-normal text-gray-400 mr-1">ج.م</span></td>
               <td class="p-3">
                 <div class="flex items-center gap-2">
-                  <div class="w-16 bg-gray-700 rounded-full h-2 overflow-hidden">
-                    <div class="bg-indigo-500 h-2 rounded-full" style="width: {{ st.percentage }}%;"></div>
+                  <div class="w-16 bg-gray-700/70 rounded-full h-1.5 overflow-hidden">
+                    <div class="bg-indigo-500 h-1.5 rounded-full" style="width: {{ st.percentage }}%;"></div>
                   </div>
-                  <span class="text-xs text-gray-300 font-medium">{{ st.percentage | to_arabic_indic }}٪</span>
+                  <span class="text-[11px] text-gray-400 font-medium font-mono">{{ st.percentage | to_arabic_indic
+                    }}٪</span>
                 </div>
               </td>
             </tr>
             {% else %}
             <tr>
-              <td colspan="4" class="p-4 text-center text-gray-400">لا توجد بيانات خدمات</td>
+              <td colspan="4" class="p-4 text-center text-gray-400 text-xs">لا توجد بيانات خدمات</td>
             </tr>
             {% endfor %}
           </tbody>
@@ -187,29 +285,55 @@
     </div>
 
     <!-- By Operator Table -->
-    <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl shadow overflow-hidden">
-      <div class="p-4 border-b border-gray-700">
-        <h2 class="font-bold text-white text-base">الإيرادات حسب العمال</h2>
+    <div class="bg-gray-800/80 border border-gray-700/60 rounded-2xl shadow overflow-hidden">
+      <div class="p-4 border-b border-gray-700/60 flex items-center justify-between bg-gray-900/30">
+        <h2 class="font-bold text-white text-sm">الإيرادات حسب العمال</h2>
+        <button type="button" onclick="openTeamsModal()"
+          class="bg-indigo-600 hover:bg-indigo-500 text-white px-3.5 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition cursor-pointer shadow-sm">
+          <svg width="15" height="15" style="width: 15px; height: 15px; flex-shrink: 0;" fill="none"
+            stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+          </svg>
+          <span>تجميع العمال كـ تيمات</span>
+        </button>
       </div>
       <div class="overflow-x-auto">
         <table class="w-full text-right text-sm">
-          <thead class="bg-gray-900/60 text-gray-400 text-xs uppercase border-b border-gray-700">
+          <thead class="bg-gray-900/60 text-gray-400 text-xs uppercase border-b border-gray-700/60">
             <tr>
               <th class="p-3">اسم العامل</th>
-              <th class="p-3">عدد الجلسات</th>
+              <th class="p-3">جلسات التذاكر</th>
+              <th class="p-3">الاشتراكات</th>
               <th class="p-3">إجمالي الإيراد</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-gray-700/60">
             {% for op in by_operator %}
-            <tr class="hover:bg-gray-700/30">
-              <td class="p-3 font-semibold text-white">{{ op.operator_name }}</td>
-              <td class="p-3 text-indigo-300">{{ op.session_count | to_arabic_indic }}</td>
-              <td class="p-3 font-bold text-emerald-400"><span>{{ op.total_piastres | format_egp }}</span> <span class="text-xs font-normal text-gray-400 mr-1">ج.م</span></td>
+            <tr class="hover:bg-gray-700/30 transition">
+              <td class="p-3 font-semibold text-white text-xs">{{ op.operator_name }}</td>
+              <td class="p-3 text-xs">
+                <span class="text-indigo-300 font-mono">{{ op.session_count | to_arabic_indic }}</span>
+                {% if op.tickets_piastres %}
+                <span class="text-[11px] text-gray-400 mr-1 font-mono">({{ op.tickets_piastres | format_egp }}
+                  ج.م)</span>
+                {% endif %}
+              </td>
+              <td class="p-3 text-xs">
+                {% if op.subscription_count %}
+                <span class="text-amber-300 font-mono">{{ op.subscription_count | to_arabic_indic }}</span>
+                <span class="text-[11px] text-gray-400 mr-1 font-mono">({{ op.subscription_piastres | format_egp }}
+                  ج.م)</span>
+                {% else %}
+                <span class="text-gray-500">—</span>
+                {% endif %}
+              </td>
+              <td class="p-3 font-bold text-emerald-400 font-mono text-xs"><span>{{ op.total_piastres | format_egp
+                  }}</span> <span class="text-[10px] font-normal text-gray-400 mr-1">ج.م</span></td>
             </tr>
             {% else %}
             <tr>
-              <td colspan="3" class="p-4 text-center text-gray-400">لا توجد بيانات عمال</td>
+              <td colspan="4" class="p-4 text-center text-gray-400 text-xs">لا توجد بيانات عمال</td>
             </tr>
             {% endfor %}
           </tbody>
@@ -219,13 +343,20 @@
   </div>
 
   <!-- Daily Revenue Table -->
-  <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl shadow overflow-hidden">
-    <div class="p-4 border-b border-gray-700">
-      <h2 class="font-bold text-white text-base">الإيراد اليومي التفصيلي</h2>
+  <div class="bg-gray-800/80 border border-gray-700/60 rounded-2xl shadow overflow-hidden">
+    <div class="p-4 border-b border-gray-700/60 flex items-center justify-between bg-gray-900/30">
+      <div class="flex items-center gap-2">
+        <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+        <h2 class="font-bold text-white text-sm">الإيراد اليومي التفصيلي</h2>
+      </div>
+      <span class="text-[11px] text-gray-400">حركة الإيرادات يوم بيوم</span>
     </div>
     <div class="overflow-x-auto">
       <table class="w-full text-right text-sm">
-        <thead class="bg-gray-900/60 text-gray-400 text-xs uppercase border-b border-gray-700">
+        <thead class="bg-gray-900/60 text-gray-400 text-xs uppercase border-b border-gray-700/60">
           <tr>
             <th class="p-3">التاريخ</th>
             <th class="p-3">عدد الجلسات</th>
@@ -234,14 +365,21 @@
         </thead>
         <tbody class="divide-y divide-gray-700/60">
           {% for d in daily %}
-          <tr class="hover:bg-gray-700/30 {{ 'text-gray-500' if d.session_count == 0 else '' }}">
-            <td class="p-3 font-mono font-medium {{ 'text-gray-500' if d.session_count == 0 else 'text-white' }}">{{ d.date_str }}</td>
-            <td class="p-3 {{ 'text-gray-500' if d.session_count == 0 else 'text-indigo-300' }}">{{ d.session_count | to_arabic_indic }}</td>
-            <td class="p-3 font-bold {{ 'text-gray-500' if d.session_count == 0 else 'text-emerald-400' }}"><span>{{ d.total_piastres | format_egp }}</span> <span class="text-xs font-normal text-gray-400 mr-1">ج.م</span></td>
+          <tr class="hover:bg-gray-700/30 transition {{ 'text-gray-500' if d.session_count == 0 else '' }}">
+            <td
+              class="p-3 font-mono font-medium text-xs {{ 'text-gray-500' if d.session_count == 0 else 'text-white' }}">
+              {{ d.date_str }}</td>
+            <td class="p-3 font-mono text-xs {{ 'text-gray-500' if d.session_count == 0 else 'text-indigo-300' }}">{{
+              d.session_count | to_arabic_indic }}</td>
+            <td
+              class="p-3 font-bold font-mono text-xs {{ 'text-gray-500' if d.session_count == 0 else 'text-emerald-400' }}">
+              <span>{{ d.total_piastres | format_egp }}</span> <span
+                class="text-[10px] font-normal text-gray-400 mr-1">ج.م</span>
+            </td>
           </tr>
           {% else %}
           <tr>
-            <td colspan="3" class="p-4 text-center text-gray-400">لا توجد بيانات يومية للنطاق المحدد</td>
+            <td colspan="3" class="p-4 text-center text-gray-400 text-xs">لا توجد بيانات يومية للنطاق المحدد</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -250,8 +388,632 @@
   </div>
 </div>
 
+<!-- Teams Grouping Modal -->
+<div id="teamsModal" onclick="if(event.target === this) closeTeamsModal()"
+  style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 99999; background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; padding: 16px;">
+  <div class="bg-gray-900 border border-gray-700/80 rounded-2xl shadow-2xl overflow-hidden my-auto flex flex-col"
+    style="max-height: 92vh; width: 100%; max-width: 56rem; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.9);"
+    dir="rtl">
+
+    <!-- Modal Header -->
+    <div class="px-6 py-4 border-b border-gray-800 flex items-center justify-between bg-gray-950/40">
+      <div class="flex items-center gap-3">
+        <div
+          class="w-10 h-10 rounded-xl bg-indigo-950/80 border border-gray-700 flex items-center justify-center text-indigo-400">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h3 class="text-base font-bold text-white">تقرير وتوزيع فرق العمل (التيمات)</h3>
+            <span
+              class="text-[10px] bg-indigo-900/60 text-indigo-300 border border-indigo-700/50 px-2.5 py-0.5 rounded-full font-medium">تجميع
+              مخصص</span>
+          </div>
+          <p class="text-xs text-gray-400 mt-0.5">حدّد تشكيل كل تيم لعرض الإيراد المجمع وتصديره لشيت إكسيل</p>
+        </div>
+      </div>
+      <button type="button" onclick="closeTeamsModal()"
+        class="text-gray-400 hover:text-white p-1.5 rounded-lg hover:bg-gray-800 transition cursor-pointer">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Modal Body -->
+    <div class="p-6 overflow-y-auto space-y-4 flex-1 text-right">
+      <!-- Toolbar -->
+      <div
+        class="flex flex-wrap items-center justify-between gap-3 bg-gray-800/40 p-3 rounded-xl border border-gray-700/60">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="addNewTeam()"
+            class="bg-indigo-600 hover:bg-indigo-500 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition shadow-sm cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+            </svg>
+            <span>إضافة تيم جديد</span>
+          </button>
+          <button type="button" onclick="saveAsDefaultTeams()"
+            class="bg-indigo-950/80 hover:bg-indigo-900 text-indigo-200 border border-indigo-700/50 px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+            title="حفظ هذا التوزيع كوضع افتراضي يُعتمد دائماً">
+            <svg class="w-4 h-4 text-indigo-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M8 7H5a2 2 0 00-2 2v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V3" />
+            </svg>
+            <span>حفظ كـ وضع افتراضي</span>
+          </button>
+          <button type="button" onclick="resetTeamsToDefault()"
+            class="bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white border border-gray-700 px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+            title="استعادة التوزيع الافتراضي">
+            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>استعادة الافتراضي</span>
+          </button>
+        </div>
+        <div>
+          <button type="button" onclick="exportTeamsCsv()"
+            class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition shadow-sm cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>تصدير Excel (CSV) للتيمات</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Alert Notification Banner -->
+      <div id="teamsSaveAlert"
+        class="hidden text-xs bg-emerald-950/90 text-emerald-300 border border-emerald-700/50 px-3.5 py-2.5 rounded-xl flex items-center justify-between">
+      </div>
+
+      <!-- Teams Container -->
+      <div id="teamsCardsContainer" class="space-y-4">
+        <!-- Dynamic Team Cards Rendered by JS -->
+      </div>
+
+      <!-- Quick KPI Summary Strip -->
+      <div id="teamsKpiStrip"
+        class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-gray-800/50 p-3.5 rounded-xl border border-gray-700/60">
+        <!-- Rendered by JS -->
+      </div>
+
+      <!-- Collapsible Detailed Summary Table -->
+      <div class="bg-gray-800/40 border border-gray-700/60 rounded-xl overflow-hidden">
+        <button type="button" onclick="toggleDetailedSummaryTable()"
+          class="w-full p-3 bg-gray-800/70 hover:bg-gray-800 flex items-center justify-between text-xs font-semibold text-gray-300 transition cursor-pointer">
+          <span class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>جدول المقارنة التفصيلي للتيمات</span>
+          </span>
+          <span id="summaryTableToggleLabel" class="text-indigo-400 text-[11px]">عرض الجدول ▼</span>
+        </button>
+        <div id="detailedSummaryTableWrapper" class="hidden overflow-x-auto border-t border-gray-700/60">
+          <table class="w-full text-right text-xs">
+            <thead class="bg-gray-900/80 text-gray-400 uppercase border-b border-gray-700/60">
+              <tr>
+                <th class="p-2.5">اسم التيم</th>
+                <th class="p-2.5">العمال المشتركون</th>
+                <th class="p-2.5">جلسات التذاكر</th>
+                <th class="p-2.5">إيراد التذاكر</th>
+                <th class="p-2.5">عدد الاشتراكات</th>
+                <th class="p-2.5">إيراد الاشتراكات</th>
+                <th class="p-2.5 font-bold">إجمالي الإيراد</th>
+              </tr>
+            </thead>
+            <tbody id="teamsSummaryTableBody" class="divide-y divide-gray-700/60">
+              <!-- Rendered via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Footer -->
+    <div class="px-6 py-3.5 border-t border-gray-800 bg-gray-950/60 flex items-center justify-between">
+      <div class="flex items-center gap-2 text-xs text-gray-400">
+        <svg class="w-4 h-4 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+        </svg>
+        <span>كل عامل ينضم لتيم واحد فقط لضمان دقة الحسابات وعدم تكرار الإيراد</span>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <button type="button" onclick="closeTeamsModal()"
+          class="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs rounded-xl transition border border-gray-700 cursor-pointer">
+          إغلاق
+        </button>
+        <button type="button" onclick="exportTeamsCsv()"
+          class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl transition flex items-center gap-1.5 shadow-sm cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>تحميل شيت الإكسيل</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
-  document.addEventListener('DOMContentLoaded', function() {
+  // Data passed from backend
+  const BY_OPERATOR_DATA = {{ by_operator_json | safe }};
+  const ALL_OPERATORS = {{ all_operators_json | safe }};
+  const REPORT_START_DATE = "{{ filters.start_date or '' }}";
+  const REPORT_END_DATE = "{{ filters.end_date or '' }}";
+
+  // Teams State
+  let teamsState = [];
+
+  function loadTeamsState() {
+    const saved = localStorage.getItem('pgms_report_teams_v1');
+    if (saved) {
+      try {
+        teamsState = JSON.parse(saved);
+        if (Array.isArray(teamsState) && teamsState.length > 0) {
+          return;
+        }
+      } catch (e) {
+        console.error('Failed to parse saved teams:', e);
+      }
+    }
+    // Check if custom default saved by admin
+    const customDefault = localStorage.getItem('pgms_report_teams_custom_default');
+    if (customDefault) {
+      try {
+        const parsed = JSON.parse(customDefault);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          teamsState = parsed;
+          return;
+        }
+      } catch (e) {
+        console.error('Failed to parse custom default teams:', e);
+      }
+    }
+    // Default Teams setup if none saved
+    resetTeamsToDefault(false);
+  }
+
+  function saveTeamsState() {
+    localStorage.setItem('pgms_report_teams_v1', JSON.stringify(teamsState));
+  }
+
+  function saveAsDefaultTeams() {
+    if (!teamsState || teamsState.length === 0) {
+      alert('لا توجد تيمات محددة لحفظها كافتراضي.');
+      return;
+    }
+    localStorage.setItem('pgms_report_teams_custom_default', JSON.stringify(teamsState));
+    saveTeamsState();
+
+    const alertBox = document.getElementById('teamsSaveAlert');
+    if (alertBox) {
+      alertBox.innerHTML = `
+        <span class="flex items-center gap-1.5 font-medium">
+          <svg class="w-4 h-4 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+          تم حفظ هذا التشكيل كـ وضع افتراضي دائم بنجاح! سيتم اعتماده دائماً كخيار أساسي.
+        </span>
+        <button type="button" onclick="this.parentElement.classList.add('hidden')" class="text-gray-400 hover:text-white text-xs px-1">✕</button>
+      `;
+      alertBox.classList.remove('hidden');
+      setTimeout(() => {
+        alertBox.classList.add('hidden');
+      }, 4500);
+    }
+  }
+
+  function resetTeamsToDefault(save = true) {
+    // Check if custom default saved by admin first
+    const customDefault = localStorage.getItem('pgms_report_teams_custom_default');
+    if (customDefault) {
+      try {
+        const parsed = JSON.parse(customDefault);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          teamsState = parsed;
+          if (save) {
+            saveTeamsState();
+            renderTeams();
+            showResetFeedback('تم استعادة التوزيع الافتراضي المحفوظ مسبقاً.');
+          }
+          return;
+        }
+      } catch (e) {
+        console.error('Failed to parse custom default teams:', e);
+      }
+    }
+
+    // Factory auto-split
+    const ops = ALL_OPERATORS.length > 0 ? ALL_OPERATORS : BY_OPERATOR_DATA.map(o => ({ id: o.operator_id, name: o.operator_name }));
+    if (ops.length >= 2) {
+      teamsState = [
+        { id: 1, name: "تيم 1 (صباحي)", operator_ids: [ops[0].id] },
+        { id: 2, name: "تيم 2 (مسائي)", operator_ids: [ops[1].id] }
+      ];
+      if (ops.length > 2) {
+        teamsState[0].operator_ids.push(ops[2].id);
+      }
+      if (ops.length > 3) {
+        teamsState[1].operator_ids.push(ops[3].id);
+      }
+    } else {
+      teamsState = [
+        { id: 1, name: "تيم 1", operator_ids: ops.map(o => o.id) }
+      ];
+    }
+    if (save) {
+      saveTeamsState();
+      renderTeams();
+      showResetFeedback('تم استعادة التوزيع التلقائي للنظام.');
+    }
+  }
+
+  function showResetFeedback(msg) {
+    const alertBox = document.getElementById('teamsSaveAlert');
+    if (alertBox) {
+      alertBox.innerHTML = `
+        <span class="flex items-center gap-1.5 font-medium">
+          <svg class="w-4 h-4 text-indigo-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          ${msg}
+        </span>
+        <button type="button" onclick="this.parentElement.classList.add('hidden')" class="text-gray-400 hover:text-white text-xs px-1">✕</button>
+      `;
+      alertBox.classList.remove('hidden');
+      setTimeout(() => {
+        alertBox.classList.add('hidden');
+      }, 3500);
+    }
+  }
+
+  function addNewTeam() {
+    const nextId = teamsState.length > 0 ? Math.max(...teamsState.map(t => t.id)) + 1 : 1;
+    teamsState.push({
+      id: nextId,
+      name: `تيم ${nextId}`,
+      operator_ids: []
+    });
+    saveTeamsState();
+    renderTeams();
+  }
+
+  function removeTeam(teamId) {
+    if (confirm('هل أنت متأكد من حذف هذا التيم؟')) {
+      teamsState = teamsState.filter(t => t.id !== teamId);
+      saveTeamsState();
+      renderTeams();
+    }
+  }
+
+  function updateTeamName(teamId, newName) {
+    const t = teamsState.find(x => x.id === teamId);
+    if (t) {
+      t.name = newName.trim() || `تيم ${teamId}`;
+      saveTeamsState();
+      renderTeamsSummaryTable();
+    }
+  }
+
+  function toggleTeamOperator(teamId, opId) {
+    const t = teamsState.find(x => x.id === teamId);
+    if (!t) return;
+    opId = parseInt(opId);
+    const idx = t.operator_ids.indexOf(opId);
+    if (idx > -1) {
+      // Remove from target team
+      t.operator_ids.splice(idx, 1);
+    } else {
+      // Operator exclusivity: remove from ALL other teams first
+      teamsState.forEach(otherTeam => {
+        otherTeam.operator_ids = otherTeam.operator_ids.filter(id => id !== opId);
+      });
+      // Add to target team
+      t.operator_ids.push(opId);
+    }
+    saveTeamsState();
+    renderTeams();
+  }
+
+  function calculateTeamMetrics(opIds) {
+    let tickets_count = 0;
+    let tickets_piastres = 0;
+    let sub_count = 0;
+    let sub_piastres = 0;
+    let total_piastres = 0;
+
+    opIds.forEach(id => {
+      const op = BY_OPERATOR_DATA.find(o => o.operator_id === id);
+      if (op) {
+        tickets_count += (op.session_count || 0);
+        tickets_piastres += (op.tickets_piastres !== undefined ? op.tickets_piastres : (op.total_piastres || 0));
+        sub_count += (op.subscription_count || 0);
+        sub_piastres += (op.subscription_piastres || 0);
+        total_piastres += (op.total_piastres || 0);
+      }
+    });
+
+    return {
+      tickets_count,
+      tickets_piastres,
+      sub_count,
+      sub_piastres,
+      total_piastres,
+      total_egp: (total_piastres / 100).toFixed(2),
+      tickets_egp: (tickets_piastres / 100).toFixed(2),
+      sub_egp: (sub_piastres / 100).toFixed(2)
+    };
+  }
+
+  function renderTeams() {
+    const container = document.getElementById('teamsCardsContainer');
+    if (!container) return;
+
+    if (teamsState.length === 0) {
+      container.innerHTML = `<div class="p-8 text-center text-gray-400 bg-gray-800/30 rounded-2xl border border-gray-700/50">لا توجد تيمات محددة. اضغط "إضافة تيم جديد" للبدء.</div>`;
+      renderTeamsSummaryTable();
+      return;
+    }
+
+    const availableOps = ALL_OPERATORS.length > 0 ? ALL_OPERATORS : BY_OPERATOR_DATA.map(o => ({ id: o.operator_id, name: o.operator_name }));
+
+    container.innerHTML = teamsState.map(team => {
+      const metrics = calculateTeamMetrics(team.operator_ids);
+
+      const opPills = availableOps.map(op => {
+        const checked = team.operator_ids.includes(op.id);
+        const opData = BY_OPERATOR_DATA.find(o => o.operator_id === op.id);
+        const opTotal = opData ? (opData.total_piastres / 100).toLocaleString('ar-EG') : '0';
+
+        if (checked) {
+          // Selected in THIS team
+          return `
+            <button type="button" onclick="toggleTeamOperator(${team.id}, ${op.id})" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 text-white shadow-sm transition hover:bg-indigo-500 cursor-pointer">
+              <svg class="w-4 h-4 text-indigo-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+              <span>${op.name}</span>
+              <span class="text-[10px] text-indigo-100 font-mono bg-indigo-800/80 px-1.5 py-0.5 rounded mr-1">${opTotal} ج.م</span>
+            </button>
+          `;
+        } else {
+          // Check if operator belongs to another team
+          const otherTeam = teamsState.find(ot => ot.id !== team.id && ot.operator_ids.includes(op.id));
+          if (otherTeam) {
+            return `
+              <button type="button" onclick="toggleTeamOperator(${team.id}, ${op.id})" title="انقر لنقل العامل إلى ${team.name} وإلغائه من ${otherTeam.name}" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-normal bg-gray-900/40 border border-gray-700/60 text-gray-400 hover:text-indigo-300 hover:border-indigo-700/50 hover:bg-gray-800 transition cursor-pointer">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                <span>${op.name}</span>
+                <span class="text-[10px] text-amber-400/90 bg-amber-950/60 px-1 py-0.5 rounded font-sans mr-0.5">${otherTeam.name}</span>
+              </button>
+            `;
+          } else {
+            // Unassigned operator
+            return `
+              <button type="button" onclick="toggleTeamOperator(${team.id}, ${op.id})" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-normal bg-gray-900/60 border border-gray-700/60 text-gray-300 hover:border-gray-500 hover:text-white hover:bg-gray-800 transition cursor-pointer">
+                <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                <span>${op.name}</span>
+                <span class="text-[10px] text-gray-400 font-mono mr-1">${opTotal} ج.م</span>
+              </button>
+            `;
+          }
+        }
+      }).join('');
+
+      return `
+        <div class="bg-gray-800/60 border border-gray-700/70 rounded-2xl p-4 space-y-3 transition hover:border-gray-600">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-700/60 pb-3">
+            <div class="flex items-center gap-2 flex-1 max-w-xs">
+              <span class="text-gray-400">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
+                </svg>
+              </span>
+              <input type="text" value="${team.name}" onchange="updateTeamName(${team.id}, this.value)" class="bg-gray-900 border border-gray-700 focus:border-indigo-500 text-white rounded-lg px-3 py-1.5 text-xs font-bold w-full focus:outline-none transition" placeholder="اسم التيم...">
+            </div>
+            <div class="flex items-center gap-3">
+              <div class="bg-emerald-950/60 border border-emerald-700/50 px-3 py-1 rounded-xl text-left font-mono">
+                <span class="text-[10px] text-emerald-400/80 ml-1">إجمالي التيم:</span>
+                <span class="font-bold text-emerald-400 text-sm">${parseFloat(metrics.total_egp).toLocaleString('ar-EG')} ج.م</span>
+              </div>
+              <button type="button" onclick="removeTeam(${team.id})" class="text-gray-400 hover:text-red-400 p-1.5 hover:bg-red-500/10 rounded-lg transition cursor-pointer" title="حذف التيم">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Operators pills selector -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <div class="text-[11px] font-medium text-gray-400">أعضاء التيم (انقر للإضافة أو النقل من تيم آخر):</div>
+              <div class="text-[10px] text-gray-400"><span class="text-amber-400">●</span> يشير لعامل مسجل بتيم آخر</div>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${opPills}
+            </div>
+          </div>
+
+          <!-- Team quick stats breakdown -->
+          <div class="flex flex-wrap items-center gap-2 pt-2.5 border-t border-gray-700/50 text-[11px]">
+            <span class="inline-flex items-center gap-1.5 bg-gray-900/50 px-2.5 py-1 rounded-lg border border-gray-700/50 text-gray-300">
+              <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/></svg>
+              <span class="text-gray-400">تذاكر:</span>
+              <strong class="text-indigo-300 font-mono">${metrics.tickets_count.toLocaleString('ar-EG')}</strong>
+              <span class="text-gray-400 text-[10px]">(${parseFloat(metrics.tickets_egp).toLocaleString('ar-EG')} ج.م)</span>
+            </span>
+            <span class="inline-flex items-center gap-1.5 bg-gray-900/50 px-2.5 py-1 rounded-lg border border-gray-700/50 text-gray-300">
+              <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+              <span class="text-gray-400">اشتراكات:</span>
+              <strong class="text-amber-300 font-mono">${metrics.sub_count.toLocaleString('ar-EG')}</strong>
+              <span class="text-gray-400 text-[10px]">(${parseFloat(metrics.sub_egp).toLocaleString('ar-EG')} ج.م)</span>
+            </span>
+            <span class="inline-flex items-center gap-1.5 text-xs text-gray-400 mr-auto font-medium">
+              <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+              <span>${team.operator_ids.length} عمال</span>
+            </span>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    renderTeamsSummaryTable();
+  }
+
+  function renderTeamsSummaryTable() {
+    const tbody = document.getElementById('teamsSummaryTableBody');
+    const strip = document.getElementById('teamsKpiStrip');
+    if (!tbody || !strip) return;
+
+    let grandTotalTickets = 0;
+    let grandTotalTicketRev = 0;
+    let grandTotalSubs = 0;
+    let grandTotalSubRev = 0;
+    let grandTotalPiastres = 0;
+
+    const availableOps = ALL_OPERATORS.length > 0 ? ALL_OPERATORS : BY_OPERATOR_DATA.map(o => ({ id: o.operator_id, name: o.operator_name }));
+
+    tbody.innerHTML = teamsState.map(team => {
+      const metrics = calculateTeamMetrics(team.operator_ids);
+      grandTotalTickets += metrics.tickets_count;
+      grandTotalTicketRev += metrics.tickets_piastres;
+      grandTotalSubs += metrics.sub_count;
+      grandTotalSubRev += metrics.sub_piastres;
+      grandTotalPiastres += metrics.total_piastres;
+
+      const memberNames = team.operator_ids.map(id => {
+        const found = availableOps.find(o => o.id === id);
+        return found ? found.name : `عامل #${id}`;
+      }).join(' + ') || '<span class="text-gray-500">لا يوجد أعضاء</span>';
+
+      return `
+        <tr class="hover:bg-gray-700/30 transition">
+          <td class="p-2.5 font-bold text-white">${team.name}</td>
+          <td class="p-2.5 text-gray-300">${memberNames}</td>
+          <td class="p-2.5 text-indigo-300 font-mono">${metrics.tickets_count.toLocaleString('ar-EG')}</td>
+          <td class="p-2.5 text-gray-200 font-mono">${parseFloat(metrics.tickets_egp).toLocaleString('ar-EG')} ج.م</td>
+          <td class="p-2.5 text-amber-300 font-mono">${metrics.sub_count.toLocaleString('ar-EG')}</td>
+          <td class="p-2.5 text-gray-200 font-mono">${parseFloat(metrics.sub_egp).toLocaleString('ar-EG')} ج.م</td>
+          <td class="p-2.5 font-bold text-emerald-400 font-mono">${parseFloat(metrics.total_egp).toLocaleString('ar-EG')} ج.م</td>
+        </tr>
+      `;
+    }).join('');
+
+    // Render KPI strip
+    strip.innerHTML = `
+      <div>
+        <p class="text-[11px] text-gray-400 font-medium">عدد التيمات</p>
+        <p class="text-base font-bold text-white mt-1 font-mono">${teamsState.length} فرق</p>
+      </div>
+      <div>
+        <p class="text-[11px] text-gray-400 font-medium">إجمالي التذاكر</p>
+        <p class="text-base font-bold text-indigo-300 mt-1 font-mono">${(grandTotalTicketRev / 100).toLocaleString('ar-EG')} ج.م</p>
+        <p class="text-[10px] text-gray-400">${grandTotalTickets.toLocaleString('ar-EG')} جلسة</p>
+      </div>
+      <div>
+        <p class="text-[11px] text-gray-400 font-medium">إجمالي الاشتراكات</p>
+        <p class="text-base font-bold text-amber-300 mt-1 font-mono">${(grandTotalSubRev / 100).toLocaleString('ar-EG')} ج.م</p>
+        <p class="text-[10px] text-gray-400">${grandTotalSubs.toLocaleString('ar-EG')} مشترك</p>
+      </div>
+      <div class="border-r border-gray-700/60 pr-3">
+        <p class="text-[11px] text-emerald-400 font-medium">الإجمالي الكلي المحقق</p>
+        <p class="text-base font-bold text-emerald-400 mt-1 font-mono">${(grandTotalPiastres / 100).toLocaleString('ar-EG')} ج.م</p>
+      </div>
+    `;
+  }
+
+  function toggleDetailedSummaryTable() {
+    const wrapper = document.getElementById('detailedSummaryTableWrapper');
+    const label = document.getElementById('summaryTableToggleLabel');
+    if (!wrapper) return;
+    const isHidden = wrapper.classList.contains('hidden');
+    if (isHidden) {
+      wrapper.classList.remove('hidden');
+      if (label) label.textContent = 'إخفاء الجدول ▲';
+    } else {
+      wrapper.classList.add('hidden');
+      if (label) label.textContent = 'عرض الجدول ▼';
+    }
+  }
+
+  function openTeamsModal() {
+    const menu = document.getElementById('csvDropdownMenu');
+    if (menu) menu.classList.add('hidden');
+    const arrow = document.getElementById('csvDropdownArrow');
+    if (arrow) arrow.classList.remove('rotate-180');
+
+    loadTeamsState();
+    renderTeams();
+    const modal = document.getElementById('teamsModal');
+    if (modal) {
+      modal.style.display = 'flex';
+    }
+  }
+
+  function closeTeamsModal() {
+    const modal = document.getElementById('teamsModal');
+    if (modal) {
+      modal.style.display = 'none';
+    }
+  }
+
+  function exportTeamsCsv() {
+    if (teamsState.length === 0) {
+      alert('برجاء إضافة تيم أولاً لتصدير التقرير.');
+      return;
+    }
+
+    const availableOps = ALL_OPERATORS.length > 0 ? ALL_OPERATORS : BY_OPERATOR_DATA.map(o => ({ id: o.operator_id, name: o.operator_name }));
+
+    let csv = '\uFEFF'; // UTF-8 BOM for Arabic excel
+    csv += 'اسم التيم,أعضاء التيم,عدد جلسات التذاكر,إيراد التذاكر (ج.م),عدد الاشتراكات,إيراد الاشتراكات (ج.م),إجمالي الإيراد (ج.م)\n';
+
+    let totalTickets = 0;
+    let totalTicketRev = 0;
+    let totalSubs = 0;
+    let totalSubRev = 0;
+    let grandTotal = 0;
+
+    teamsState.forEach(team => {
+      const m = calculateTeamMetrics(team.operator_ids);
+      const members = team.operator_ids.map(id => {
+        const found = availableOps.find(o => o.id === id);
+        return found ? found.name : `عامل #${id}`;
+      }).join(' + ');
+
+      totalTickets += m.tickets_count;
+      totalTicketRev += parseFloat(m.tickets_egp);
+      totalSubs += m.sub_count;
+      totalSubRev += parseFloat(m.sub_egp);
+      grandTotal += parseFloat(m.total_egp);
+
+      const safeName = `"${team.name.replace(/"/g, '""')}"`;
+      const safeMembers = `"${members.replace(/"/g, '""')}"`;
+
+      csv += `${safeName},${safeMembers},${m.tickets_count},${m.tickets_egp},${m.sub_count},${m.sub_egp},${m.total_egp}\n`;
+    });
+
+    // Totals line
+    csv += `"الإجمالي الكلي","-",${totalTickets},${totalTicketRev.toFixed(2)},${totalSubs},${totalSubRev.toFixed(2)},${grandTotal.toFixed(2)}\n`;
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const dateRange = (REPORT_START_DATE || REPORT_END_DATE) ? `_${REPORT_START_DATE}_${REPORT_END_DATE}` : '';
+    a.download = `revenue_teams_report${dateRange}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
     const btn = document.getElementById('csvDropdownBtn');
     const menu = document.getElementById('csvDropdownMenu');
     const arrow = document.getElementById('csvDropdownArrow');
@@ -259,7 +1021,7 @@
 
     if (!btn || !menu) return;
 
-    btn.addEventListener('click', function(e) {
+    btn.addEventListener('click', function (e) {
       e.stopPropagation();
       const isHidden = menu.classList.contains('hidden');
       if (isHidden) {
@@ -271,22 +1033,22 @@
       }
     });
 
-    document.addEventListener('click', function(e) {
+    document.addEventListener('click', function (e) {
       if (container && !container.contains(e.target)) {
         menu.classList.add('hidden');
         if (arrow) arrow.classList.remove('rotate-180');
       }
     });
 
-    document.addEventListener('keydown', function(e) {
+    document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
         menu.classList.add('hidden');
         if (arrow) arrow.classList.remove('rotate-180');
       }
     });
 
-    menu.querySelectorAll('a').forEach(function(link) {
-      link.addEventListener('click', function() {
+    menu.querySelectorAll('a').forEach(function (link) {
+      link.addEventListener('click', function () {
         menu.classList.add('hidden');
         if (arrow) arrow.classList.remove('rotate-180');
       });

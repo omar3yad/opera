@@ -285,3 +285,101 @@ async def test_admin_subscriptions_log_page(async_client: AsyncClient, db_sessio
     assert response.status_code == 200
     assert "Log Subscriber" in response.text
     assert "Log Plan" in response.text
+
+
+@pytest.mark.asyncio
+async def test_admin_subscribers_and_subscriptions_empty_query_params(async_client: AsyncClient, db_session: AsyncSession, auth_service: AuthService):
+    await setup_admin(db_session, auth_service, async_client)
+
+    # Empty query params should not cause 422 Unprocessable Entity
+    resp1 = await async_client.get("/ui/admin/subscribers?page=1&size=20&search=&status=&plan_id=&expiring_days=&card_code=")
+    assert resp1.status_code == 200
+
+    resp2 = await async_client.get("/ui/admin/subscriptions?page=1&size=20&status=&plan_id=&card_code=")
+    assert resp2.status_code == 200
+
+    resp3 = await async_client.get("/api/v1/subscriptions/subscribers?page=1&size=20&search=&status=&plan_id=&expiring_days=")
+    assert resp3.status_code == 200
+
+    resp4 = await async_client.get("/api/v1/subscriptions/?page=1&size=20&status=&plan_id=&card_code=")
+    assert resp4.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_card_code_filter_and_display_in_tables(async_client: AsyncClient, db_session: AsyncSession, auth_service: AuthService):
+    admin = await setup_admin(db_session, auth_service, async_client)
+
+    plan = SubscriptionPlan(
+        label="Test VIP Plan",
+        duration_days=30,
+        price_piastres=50000,
+        is_active=True,
+        created_by=admin.id,
+    )
+    db_session.add(plan)
+    await db_session.flush()
+
+    sub1 = Subscriber(full_name="User Alpha", plate_number="أ ب ج ١ ١ ١", phone_number="01011111111")
+    sub2 = Subscriber(full_name="User Beta", plate_number="د هـ و ٢ ٢ ٢", phone_number="01022222222")
+    db_session.add_all([sub1, sub2])
+    await db_session.flush()
+
+    card1 = ParkingCard(card_code="CARD-SPECIAL-777", status=CardStatus.IN_USE)
+    card2 = ParkingCard(card_code="CARD-OTHER-888", status=CardStatus.IN_USE)
+    db_session.add_all([card1, card2])
+    await db_session.flush()
+
+    s1 = Subscription(
+        subscriber_id=sub1.id,
+        plan_id=plan.id,
+        card_id=card1.id,
+        plate_number=sub1.plate_number,
+        status=SubscriptionStatus.ACTIVE,
+        start_date=date.today(),
+        end_date=date.today() + timedelta(days=30),
+        amount_paid_piastres=50000,
+        plan_price_snapshot=50000,
+    )
+    s2 = Subscription(
+        subscriber_id=sub2.id,
+        plan_id=plan.id,
+        card_id=card2.id,
+        plate_number=sub2.plate_number,
+        status=SubscriptionStatus.ACTIVE,
+        start_date=date.today(),
+        end_date=date.today() + timedelta(days=30),
+        amount_paid_piastres=50000,
+        plan_price_snapshot=50000,
+    )
+    db_session.add_all([s1, s2])
+    await db_session.commit()
+
+    # 1. Test /ui/admin/subscriptions
+    # Displays card code
+    resp_subs = await async_client.get("/ui/admin/subscriptions")
+    assert resp_subs.status_code == 200
+    assert "CARD-SPECIAL-777" in resp_subs.text
+    assert "CARD-OTHER-888" in resp_subs.text
+    assert "كود الكارت" in resp_subs.text
+
+    # Filter subscriptions by card_code
+    resp_subs_filtered = await async_client.get("/ui/admin/subscriptions?card_code=SPECIAL-777")
+    assert resp_subs_filtered.status_code == 200
+    assert "User Alpha" in resp_subs_filtered.text
+    assert "CARD-SPECIAL-777" in resp_subs_filtered.text
+    assert "User Beta" not in resp_subs_filtered.text
+
+    # 2. Test /ui/admin/subscribers
+    # Displays card code
+    resp_users = await async_client.get("/ui/admin/subscribers")
+    assert resp_users.status_code == 200
+    assert "CARD-SPECIAL-777" in resp_users.text
+    assert "CARD-OTHER-888" in resp_users.text
+    assert "كود الكارت" in resp_users.text
+
+    # Filter subscribers by card_code
+    resp_users_filtered = await async_client.get("/ui/admin/subscribers?card_code=SPECIAL-777")
+    assert resp_users_filtered.status_code == 200
+    assert "User Alpha" in resp_users_filtered.text
+    assert "CARD-SPECIAL-777" in resp_users_filtered.text
+    assert "User Beta" not in resp_users_filtered.text

@@ -4,14 +4,14 @@
 
 {% block content %}
 <div class="container mx-auto px-4 py-6 max-w-md flex flex-col justify-center flex-grow">
-    
+
     <!-- Read-only shift summary -->
     <div class="bg-gray-800 border border-gray-700 rounded-2xl shadow-xl overflow-hidden mb-6">
         <div class="bg-gray-750 px-6 py-4 border-b border-gray-700 text-center">
             <span class="text-xs text-indigo-400 block mb-1">ملخص العمليات الحالية للشيفت</span>
             <h2 class="text-xl font-bold text-white">الشيفت رقم #{{ shift.id }}</h2>
         </div>
-        
+
         <div class="p-6 flex flex-col gap-4 text-sm">
             <div class="flex justify-between border-b border-gray-700 pb-3">
                 <span class="text-gray-400">إجمالي عمليات الشيفت (مُخرَجة + نشطة):</span>
@@ -22,7 +22,7 @@
                 <span class="font-bold text-white text-base">{{ summary.completed_sessions }} جلسة</span>
             </div>
             <div class="flex justify-between border-b border-gray-700 pb-3">
-                <span class="text-gray-400">كرت مفقود تم تسويته:</span>
+                <span class="text-gray-400">كارت مفقود تم تسويته:</span>
                 <span class="font-bold text-white text-base">{{ summary.lost_card_sessions }} جلسة</span>
             </div>
             <div class="flex justify-between border-b border-gray-700 pb-3">
@@ -31,7 +31,8 @@
             </div>
             <div class="flex justify-between items-center pt-2">
                 <span class="text-gray-300 font-bold">المبلغ المستحق الدفتري:</span>
-                <span class="text-2xl font-black text-indigo-400">{{ summary.computed_total_piastres | format_egp }}</span>
+                <span class="text-2xl font-black text-indigo-400">{{ summary.computed_total_piastres | format_egp
+                    }}</span>
             </div>
         </div>
     </div>
@@ -42,23 +43,20 @@
             <!-- Closing Cash Input -->
             <div class="text-right">
                 <label class="block text-sm text-gray-400 mb-1">الكاش الختامي (بالجنيه)</label>
-                <input id="closing-cash-input"
-                       type="number" 
-                       name="closing_cash_egp" 
-                       required 
-                       min="0" 
-                       step="1" 
-                       placeholder="0"
-                       class="w-full bg-gray-900 border border-gray-700 rounded-lg p-3 text-center text-white text-xl font-bold min-h-[48px] focus:outline-none focus:border-indigo-500 transition duration-200">
+                <input id="closing-cash-input" type="number" name="closing_cash_egp" required min="0" step="1"
+                    placeholder="0"
+                    class="w-full bg-gray-900 border border-gray-700 rounded-lg p-3 text-center text-white text-xl font-bold min-h-[48px] focus:outline-none focus:border-indigo-500 transition duration-200">
             </div>
 
             <!-- Live discrepancy display -->
-            <div id="discrepancy-container" class="flex justify-between items-center bg-gray-900 border border-gray-700/50 p-3 rounded-lg text-sm">
+            <div id="discrepancy-container"
+                class="flex justify-between items-center bg-gray-900 border border-gray-700/50 p-3 rounded-lg text-sm">
                 <span class="text-gray-400">العجز/الزيادة في الخزنة:</span>
                 <span id="discrepancy-display" class="font-bold text-gray-300">0.00 EGP</span>
             </div>
 
-            <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-3.5 rounded-lg shadow-md transition duration-200 min-h-[56px] text-lg mt-2">
+            <button type="submit"
+                class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-3.5 rounded-lg shadow-md transition duration-200 min-h-[56px] text-lg mt-2">
                 {{ t("operator.shift.end_button") }}
             </button>
         </form>
@@ -69,30 +67,30 @@
 
 {% block scripts %}
 <script>
-  function formatEgp(piastres) {
-    const isNegative = piastres < 0;
-    const absPiastres = Math.abs(piastres);
-    const egp = Math.floor(absPiastres / 100);
-    const fils = absPiastres % 100;
-    const filsStr = String(fils).padStart(2, '0');
-    const sign = isNegative ? "-" : "";
-    return sign + egp + "." + filsStr + " EGP";
-  }
-
-  const input = document.getElementById("closing-cash-input");
-  const el = document.getElementById("discrepancy-display");
-  const computedTotal = {{ summary.computed_total_piastres }};
-
-  input.addEventListener('input', () => {
-    const closingCash = parseInt(input.value || 0) * 100;
-    const diff = closingCash - computedTotal;
-    el.textContent = formatEgp(diff);
-    
-    if (diff >= 0) {
-      el.className = "text-green-500 font-bold";
-    } else {
-      el.className = "text-red-500 font-bold";
+    function formatEgp(piastres) {
+        const isNegative = piastres < 0;
+        const absPiastres = Math.abs(piastres);
+        const egp = Math.floor(absPiastres / 100);
+        const fils = absPiastres % 100;
+        const filsStr = String(fils).padStart(2, '0');
+        const sign = isNegative ? "-" : "";
+        return sign + egp + "." + filsStr + " EGP";
     }
-  });
+
+    const input = document.getElementById("closing-cash-input");
+    const el = document.getElementById("discrepancy-display");
+    const computedTotal = {{ summary.computed_total_piastres }};
+
+    input.addEventListener('input', () => {
+        const closingCash = parseInt(input.value || 0) * 100;
+        const diff = closingCash - computedTotal;
+        el.textContent = formatEgp(diff);
+
+        if (diff >= 0) {
+            el.className = "text-green-500 font-bold";
+        } else {
+            el.className = "text-red-500 font-bold";
+        }
+    });
 </script>
 {% endblock %}

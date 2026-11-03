@@ -79,6 +79,7 @@ class SubscriptionResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     plan_label: str | None = None
+    collector_name: str | None = None
     days_remaining: int | None = None
 
     model_config = ConfigDict(from_attributes=True)
@@ -103,6 +104,7 @@ class SubscriptionCreate(BaseModel):
     start_date: date
     end_date: date | None = None
     amount_paid_egp: float = Field(ge=0)
+    collected_by: int | None = None
     notes: str | None = None
 
     @property
@@ -115,11 +117,17 @@ class SubscriptionRenew(BaseModel):
     start_date: date | None = None
     end_date: date | None = None
     amount_paid_egp: float = Field(ge=0)
+    collected_by: int | None = None
     notes: str | None = None
 
     @property
     def amount_paid_piastres(self) -> int:
         return round(self.amount_paid_egp * 100)
+
+
+class SubscriptionUpdate(BaseModel):
+    collected_by: int | None = None
+    notes: str | None = None
 
 
 
@@ -140,6 +148,7 @@ class SubscriberCreate(BaseModel):
 
 class SubscriberUpdate(BaseModel):
     full_name: str | None = Field(None, min_length=1, max_length=120)
+    plate_number: str | None = Field(None, min_length=1, max_length=30)
     phone_number: str | None = Field(None, max_length=20)
     notes: str | None = None
 
@@ -166,6 +175,7 @@ __all__ = [
     "SubscriberResponse",
     "SubscriptionCreate",
     "SubscriptionRenew",
+    "SubscriptionUpdate",
     "SubscriptionCancel",
     "SubscriptionResponse",
 ]
