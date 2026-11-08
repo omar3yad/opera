@@ -212,7 +212,7 @@ async def admin_shifts_page(
         operator_names = {row.id: row.full_name for row in op_res.fetchall()}
 
     all_operators_res = await db.execute(
-        select(User).where(User.role == UserRole.OPERATOR)
+        select(User).where(User.is_active.is_(True)).order_by(User.full_name)
     )
     all_operators = all_operators_res.scalars().all()
 
@@ -356,7 +356,7 @@ async def admin_sessions_page(
         operator_names = {row.id: row.full_name for row in op_res.fetchall()}
 
     all_operators_res = await db.execute(
-        select(User).where(User.role == UserRole.OPERATOR)
+        select(User).where(User.is_active.is_(True)).order_by(User.full_name)
     )
     all_operators = all_operators_res.scalars().all()
 
@@ -510,7 +510,7 @@ async def admin_revenue_report_page(
     )
 
     all_operators_res = await db.execute(
-        select(User).where(User.role == UserRole.OPERATOR)
+        select(User).where(User.is_active.is_(True)).order_by(User.full_name)
     )
     all_operators = all_operators_res.scalars().all()
 

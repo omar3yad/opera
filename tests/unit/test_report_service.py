@@ -95,7 +95,7 @@ class MockReportRepo:
             {"gate_number": 2, "session_count": 5, "total_piastres": 2500},
         ]
 
-    async def get_revenue_by_operator(self, start_utc, end_utc, gate_number=None):
+    async def get_revenue_by_operator(self, start_utc, end_utc, gate_number=None, operator_id=None):
         return [
             {
                 "operator_id": 1,

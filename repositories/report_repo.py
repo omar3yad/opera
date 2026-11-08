@@ -314,6 +314,7 @@ class ReportRepository:
         start_utc: datetime | None,
         end_utc: datetime | None,
         gate_number: int | None,
+        operator_id: int | None = None,
     ) -> list[dict[str, Any]]:
         """Returns session count and revenue grouped by operator."""
         clauses = ["ps.status IN ('COMPLETED', 'LOST_CARD')"]
@@ -328,6 +329,9 @@ class ReportRepository:
         if gate_number is not None:
             clauses.append("ps.gate_number = :gate_number")
             params["gate_number"] = gate_number
+        if operator_id is not None:
+            clauses.append("COALESCE(ps.exit_operator_id, ps.operator_id) = :operator_id")
+            params["operator_id"] = operator_id
 
         where_sql = " AND ".join(clauses)
         sql = text(f"""

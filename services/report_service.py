@@ -193,6 +193,7 @@ class ReportService:
             start_utc=start_utc,
             end_utc=end_utc,
             gate_number=filters.gate_number,
+            operator_id=filters.operator_id,
         )
         return [OperatorRevenueResponse(**r) for r in rows]
 
