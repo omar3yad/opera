@@ -2,6 +2,7 @@ from dependencies import require_operator
 from datetime import date
 from typing import Annotated, Optional, Any
 from fastapi import APIRouter, Depends, Query, HTTPException, status
+from fastapi.responses import StreamingResponse
 from pydantic import BeforeValidator
 from sqlalchemy import select, case
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -52,6 +53,8 @@ from services.card_service import CardService
 from services.audit_service import AuditService
 from services.plate_service import PlateService
 from services.report_service import ReportService
+from utils.time import parse_month_param
+from utils.csv_export import generate_subscriptions_csv
 from schemas.common import PaginatedResponse
 from schemas.subscriptions import (
     PlanCreate,
@@ -489,6 +492,44 @@ async def quick_find_subscription(
             "end_date": str(sub.end_date),
         },
     }
+
+
+@router.get("/export/csv")
+async def export_subscriptions_csv(
+    status: _OptStr = Query(None),
+    plan_id: _OptStr = Query(None),
+    operator_id: _OptStr = Query(None),
+    card_code: _OptStr = Query(None),
+    month: _OptStr = Query(None),
+    current_user: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    parsed_plan_id = _parse_int(plan_id)
+    parsed_status = _parse_subscription_status(status)
+    parsed_operator_id = _parse_int(operator_id)
+    month_range = parse_month_param(month)
+    start_date, end_date = month_range if month_range else (None, None)
+
+    sub_repo = SubscriptionRepository(db)
+    rows = await sub_repo.get_for_export(
+        status=parsed_status,
+        plan_id=parsed_plan_id,
+        card_code=card_code,
+        collected_by=parsed_operator_id,
+        start_date=start_date,
+        end_date=end_date,
+    )
+
+    generator = generate_subscriptions_csv(rows)
+    m_slug = month.strip() if month and month.strip() else "all"
+    today_str = date.today().isoformat()
+    filename = f"subscriptions_{m_slug}_{today_str}.csv"
+
+    return StreamingResponse(
+        generator,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.get("/{subscription_id}")

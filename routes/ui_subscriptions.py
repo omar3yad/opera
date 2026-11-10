@@ -21,6 +21,7 @@ from services.audit_service import AuditService
 from services.subscriber_service import SubscriberService
 from services.subscription_service import SubscriptionService
 from services.card_service import CardService
+from utils.time import parse_month_param
 
 
 def _empty_to_none(v: str | None) -> str | None:
@@ -333,6 +334,7 @@ async def admin_subscriptions_page(
     plan_id: _OptStr = Query(None),
     operator_id: _OptStr = Query(None),
     card_code: _OptStr = Query(None),
+    month: _OptStr = Query(None),
     page: int = Query(1, ge=1),
     size: int = Query(30, ge=1, le=500),
     current_user: User = Depends(require_admin),
@@ -341,6 +343,8 @@ async def admin_subscriptions_page(
     parsed_plan_id = _parse_int(plan_id)
     parsed_status = _parse_subscription_status(status)
     parsed_operator_id = _parse_int(operator_id)
+    month_range = parse_month_param(month)
+    start_date, end_date = month_range if month_range else (None, None)
 
     sub_repo = SubscriptionRepository(db)
     plan_repo = SubscriptionPlanRepository(db)
@@ -351,6 +355,8 @@ async def admin_subscriptions_page(
         plan_id=parsed_plan_id,
         card_code=card_code,
         collected_by=parsed_operator_id,
+        start_date=start_date,
+        end_date=end_date,
         page=page,
         size=size,
     )
@@ -417,5 +423,6 @@ async def admin_subscriptions_page(
             "card_code": card_code or "",
             "operators": operators,
             "operator_id": parsed_operator_id,
+            "month": month or "",
         },
     )

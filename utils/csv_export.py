@@ -446,10 +446,108 @@ async def generate_operator_revenue_csv(
     yield _row_to_str(summary_row)
 
 
+SUBSCRIPTION_STATUS_LABELS: dict[str, str] = {
+    "ACTIVE": "نشط",
+    "EXPIRED": "منتهي",
+    "PENDING": "معلق",
+    "CANCELLED": "ملغي",
+}
+
+
+async def generate_subscriptions_csv(
+    rows: list[dict[str, Any]],
+) -> AsyncIterator[str]:
+    yield CSV_BOM
+
+    headers = [
+        "رقم الاشتراك",
+        "المشترك",
+        "رقم الهاتف",
+        "رقم اللوحة",
+        "كود الكارت",
+        "الباقة",
+        "سعر الباقة (جنيه)",
+        "المبلغ المدفوع (جنيه)",
+        "تاريخ البدء",
+        "تاريخ الانتهاء",
+        "تاريخ الدفع",
+        "المحصل",
+        "الحالة",
+        "مرات التجديد",
+        "ملاحظات",
+    ]
+    yield _row_to_str(headers)
+
+    total_amount_piastres = 0
+    total_count = len(rows)
+
+    for r in rows:
+        sub_id = r.get("id") if r.get("id") is not None else ""
+        sub_name = r.get("subscriber_name") or ""
+        phone = r.get("phone_number") or ""
+        plate = r.get("plate_number") or ""
+        card_code = r.get("card_code") or ""
+        plan_name = r.get("plan_name") or ""
+        plan_price = _piastres_to_egp_str(r.get("plan_price_snapshot"))
+        amount_paid_pias = r.get("amount_paid_piastres") or 0
+        total_amount_piastres += amount_paid_pias
+        amount_paid = _piastres_to_egp_str(amount_paid_pias)
+        start_date = str(r.get("start_date") or "")
+        end_date = str(r.get("end_date") or "")
+        paid_at = cairo_date_str_full(r.get("paid_at")) if r.get("paid_at") else ""
+        collector = r.get("collector_name") or ""
+        raw_status = str(r.get("status") or "")
+        if hasattr(raw_status, "value"):
+            raw_status = raw_status.value
+        status_display = SUBSCRIPTION_STATUS_LABELS.get(raw_status, raw_status)
+        renewal_count = r.get("renewal_count") if r.get("renewal_count") is not None else 0
+        notes = r.get("notes") or ""
+
+        row = [
+            sub_id,
+            sub_name,
+            phone,
+            plate,
+            card_code,
+            plan_name,
+            plan_price,
+            amount_paid,
+            start_date,
+            end_date,
+            paid_at,
+            collector,
+            status_display,
+            renewal_count,
+            notes,
+        ]
+        yield _row_to_str(row)
+        await asyncio.sleep(0)
+
+    summary_row = [
+        "الإجمالي",
+        f"{total_count} اشتراك",
+        "",
+        "",
+        "",
+        "",
+        "",
+        _piastres_to_egp_str(total_amount_piastres),
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+    ]
+    yield _row_to_str(summary_row)
+
+
 __all__ = [
     "generate_sessions_csv",
     "generate_shifts_csv",
     "generate_monthly_revenue_csv",
     "generate_daily_revenue_csv",
     "generate_operator_revenue_csv",
+    "generate_subscriptions_csv",
 ]

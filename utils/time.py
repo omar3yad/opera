@@ -69,6 +69,27 @@ def cairo_date_str_full(dt: datetime | None) -> str:
     return f"\u200e{c_dt.strftime('%Y/%m/%d')} \u2022 \u200e{time_part} {ampm}"
 
 
+def parse_month_param(month_str: str | None) -> tuple[date, date] | None:
+    """Parses a month string 'YYYY-MM' into (start_date, end_date) of that month.
+    Returns None if empty or invalid.
+    """
+    if not month_str or not month_str.strip():
+        return None
+    try:
+        import calendar
+        parts = month_str.strip().split("-")
+        if len(parts) != 2:
+            return None
+        year = int(parts[0])
+        month = int(parts[1])
+        if not (1 <= month <= 12):
+            return None
+        _, last_day = calendar.monthrange(year, month)
+        return date(year, month, 1), date(year, month, last_day)
+    except (ValueError, TypeError):
+        return None
+
+
 __all__ = [
     "CAIRO_TZ",
     "cairo_now",
@@ -79,4 +100,5 @@ __all__ = [
     "cairo_to_utc",
     "cairo_date_str",
     "cairo_date_str_full",
+    "parse_month_param",
 ]
