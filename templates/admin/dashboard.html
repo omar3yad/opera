@@ -53,6 +53,11 @@
       <p id="stat-active-sessions" class="text-2xl font-bold text-indigo-400 mt-2">
         {{ stats.active_sessions | to_arabic_indic }}
       </p>
+      {% if club_status %}
+      <p class="text-xs mt-2 {% if club_status.active >= club_status.limit %}text-rose-300{% else %}text-teal-300{% endif %}">
+        عربيات النادي: <b class="font-mono">{{ club_status.active | to_arabic_indic }} / {{ club_status.limit | to_arabic_indic }}</b>
+      </p>
+      {% endif %}
     </div>
 
     <!-- Card 2: Occupancy Rate -->

@@ -78,7 +78,7 @@
   <!-- Financial Summary Card -->
   <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl p-5 shadow">
     <h2 class="text-base font-bold text-white mb-4">الملخص المالي والإحصائي</h2>
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-4 text-center">
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-8 gap-4 text-center">
       <div class="bg-gray-900/50 p-3 rounded-lg border border-gray-700/40">
         <p class="text-xs text-gray-400">إجمالي عمليات الشيفت</p>
         <p class="text-lg font-bold text-white mt-1">{{ summary.total_sessions | to_arabic_indic }}</p>
@@ -86,6 +86,10 @@
       <div class="bg-gray-900/50 p-3 rounded-lg border border-gray-700/40">
         <p class="text-xs text-gray-400">عمليات مكتملة (خروج)</p>
         <p class="text-lg font-bold text-emerald-400 mt-1">{{ summary.completed_sessions | to_arabic_indic }}</p>
+      </div>
+      <div class="bg-gray-900/50 p-3 rounded-lg border border-teal-700/40">
+        <p class="text-xs text-gray-400">أعضاء النادي (خروج)</p>
+        <p class="text-lg font-bold text-teal-400 mt-1">{{ summary.club_sessions | to_arabic_indic }}</p>
       </div>
       <div class="bg-gray-900/50 p-3 rounded-lg border border-gray-700/40">
         <p class="text-xs text-gray-400">كروت مفقودة</p>

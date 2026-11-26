@@ -18,7 +18,10 @@
       <h1 class="text-xl font-bold text-white">تفاصيل الجلسة #{{ session.id | zfill(8) | to_arabic_indic }}</h1>
     </div>
 
-    <div>
+    <div class="flex items-center gap-2">
+      <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold {% if session.session_type == 'CLUB' %}bg-teal-900/60 text-teal-300 border border-teal-700/50{% elif session.session_type == 'SUBSCRIBER' %}bg-purple-900/60 text-purple-300 border border-purple-700/50{% else %}bg-gray-700 text-gray-300{% endif %}">
+        {{ {'CLUB': 'عضو نادي', 'SUBSCRIBER': 'مشترك'}.get(session.session_type, 'انتظار') }}
+      </span>
       <span
         class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold {% if session.status.value == 'ACTIVE' or session.status == 'ACTIVE' %}bg-cyan-900/60 text-cyan-300 border border-cyan-700/50{% elif session.status.value == 'COMPLETED' or session.status == 'COMPLETED' %}bg-emerald-900/60 text-emerald-300 border border-emerald-700/50{% else %}bg-red-900/60 text-red-300 border border-red-700/50{% endif %}">
         {{ session.status | session_status_label }}

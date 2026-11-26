@@ -28,6 +28,13 @@ def _piastres_to_egp_str(piastres: int | None) -> str:
     return f"{piastres / 100:.2f}"
 
 
+SESSION_TYPE_LABELS: dict[str, str] = {
+    "REGULAR": "انتظار",
+    "SUBSCRIBER": "مشترك",
+    "CLUB": "عضو نادي",
+}
+
+
 def _row_to_str(row: list[Any]) -> str:
     output = io.StringIO()
     writer = csv.writer(output)
@@ -57,6 +64,7 @@ async def generate_sessions_csv(
         "المبلغ (جنيه)",
         "كارت مفقود",
         "طريقة الدفع",
+        "النوع",
     ]
     yield _row_to_str(headers)
 
@@ -111,6 +119,7 @@ async def generate_sessions_csv(
             _piastres_to_egp_str(session.amount_charged),
             "نعم" if getattr(session, "is_lost_card", False) else "لا",
             pm_display,
+            SESSION_TYPE_LABELS.get(getattr(session, "session_type", None) or "REGULAR", "انتظار"),
         ]
         yield _row_to_str(row)
 
@@ -528,6 +537,8 @@ async def generate_subscriptions_csv(
 
 
 __all__ = [
+    "generate_club_per_day_csv",
+    "generate_club_per_card_csv",
     "generate_sessions_csv",
     "generate_shifts_csv",
     "generate_monthly_revenue_csv",
@@ -535,3 +546,21 @@ __all__ = [
     "generate_operator_revenue_csv",
     "generate_subscriptions_csv",
 ]
+
+
+
+async def generate_club_per_day_csv(rows: list[dict[str, Any]]) -> AsyncIterator[str]:
+    yield CSV_BOM
+    yield _row_to_str(["اليوم", "عدد الدخول", "عدد الخروج", "إجمالي مدة الوقوف (دقيقة)"])
+    for r in rows:
+        yield _row_to_str([str(r["day"]), r["entries"], r["exits"], r["total_minutes"]])
+        await asyncio.sleep(0)
+
+
+async def generate_club_per_card_csv(rows: list[dict[str, Any]]) -> AsyncIterator[str]:
+    yield CSV_BOM
+    yield _row_to_str(["كود الكارت", "عدد الزيارات", "إجمالي مدة الوقوف (دقيقة)", "آخر دخول"])
+    for r in rows:
+        last = cairo_date_str_full(r["last_entry"]) if r.get("last_entry") else ""
+        yield _row_to_str([r["card_code"], r["visits"], r["total_minutes"], last])
+        await asyncio.sleep(0)

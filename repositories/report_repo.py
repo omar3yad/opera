@@ -242,7 +242,7 @@ class ReportRepository:
         ticket_clauses = [
             "status = 'COMPLETED'",
             "is_lost_card = FALSE",
-            "(is_subscribed = FALSE OR is_subscribed IS NULL)",
+            "session_type = 'REGULAR'",
         ]
         ticket_params: dict[str, Any] = {}
         if start_utc is not None:
@@ -260,6 +260,28 @@ class ReportRepository:
             f"FROM parking_sessions WHERE {' AND '.join(ticket_clauses)}"
         )
         ticket_row = (await self.db.execute(ticket_sql, ticket_params)).mappings().one()
+
+        # 1b. Club members (free): counts only, never money
+        club_clauses = [
+            "status = 'COMPLETED'",
+            "is_lost_card = FALSE",
+            "session_type = 'CLUB'",
+        ]
+        club_params: dict[str, Any] = {}
+        if start_utc is not None:
+            club_clauses.append("exit_time >= :start_utc")
+            club_params["start_utc"] = start_utc
+        if end_utc is not None:
+            club_clauses.append("exit_time < :end_utc")
+            club_params["end_utc"] = end_utc
+        if operator_id is not None:
+            club_clauses.append("COALESCE(exit_operator_id, operator_id) = :operator_id")
+            club_params["operator_id"] = operator_id
+        club_sql = text(
+            f"SELECT COUNT(*) AS cnt FROM parking_sessions WHERE {' AND '.join(club_clauses)}"
+        )
+        club_row = (await self.db.execute(club_sql, club_params)).mappings().one()
+        c_cnt = int(club_row["cnt"] or 0)
 
         # 2. Lost Cards
         lost_clauses = [
@@ -338,6 +360,13 @@ class ReportRepository:
                 "session_count": l_cnt,
                 "total_piastres": l_total,
                 "percentage": pct(l_total),
+            },
+            {
+                "service_type": "club",
+                "label": "أعضاء النادي (مجاني)",
+                "session_count": c_cnt,
+                "total_piastres": 0,
+                "percentage": 0.0,
             },
         ]
 
@@ -631,6 +660,8 @@ class ReportRepository:
             )
         if filters.status is not None:
             conditions.append(ParkingSession.status == filters.status)
+        if filters.session_type:
+            conditions.append(ParkingSession.session_type == filters.session_type)
         if filters.card_code:
             escaped_code = self._escape_like(filters.card_code)
             conditions.append(ParkingSession.card_code.like(f"%{escaped_code}%"))

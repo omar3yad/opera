@@ -156,6 +156,8 @@ class ShiftService:
         completed_sessions = sum(1 for s in exited_sessions if s.status == SessionStatus.COMPLETED)
         lost_card_sessions = sum(1 for s in exited_sessions if s.status == SessionStatus.LOST_CARD)
 
+        club_sessions = sum(1 for s in exited_sessions if s.session_type == "CLUB")
+
         # total = sessions exited in this shift + still-active sessions entered in this shift
         total_sessions = len(exited_sessions) + active_sessions
 
@@ -181,6 +183,7 @@ class ShiftService:
             computed_total_piastres=computed_total,
             closing_cash_piastres=closing_cash_piastres,
             discrepancy_piastres=discrepancy,
+            club_sessions=club_sessions,
         )
 
     async def force_close_shift(

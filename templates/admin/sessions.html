@@ -11,7 +11,7 @@
       <p class="text-sm text-gray-400 mt-1">سجل وبحث كافة حركات الدخول والخروج في المرآب (الجلسات)</p>
     </div>
     <div>
-      <a href="/api/v1/admin/sessions/export/csv?{% if filters.start_date %}start_date={{ filters.start_date }}&{% endif %}{% if filters.end_date %}end_date={{ filters.end_date }}&{% endif %}{% if filters.gate_number %}gate_number={{ filters.gate_number }}&{% endif %}{% if filters.operator_id %}operator_id={{ filters.operator_id }}&{% endif %}{% if filters.status %}status={{ filters.status.value if filters.status.value is defined else filters.status }}&{% endif %}{% if filters.card_code %}card_code={{ filters.card_code }}&{% endif %}{% if filters.plate_number %}plate_number={{ filters.plate_number }}&{% endif %}{% if filters.long_stay %}long_stay=true&{% endif %}"
+      <a href="/api/v1/admin/sessions/export/csv?{% if filters.start_date %}start_date={{ filters.start_date }}&{% endif %}{% if filters.end_date %}end_date={{ filters.end_date }}&{% endif %}{% if filters.gate_number %}gate_number={{ filters.gate_number }}&{% endif %}{% if filters.operator_id %}operator_id={{ filters.operator_id }}&{% endif %}{% if filters.status %}status={{ filters.status.value if filters.status.value is defined else filters.status }}&{% endif %}{% if filters.card_code %}card_code={{ filters.card_code }}&{% endif %}{% if filters.plate_number %}plate_number={{ filters.plate_number }}&{% endif %}{% if filters.long_stay %}long_stay=true&{% endif %}{% if filters.session_type %}session_type={{ filters.session_type }}&{% endif %}"
         class="bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 px-4 py-2 rounded-lg text-sm transition flex items-center gap-2">
         <svg class="w-4 h-4 text-gray-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round"
@@ -80,6 +80,18 @@
         </select>
       </div>
 
+      <!-- Session type -->
+      <div>
+        <label class="block text-xs font-medium text-gray-300 mb-1">النوع</label>
+        <select name="session_type"
+          class="w-full bg-gray-900 border border-gray-700 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500">
+          <option value="">الكل</option>
+          <option value="REGULAR" {% if filters.session_type=='REGULAR' %}selected{% endif %}>انتظار</option>
+          <option value="SUBSCRIBER" {% if filters.session_type=='SUBSCRIBER' %}selected{% endif %}>مشترك</option>
+          <option value="CLUB" {% if filters.session_type=='CLUB' %}selected{% endif %}>عضو نادي</option>
+        </select>
+      </div>
+
       <!-- Card Code -->
       <div>
         <label class="block text-xs font-medium text-gray-300 mb-1">كود الكرت</label>
@@ -133,6 +145,7 @@
             <th class="p-3">البوابة</th>
             <th class="p-3">عامل الدخول</th>
             <th class="p-3">عامل الخروج</th>
+            <th class="p-3">النوع</th>
             <th class="p-3">الحالة</th>
             <th class="p-3">وقت الدخول</th>
             <th class="p-3">وقت الخروج</th>
@@ -152,6 +165,11 @@
             <td class="p-3 text-gray-300">{{ operator_names.get(s.operator_id, "—") }}</td>
             <td class="p-3 font-medium text-emerald-300">{{ operator_names.get(s.exit_operator_id, "—") if
               s.exit_operator_id else "—" }}</td>
+            <td class="p-3">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold {% if s.session_type == 'CLUB' %}bg-teal-900/60 text-teal-300 border border-teal-700/50{% elif s.session_type == 'SUBSCRIBER' %}bg-purple-900/60 text-purple-300 border border-purple-700/50{% else %}bg-gray-700 text-gray-300{% endif %}">
+                {{ {'CLUB': 'عضو نادي', 'SUBSCRIBER': 'مشترك'}.get(s.session_type, 'انتظار') }}
+              </span>
+            </td>
             <td class="p-3">
               <span
                 class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium {% if s.status.value == 'ACTIVE' or s.status == 'ACTIVE' %}bg-cyan-900/60 text-cyan-300 border border-cyan-700/50{% elif s.status.value == 'COMPLETED' or s.status == 'COMPLETED' %}bg-emerald-900/60 text-emerald-300 border border-emerald-700/50{% else %}bg-red-900/60 text-red-300 border border-red-700/50{% endif %}">
@@ -191,7 +209,7 @@
           </tr>
           {% else %}
           <tr>
-            <td colspan="12" class="p-6 text-center text-gray-400">{{ t("admin.table.no_results") }}</td>
+            <td colspan="13" class="p-6 text-center text-gray-400">{{ t("admin.table.no_results") }}</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -204,7 +222,7 @@
     <div class="p-4 border-t border-gray-700 flex items-center justify-between text-sm">
       <div>
         {% if page > 1 %}
-        <a href="/ui/admin/sessions?page={{ page - 1 }}&size={{ size }}{% if filters.gate_number %}&gate_number={{ filters.gate_number }}{% endif %}{% if filters.operator_id %}&operator_id={{ filters.operator_id }}{% endif %}{% if filters.status %}&status={{ filters.status.value if filters.status.value is defined else filters.status }}{% endif %}{% if filters.card_code %}&card_code={{ filters.card_code }}{% endif %}{% if filters.plate_number %}&plate_number={{ filters.plate_number }}{% endif %}{% if filters.start_date %}&start_date={{ filters.start_date }}{% endif %}{% if filters.end_date %}&end_date={{ filters.end_date }}{% endif %}{% if filters.long_stay %}&long_stay=true{% endif %}"
+        <a href="/ui/admin/sessions?page={{ page - 1 }}&size={{ size }}{% if filters.gate_number %}&gate_number={{ filters.gate_number }}{% endif %}{% if filters.operator_id %}&operator_id={{ filters.operator_id }}{% endif %}{% if filters.status %}&status={{ filters.status.value if filters.status.value is defined else filters.status }}{% endif %}{% if filters.card_code %}&card_code={{ filters.card_code }}{% endif %}{% if filters.plate_number %}&plate_number={{ filters.plate_number }}{% endif %}{% if filters.start_date %}&start_date={{ filters.start_date }}{% endif %}{% if filters.end_date %}&end_date={{ filters.end_date }}{% endif %}{% if filters.long_stay %}&long_stay=true{% endif %}{% if filters.session_type %}&session_type={{ filters.session_type }}{% endif %}"
           class="bg-gray-700 hover:bg-gray-600 text-white px-3 py-1.5 rounded-lg transition">السابق</a>
         {% endif %}
       </div>
@@ -213,7 +231,7 @@
       </div>
       <div>
         {% if page < total_pages %} <a
-          href="/ui/admin/sessions?page={{ page + 1 }}&size={{ size }}{% if filters.gate_number %}&gate_number={{ filters.gate_number }}{% endif %}{% if filters.operator_id %}&operator_id={{ filters.operator_id }}{% endif %}{% if filters.status %}&status={{ filters.status.value if filters.status.value is defined else filters.status }}{% endif %}{% if filters.card_code %}&card_code={{ filters.card_code }}{% endif %}{% if filters.plate_number %}&plate_number={{ filters.plate_number }}{% endif %}{% if filters.start_date %}&start_date={{ filters.start_date }}{% endif %}{% if filters.end_date %}&end_date={{ filters.end_date }}{% endif %}{% if filters.long_stay %}&long_stay=true{% endif %}"
+          href="/ui/admin/sessions?page={{ page + 1 }}&size={{ size }}{% if filters.gate_number %}&gate_number={{ filters.gate_number }}{% endif %}{% if filters.operator_id %}&operator_id={{ filters.operator_id }}{% endif %}{% if filters.status %}&status={{ filters.status.value if filters.status.value is defined else filters.status }}{% endif %}{% if filters.card_code %}&card_code={{ filters.card_code }}{% endif %}{% if filters.plate_number %}&plate_number={{ filters.plate_number }}{% endif %}{% if filters.start_date %}&start_date={{ filters.start_date }}{% endif %}{% if filters.end_date %}&end_date={{ filters.end_date }}{% endif %}{% if filters.long_stay %}&long_stay=true{% endif %}{% if filters.session_type %}&session_type={{ filters.session_type }}{% endif %}"
           class="bg-gray-700 hover:bg-gray-600 text-white px-3 py-1.5 rounded-lg transition">التالي</a>
           {% endif %}
       </div>

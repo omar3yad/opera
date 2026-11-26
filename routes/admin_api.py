@@ -51,7 +51,10 @@ from services.exceptions import (
     SessionNotFoundError,
     SessionNotActiveError,
 )
+from repositories.club_report_repo import ClubReportRepository
 from utils.csv_export import (
+    generate_club_per_day_csv,
+    generate_club_per_card_csv,
     generate_sessions_csv,
     generate_monthly_revenue_csv,
     generate_daily_revenue_csv,
@@ -81,6 +84,7 @@ def get_report_filters(
     card_code: str | None = Query(None, max_length=50),
     plate_number: str | None = Query(None, max_length=30),
     long_stay: bool = Query(False),
+    session_type: str | None = Query(None, pattern="^(REGULAR|SUBSCRIBER|CLUB)$"),
 ) -> ReportFilters:
     """Dependency that parses query parameters into a validated ReportFilters model."""
     try:
@@ -93,6 +97,7 @@ def get_report_filters(
             card_code=card_code,
             plate_number=plate_number,
             long_stay=long_stay,
+            session_type=session_type,
         )
     except ValueError as e:
         raise HTTPException(
@@ -558,6 +563,37 @@ async def export_report_csv(
         generator = generate_sessions_csv(sessions_iter, operator_names)
         filename = f"pgms_report_{start_str}_{end_str}.csv"
 
+    return StreamingResponse(
+        generator,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+# ---------------------------------------------------------------------------
+# Club members report export
+# ---------------------------------------------------------------------------
+
+
+@router.get("/reports/club/export/csv")
+async def export_club_report_csv(
+    kind: Literal["per_day", "per_card"] = Query("per_day", alias="type"),
+    start_date: date | None = Query(None),
+    end_date: date | None = Query(None),
+    db: AsyncSession = Depends(get_db),
+):
+    today = cairo_now().date()
+    s_date = start_date or today
+    e_date = end_date or today
+    if s_date > e_date:
+        raise HTTPException(status_code=422, detail="start_date must be <= end_date")
+    repo = ClubReportRepository(db)
+    if kind == "per_card":
+        generator = generate_club_per_card_csv(await repo.per_card(s_date, e_date))
+        filename = f"club_per_card_{s_date}_{e_date}.csv"
+    else:
+        generator = generate_club_per_day_csv(await repo.per_day(s_date, e_date))
+        filename = f"club_per_day_{s_date}_{e_date}.csv"
     return StreamingResponse(
         generator,
         media_type="text/csv; charset=utf-8",

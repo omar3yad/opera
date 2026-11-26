@@ -15,5 +15,6 @@ class ShiftSummary:
     computed_total_piastres: int
     closing_cash_piastres: int | None
     discrepancy_piastres: int | None
+    club_sessions: int = 0
 
 __all__ = ["ShiftSummary"]

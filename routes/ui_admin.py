@@ -121,6 +121,8 @@ async def admin_dashboard(
         report_svc.get_gate_panel(),
     )
     alerts = await report_svc.get_alert_counts()
+    from services.club_service import ClubService
+    club_status = await ClubService(db, get_settings()).status()
 
     sub_stats = None
     try:
@@ -150,6 +152,7 @@ async def admin_dashboard(
             "long_stay_count": alerts["long_stay"],
             "overdue_shift_count": alerts["overdue_shifts"],
             "sub_stats": sub_stats,
+            "club_status": club_status,
         },
     )
 
@@ -310,11 +313,13 @@ async def admin_sessions_page(
     card_code: str | None = Query(None, max_length=50),
     plate_number: str | None = Query(None, max_length=30),
     long_stay: bool = Query(False),
+    session_type: _OptStr = Query(None),
     page: int = Query(1, ge=1),
     size: int = Query(100, ge=1, le=200),
     current_user: User = Depends(require_admin_ui),
     db: AsyncSession = Depends(get_db),
 ):
+    session_type = session_type.upper() if session_type and session_type.upper() in ("REGULAR", "SUBSCRIBER", "CLUB") else None
     try:
         if status:
             val = status.value if hasattr(status, "value") else str(status)
@@ -337,6 +342,7 @@ async def admin_sessions_page(
             card_code=card_code or None,
             plate_number=plate_number or None,
             long_stay=long_stay,
+            session_type=session_type,
         )
     except (ValueError, TypeError):
         filters = ReportFilters()
@@ -429,6 +435,55 @@ async def admin_session_detail_page(
             "exit_operator": exit_operator,
             "pricing_rule": pricing_rule,
             "audit_logs": audit_logs,
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
+# Club members report page
+# ---------------------------------------------------------------------------
+
+
+@router.get("/reports/club")
+async def admin_club_report_page(
+    request: Request,
+    start_date: _OptStr = Query(None),
+    end_date: _OptStr = Query(None),
+    current_user: User = Depends(require_admin_ui),
+    db: AsyncSession = Depends(get_db),
+):
+    from repositories.club_report_repo import ClubReportRepository
+    from services.club_service import ClubService
+
+    today = cairo_now().date()
+    try:
+        s_date = date.fromisoformat(start_date) if start_date else today
+        e_date = date.fromisoformat(end_date) if end_date else today
+        if s_date > e_date:
+            s_date, e_date = e_date, s_date
+    except ValueError:
+        s_date = e_date = today
+
+    repo = ClubReportRepository(db)
+    kpis = await repo.kpis(s_date, e_date)
+    inside = await repo.currently_inside()
+    per_day = await repo.per_day(s_date, e_date)
+    per_card = await repo.per_card(s_date, e_date)
+    club_status = await ClubService(db, get_settings()).status()
+
+    templates = request.app.state.templates
+    return templates.TemplateResponse(
+        "admin/reports/club.html",
+        {
+            "request": request,
+            "user": current_user,
+            "start_date": s_date,
+            "end_date": e_date,
+            "kpis": kpis,
+            "inside": inside,
+            "per_day": per_day,
+            "per_card": per_card,
+            "club_status": club_status,
         },
     )
 

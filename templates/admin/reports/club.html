@@ -1,0 +1,155 @@
+{% extends "admin/base_admin.html" %}
+
+{% block title %}تقرير أعضاء النادي{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Title -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold text-white">تقرير أعضاء النادي</h1>
+      <p class="text-sm text-gray-400 mt-1">دخول وخروج أعضاء النادي (مجاني) — الحد الأقصى جوه الجراج {{ club_status.limit | to_arabic_indic }} عربية</p>
+    </div>
+  </div>
+
+  <!-- Date filter -->
+  <form method="GET" action="/ui/admin/reports/club"
+    class="bg-gray-800/80 border border-gray-700/60 rounded-xl p-4 flex flex-wrap items-end gap-3">
+    <div>
+      <label class="block text-xs font-medium text-gray-300 mb-1">من تاريخ</label>
+      <input type="date" name="start_date" value="{{ start_date.isoformat() }}"
+        class="bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:border-teal-500">
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-gray-300 mb-1">إلى تاريخ</label>
+      <input type="date" name="end_date" value="{{ end_date.isoformat() }}"
+        class="bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:border-teal-500">
+    </div>
+    <button type="submit"
+      class="bg-teal-600 hover:bg-teal-500 text-white font-semibold rounded-lg px-4 py-1.5 text-sm transition">عرض</button>
+  </form>
+
+  <!-- KPI tiles -->
+  <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+    <div class="bg-gray-800/80 border border-teal-700/50 rounded-xl p-5 shadow">
+      <p class="text-xs text-gray-400 font-medium">داخل الجراج الآن</p>
+      <p id="club-inside" class="text-2xl font-bold mt-2 {% if club_status.active >= club_status.limit %}text-rose-300{% else %}text-teal-300{% endif %}">
+        {{ club_status.active | to_arabic_indic }} / {{ club_status.limit | to_arabic_indic }}
+      </p>
+    </div>
+    <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl p-5 shadow">
+      <p class="text-xs text-gray-400 font-medium">دخول (في الفترة)</p>
+      <p class="text-2xl font-bold text-white mt-2">{{ kpis.entries | to_arabic_indic }}</p>
+    </div>
+    <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl p-5 shadow">
+      <p class="text-xs text-gray-400 font-medium">خروج (في الفترة)</p>
+      <p class="text-2xl font-bold text-white mt-2">{{ kpis.exits | to_arabic_indic }}</p>
+    </div>
+    <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl p-5 shadow">
+      <p class="text-xs text-gray-400 font-medium">متوسط مدة الوقوف</p>
+      <p class="text-2xl font-bold text-indigo-300 mt-2">{{ kpis.avg_minutes | format_duration }}</p>
+    </div>
+    <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl p-5 shadow">
+      <p class="text-xs text-gray-400 font-medium">كروت نادي مفقودة</p>
+      <p class="text-2xl font-bold text-amber-300 mt-2">{{ kpis.lost | to_arabic_indic }}</p>
+    </div>
+  </div>
+
+  <!-- Currently inside -->
+  <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl shadow overflow-hidden">
+    <div class="p-4 border-b border-gray-700">
+      <h2 class="text-base font-bold text-white">عربيات النادي داخل الجراج الآن</h2>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-right text-sm">
+        <thead class="bg-gray-900/60 text-gray-400 text-xs border-b border-gray-700">
+          <tr>
+            <th class="p-3">كود الكارت</th>
+            <th class="p-3">رقم اللوحة</th>
+            <th class="p-3">وقت الدخول</th>
+            <th class="p-3">عامل الدخول</th>
+            <th class="p-3">المدة حتى الآن</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-700/60">
+          {% for r in inside %}
+          <tr class="hover:bg-gray-700/30 cursor-pointer" onclick="window.location.href='/ui/admin/sessions/{{ r.session_id }}'">
+            <td class="p-3 font-mono font-bold text-teal-300">{{ r.card_code }}</td>
+            <td class="p-3 text-gray-200">{{ r.plate_number or "—" }}</td>
+            <td class="p-3 text-gray-400 text-xs">{{ r.entry_time | format_datetime }}</td>
+            <td class="p-3 text-gray-300">{{ r.operator_name or "—" }}</td>
+            <td class="p-3 text-gray-300">{{ r.minutes_so_far | format_duration }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="p-4 text-center text-gray-400">مفيش عربيات نادي جوه الجراج دلوقتي</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Per day -->
+  <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl shadow overflow-hidden">
+    <div class="p-4 border-b border-gray-700 flex items-center justify-between">
+      <h2 class="text-base font-bold text-white">حسب اليوم</h2>
+      <a href="/api/v1/admin/reports/club/export/csv?type=per_day&start_date={{ start_date.isoformat() }}&end_date={{ end_date.isoformat() }}"
+        class="bg-gray-900 hover:bg-gray-700 text-gray-200 border border-gray-700 px-3 py-1.5 rounded-lg text-xs transition">تصدير CSV</a>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-right text-sm">
+        <thead class="bg-gray-900/60 text-gray-400 text-xs border-b border-gray-700">
+          <tr>
+            <th class="p-3">اليوم</th>
+            <th class="p-3">دخول</th>
+            <th class="p-3">خروج</th>
+            <th class="p-3">إجمالي مدة الوقوف</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-700/60">
+          {% for r in per_day %}
+          <tr class="hover:bg-gray-700/30">
+            <td class="p-3 font-mono text-gray-200">{{ r.day.isoformat() }}</td>
+            <td class="p-3 text-white">{{ r.entries | to_arabic_indic }}</td>
+            <td class="p-3 text-white">{{ r.exits | to_arabic_indic }}</td>
+            <td class="p-3 text-gray-300">{{ r.total_minutes | format_duration }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Per card -->
+  <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl shadow overflow-hidden">
+    <div class="p-4 border-b border-gray-700 flex items-center justify-between">
+      <h2 class="text-base font-bold text-white">حسب الكارت</h2>
+      <a href="/api/v1/admin/reports/club/export/csv?type=per_card&start_date={{ start_date.isoformat() }}&end_date={{ end_date.isoformat() }}"
+        class="bg-gray-900 hover:bg-gray-700 text-gray-200 border border-gray-700 px-3 py-1.5 rounded-lg text-xs transition">تصدير CSV</a>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-right text-sm">
+        <thead class="bg-gray-900/60 text-gray-400 text-xs border-b border-gray-700">
+          <tr>
+            <th class="p-3">كود الكارت</th>
+            <th class="p-3">عدد الزيارات</th>
+            <th class="p-3">إجمالي مدة الوقوف</th>
+            <th class="p-3">آخر دخول</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-700/60">
+          {% for r in per_card %}
+          <tr class="hover:bg-gray-700/30">
+            <td class="p-3 font-mono font-bold text-teal-300">{{ r.card_code }}</td>
+            <td class="p-3 text-white">{{ r.visits | to_arabic_indic }}</td>
+            <td class="p-3 text-gray-300">{{ r.total_minutes | format_duration }}</td>
+            <td class="p-3 text-gray-400 text-xs">{{ r.last_entry | format_datetime if r.last_entry else "—" }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="p-4 text-center text-gray-400">لسه مفيش كروت نادي. حوّل كروت من "إدارة الكروت".</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -499,3 +499,232 @@ async def test_admin_cards_page_filters_by_type(async_client, db_session, auth_s
 
     html = (await async_client.get("/ui/admin/cards?status=available")).text
     assert "CLUBX1" in html and "REGX1" in html
+
+
+# --------------------------------------------------------------------------
+# Phase 5: reports
+# --------------------------------------------------------------------------
+
+async def _mixed_sessions(db_session, admin_id):
+    """2 paid regular, 1 subscriber, 2 club sessions, all completed 'now'."""
+    from models.shift import Shift
+
+    shift = Shift(operator_id=admin_id, gate_number=2, started_at=datetime.utcnow(), opening_cash_egp=0)
+    db_session.add(shift)
+    await db_session.commit()
+    now = datetime.utcnow()
+    specs = [
+        ("R1", "REGULAR", False, 3000), ("R2", "REGULAR", False, 2000),
+        ("S1", "SUBSCRIBER", True, 0),
+        ("K1", "CLUB", False, 0), ("K2", "CLUB", False, 0),
+    ]
+    for code, stype, subscribed, amount in specs:
+        card = await _card(db_session, code, "CLUB" if stype == "CLUB" else "REGULAR")
+        db_session.add(ParkingSession(
+            card_id=card.id, card_code=code, status=SessionStatus.COMPLETED, gate_number=2,
+            shift_id=shift.id, operator_id=admin_id, exit_operator_id=admin_id, exit_shift_id=shift.id,
+            entry_time=now - timedelta(hours=2), exit_time=now, duration_minutes=120,
+            amount_charged=amount, is_paid=True, is_subscribed=subscribed, session_type=stype,
+        ))
+    await db_session.commit()
+    return shift
+
+
+@pytest.mark.asyncio
+async def test_service_type_report_has_club_row_and_unchanged_money(db_session):
+    from repositories.report_repo import ReportRepository
+
+    admin = User(full_name="A", username="a2", hashed_password="x", role=UserRole.ADMIN, is_active=True)
+    db_session.add(admin)
+    await db_session.commit()
+    await _mixed_sessions(db_session, admin.id)
+
+    rows = await ReportRepository(db_session).get_revenue_by_service_type(None, None)
+    by = {r["service_type"]: r for r in rows}
+    assert len(rows) == 4
+    assert by["tickets"]["session_count"] == 2 and by["tickets"]["total_piastres"] == 5000
+    assert by["club"]["session_count"] == 2 and by["club"]["total_piastres"] == 0
+    assert by["lost_cards"]["session_count"] == 0
+
+
+@pytest.mark.asyncio
+async def test_sessions_page_session_type_filter(async_client, db_session, auth_service):
+    admin = await _admin(db_session, auth_service, async_client)
+    await _mixed_sessions(db_session, admin.id)
+
+    html = (await async_client.get("/ui/admin/sessions?session_type=CLUB&size=100")).text
+    assert "K1" in html and "K2" in html
+    assert "R1" not in html and "S1" not in html
+
+
+@pytest.mark.asyncio
+async def test_club_report_page_and_csv(async_client, db_session, auth_service):
+    admin = await _admin(db_session, auth_service, async_client)
+    await _mixed_sessions(db_session, admin.id)
+    await _card(db_session, "K9", "CLUB")  # club card with zero visits
+
+    res = await async_client.get("/ui/admin/reports/club")
+    assert res.status_code == 200
+    assert "K1" in res.text and "K9" in res.text  # per-card lists cards with 0 visits
+
+    for kind, needle in (("per_card", "K9"), ("per_day", "عدد الدخول")):
+        res = await async_client.get(f"/api/v1/admin/reports/club/export/csv?type={kind}")
+        assert res.status_code == 200
+        assert "text/csv" in res.headers["content-type"]
+        assert needle in res.text
+
+
+@pytest.mark.asyncio
+async def test_club_report_lists_cars_inside(async_client, db_session, auth_service):
+    await _setup_entry(db_session, auth_service, async_client)
+    await _card(db_session, "K7", "CLUB")
+    assert (await async_client.post("/ui/operator/api/scan", json={"card_code": "K7"})).json()["success"]
+    await _admin(db_session, auth_service, async_client)
+    html = (await async_client.get("/ui/admin/reports/club")).text
+    assert "K7" in html and "عربيات النادي داخل الجراج الآن" in html
+
+
+@pytest.mark.asyncio
+async def test_shift_summary_counts_club_but_not_money(db_session, auth_service):
+    from services.audit_service import AuditService
+    from services.shift_service import ShiftService
+
+    admin = User(full_name="A", username="a3", hashed_password="x", role=UserRole.ADMIN, is_active=True)
+    db_session.add(admin)
+    await db_session.commit()
+    shift = await _mixed_sessions(db_session, admin.id)
+
+    summary = await ShiftService(db_session, AuditService(db_session))._compute_summary(shift, None)
+    assert summary.club_sessions == 2
+    assert summary.computed_total_piastres == 5000
+
+
+@pytest.mark.asyncio
+async def test_admin_dashboard_and_session_detail_show_club(async_client, db_session, auth_service):
+    admin = await _admin(db_session, auth_service, async_client)
+    await _mixed_sessions(db_session, admin.id)
+    html = (await async_client.get("/ui/admin/dashboard")).text
+    assert "عربيات النادي" in html
+    sid = (await db_session.execute(select(ParkingSession.id).where(ParkingSession.card_code == "K1"))).scalar_one()
+    assert "عضو نادي" in (await async_client.get(f"/ui/admin/sessions/{sid}")).text
+
+
+# --------------------------------------------------------------------------
+# Phase 5: reports
+# --------------------------------------------------------------------------
+
+async def _mixed_day(db_session, auth_service, async_client):
+    """2 regular paid exits, 1 subscriber exit, 2 club exits (1 more club still inside)."""
+    op = await _setup_entry(db_session, auth_service, async_client)
+    exit_user = await _exit_operator(db_session, auth_service, async_client)
+    entry_token = auth_service.create_access_token(op.id, op.role.value)
+    exit_token = auth_service.create_access_token(exit_user.id, exit_user.role.value)
+
+    for code in ("R1", "R2"):
+        await _card(db_session, code)
+    for code in ("K1", "K2", "K3"):
+        await _card(db_session, code, "CLUB")
+    sub_card = await _card(db_session, "S1")
+    today = date.today()
+    await _make_subscription(
+        db_session, sub_card, op.id,
+        start=today - timedelta(days=1), end=today + timedelta(days=20),
+        status=SubscriptionStatus.ACTIVE,
+    )
+
+    async_client.cookies.set("pgms_token", entry_token)
+    for code in ("R1", "R2", "S1", "K1", "K2", "K3"):
+        assert (await async_client.post("/ui/operator/api/scan", json={"card_code": code})).json()["success"]
+
+    # make regular sessions chargeable (3h) so revenue is non-zero
+    for s in (await db_session.execute(select(ParkingSession).where(ParkingSession.card_code.in_(["R1", "R2"])))).scalars():
+        s.entry_time = datetime.utcnow() - timedelta(hours=3)
+    await db_session.commit()
+
+    async_client.cookies.set("pgms_token", exit_token)
+    for code in ("R1", "R2", "S1", "K1", "K2"):
+        assert (await async_client.post("/ui/operator/api/scan", json={"card_code": code})).json()["success"]
+    return op, exit_user
+
+
+@pytest.mark.asyncio
+async def test_service_type_report_excludes_club_from_tickets(db_session, async_client, auth_service):
+    await _mixed_day(db_session, auth_service, async_client)
+    from repositories.report_repo import ReportRepository
+
+    rows = await ReportRepository(db_session).get_revenue_by_service_type(None, None)
+    by = {r["service_type"]: r for r in rows}
+    assert set(by) == {"tickets", "subscriptions", "lost_cards", "club"}
+    assert by["tickets"]["session_count"] == 2          # only the 2 REGULAR exits
+    assert by["tickets"]["total_piastres"] > 0
+    assert by["club"]["session_count"] == 2             # K1, K2 (K3 is still inside)
+    assert by["club"]["total_piastres"] == 0
+
+
+@pytest.mark.asyncio
+async def test_session_type_filter_on_admin_sessions_page(db_session, async_client, auth_service):
+    await _mixed_day(db_session, auth_service, async_client)
+    await _admin(db_session, auth_service, async_client)
+
+    html = (await async_client.get("/ui/admin/sessions?session_type=CLUB")).text
+    assert "K1" in html and "K2" in html and "K3" in html
+    assert "R1" not in html and "S1" not in html
+
+
+@pytest.mark.asyncio
+async def test_club_report_page_and_csv(db_session, async_client, auth_service):
+    await _mixed_day(db_session, auth_service, async_client)
+    await _card(db_session, "UNUSED", "CLUB")  # club card with 0 visits must still be listed
+    await _admin(db_session, auth_service, async_client)
+
+    res = await async_client.get("/ui/admin/reports/club")
+    assert res.status_code == 200
+    html = res.text
+    assert "تقرير أعضاء النادي" in html
+    assert "K3" in html            # still inside
+    assert "UNUSED" in html        # per-card table lists zero-visit cards
+
+    res = await async_client.get("/api/v1/admin/reports/club/export/csv?type=per_card")
+    assert res.status_code == 200
+    assert res.headers["content-type"].startswith("text/csv")
+    assert "K1" in res.text and "UNUSED" in res.text
+
+    res = await async_client.get("/api/v1/admin/reports/club/export/csv?type=per_day")
+    assert res.status_code == 200 and "\n" in res.text
+
+
+@pytest.mark.asyncio
+async def test_club_report_kpis(db_session, async_client, auth_service):
+    await _mixed_day(db_session, auth_service, async_client)
+    from repositories.club_report_repo import ClubReportRepository
+    from utils.time import cairo_now
+
+    today = cairo_now().date()
+    k = await ClubReportRepository(db_session).kpis(today, today)
+    assert k["entries"] == 3 and k["exits"] == 2 and k["lost"] == 0
+    inside = await ClubReportRepository(db_session).currently_inside()
+    assert [r["card_code"] for r in inside] == ["K3"]
+
+
+@pytest.mark.asyncio
+async def test_shift_summary_counts_club_without_changing_money(db_session, async_client, auth_service):
+    op, exit_user = await _mixed_day(db_session, auth_service, async_client)
+    from models.shift import Shift
+    from services.audit_service import AuditService
+    from services.shift_service import ShiftService
+
+    shift = (await db_session.execute(select(Shift).where(Shift.operator_id == exit_user.id))).scalar_one()
+    summary = await ShiftService(db_session, AuditService(db_session))._compute_summary(shift, None)
+    assert summary.club_sessions == 2
+    # money = the two regular tickets only
+    reg = (await db_session.execute(
+        select(ParkingSession).where(ParkingSession.session_type == "REGULAR")
+    )).scalars().all()
+    assert summary.computed_total_piastres == sum(s.amount_charged or 0 for s in reg) > 0
+
+
+@pytest.mark.asyncio
+async def test_admin_dashboard_shows_club_tile(db_session, async_client, auth_service):
+    await _admin(db_session, auth_service, async_client)
+    html = (await async_client.get("/ui/admin/dashboard")).text
+    assert "عربيات النادي" in html
