@@ -306,6 +306,15 @@
         padding: 10px 14px; font-size: 15px; color: #94a3b8; font-weight: 700; }
     .pe-kv b { font-size: 28px; color: #fff; }
     .pe-sub { margin-top: 10px; background: #2e1065; border: 1px solid #7c3aed; border-radius: 12px; padding: 10px 14px; color: #ede9fe; font-size: 16px; }
+    .pe-club { margin-top: 10px; background: #042f2e; border: 1px solid #14b8a6; border-radius: 12px; padding: 10px 14px; color: #ccfbf1; font-size: 16px; }
+    .pe-badge-club { background: #0d9488; color: #fff; border-radius: 999px; padding: 1px 10px; font-size: 12px; font-weight: 800; }
+    .pe-clubline { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 14px; font-weight: 700; color: #99f6e4; }
+    .pe-clubline b { font-size: 16px; color: #5eead4; }
+    .pe-clubline.pe-full, .pe-clubline.pe-full b { color: #fda4af; }
+    .pe-type { display: inline-block; border-radius: 999px; padding: 1px 9px; font-size: 11px; font-weight: 800; }
+    .pe-type-REGULAR { background: #1e293b; color: #cbd5e1; }
+    .pe-type-SUBSCRIBER { background: #4c1d95; color: #ddd6fe; }
+    .pe-type-CLUB { background: #115e59; color: #99f6e4; }
     .pe-badge { background: #7c3aed; color: #fff; border-radius: 999px; padding: 1px 10px; font-size: 12px; font-weight: 800; }
     .pe-label { display: block; margin: 12px 0 6px; font-size: 14px; font-weight: 700; color: #cbd5e1; }
     .pe-ok { margin-top: 6px; color: #6ee7b7; font-weight: 800; font-size: 14px; }
@@ -553,6 +562,12 @@
                         <span id="scan-spinner" class="hidden pe-spinner"></span>
                     </button>
                 </form>
+                <div id="pe-clubline" class="pe-clubline{% if club_status and club_status.active >= club_status.limit %} pe-full{% endif %}">
+                    <span>عربيات النادي جوه:</span>
+                    <b id="pe-club-active" class="font-digital">{{ club_status.active if club_status else 0 }}</b>
+                    <span>/</span>
+                    <b id="pe-club-limit" class="font-digital">{{ club_status.limit if club_status else 0 }}</b>
+                </div>
             </div>
 
             <!-- 2. Error -->
@@ -601,6 +616,9 @@
                 <div id="entry-subscriber-pill" class="hidden pe-sub">
                     <div><b id="pe-sub-name">—</b> <span class="pe-badge">مشترك</span></div>
                     <div class="pe-muted"><span id="pe-sub-plan">—</span> · ينتهي <span id="pe-sub-end" class="font-digital">—</span></div>
+                </div>
+                <div id="entry-club-pill" class="hidden pe-club">
+                    <div><b>عضو نادي</b> <span class="pe-badge-club">مجاني</span></div>
                 </div>
                 <label class="pe-label" for="plate-manual-input">رقم العربية (اختياري)</label>
                 <div class="pe-row">
@@ -850,6 +868,7 @@
                         <tr class="text-xs text-slate-300 font-bold border-b border-slate-800 bg-slate-950/80 sticky top-0"
                             style="background-color: #030712;">
                             <th class="py-2 px-3">الكارت</th>
+                            <th class="py-2 px-3">النوع</th>
                             <th class="py-2 px-3">وقت الدخول</th>
                             {% if user.gate_number == 1 %}
                             <th class="py-2 px-3">رقم العربية</th>
@@ -864,6 +883,7 @@
                         {% for s in sessions %}
                         <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition">
                             <td class="py-2 px-3 font-digital text-slate-200 font-bold text-sm">{{ s.card_code }}</td>
+                            <td class="py-2 px-3"><span class="pe-type pe-type-{{ s.session_type or 'REGULAR' }}">{{ {'CLUB': 'نادي', 'SUBSCRIBER': 'مشترك'}.get(s.session_type, 'انتظار') }}</span></td>
                             <td class="py-2 px-3 text-slate-300 font-digital text-xs">{{ s.entry_time | format_datetime
                                 }}</td>
                             {% if user.gate_number == 1 %}
@@ -907,7 +927,7 @@
                         </tr>
                         {% else %}
                         <tr>
-                            <td colspan="4" class="py-4 text-center text-xs text-slate-400">لا توجد عمليات مسجلة بعد في
+                            <td colspan="5" class="py-4 text-center text-xs text-slate-400">لا توجد عمليات مسجلة بعد في
                                 هذه الوردية.</td>
                         </tr>
                         {% endfor %}
@@ -923,7 +943,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/dashboard.js?v=20261126_elnady1"></script>
+<script src="/static/js/dashboard.js?v=20261126_club1"></script>
 <script>
     if (typeof startClock === 'function') {
         startClock();

@@ -367,13 +367,17 @@
     if (entryTimeEl) entryTimeEl.textContent = data.entry_time || "—";
     if (durationEl) durationEl.textContent = data.duration_display || "—";
     if (rateLabelEl) {
-      rateLabelEl.textContent = data.is_subscribed
+      rateLabelEl.textContent = data.is_club
+        ? "عضو نادي (مجاني)"
+        : data.is_subscribed
         ? "اشتراك معتمد (مجاني)"
         : (data.rate_label || "عادي") + " (" + (data.rate_per_hour || "") + ")";
     }
 
     if (badgeText) {
-      badgeText.textContent = data.is_subscribed
+      badgeText.textContent = data.is_club
+        ? "عضو نادي — خروج مجاني"
+        : data.is_subscribed
         ? "مشترك معتمد — خروج مجاني"
         : "تم تأكيد الخروج بنجاح — المبلغ المستحق";
     }
@@ -395,6 +399,42 @@
     } catch (e) {
       // Popup blocked
     }
+  }
+
+  var TYPE_LABELS = { REGULAR: "انتظار", SUBSCRIBER: "مشترك", CLUB: "نادي" };
+
+  function typeBadge(t) {
+    var key = TYPE_LABELS[t] ? t : "REGULAR";
+    return '<span class="pe-type pe-type-' + key + '">' + TYPE_LABELS[key] + '</span>';
+  }
+
+  function renderClubStatus(st) {
+    if (!st) return;
+    var a = document.getElementById("pe-club-active");
+    var l = document.getElementById("pe-club-limit");
+    var line = document.getElementById("pe-clubline");
+    if (a) a.textContent = st.active;
+    if (l) l.textContent = st.limit;
+    if (line) {
+      if (st.active >= st.limit) {
+        if (line.className.indexOf("pe-full") === -1) line.className += " pe-full";
+      } else {
+        line.className = line.className.replace(/\s*pe-full/g, "");
+      }
+    }
+  }
+
+  function refreshClubStatus() {
+    if (!document.getElementById("pe-clubline")) return;
+    var xhr = new XMLHttpRequest();
+    xhr.open("GET", "/ui/operator/api/club-status", true);
+    xhr.setRequestHeader("Accept", "application/json");
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState === 4 && xhr.status >= 200 && xhr.status < 300) {
+        try { renderClubStatus(JSON.parse(xhr.responseText)); } catch (e) { }
+      }
+    };
+    xhr.send(null);
   }
 
   function setText(id, value) {
@@ -424,7 +464,14 @@
     if (saved) saved.classList.add("hidden");
 
     var subBox = document.getElementById("entry-subscriber-pill");
-    if (data.is_subscribed && data.subscription) {
+    var clubBox = document.getElementById("entry-club-pill");
+    if (clubBox) clubBox.classList.add("hidden");
+    if (data.is_club) {
+      setText("pe-result-title", "دخول عضو نادي");
+      if (subBox) subBox.classList.add("hidden");
+      if (clubBox) clubBox.classList.remove("hidden");
+      renderClubStatus(data.club);
+    } else if (data.is_subscribed && data.subscription) {
       setText("pe-result-title", "دخول مشترك");
       setText("pe-sub-name", data.subscription.subscriber_name || "مشترك");
       setText("pe-sub-plan", data.subscription.plan_label || "اشتراك");
@@ -479,6 +526,8 @@
     }
     var subPill = document.getElementById("entry-subscriber-pill");
     if (subPill) subPill.classList.add("hidden");
+    var clubPill = document.getElementById("entry-club-pill");
+    if (clubPill) clubPill.classList.add("hidden");
 
     var input = document.getElementById("card-code-input");
     if (input) {
@@ -502,6 +551,7 @@
   }
 
   function refreshRecentSessions() {
+    refreshClubStatus();
     var xhr = new XMLHttpRequest();
     xhr.open("GET", "/ui/operator/api/recent-sessions", true);
     xhr.setRequestHeader("Accept", "application/json");
@@ -531,7 +581,7 @@
         if (!tbody) return;
 
         if (data.sessions.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="4" class="py-4 text-center text-xs text-slate-400">لا توجد عمليات مسجلة بعد في هذه الوردية.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="5" class="py-4 text-center text-xs text-slate-400">لا توجد عمليات مسجلة بعد في هذه الوردية.</td></tr>';
           return;
         }
 
@@ -555,6 +605,7 @@
 
             html += '<tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition">' +
               '<td class="py-2 px-3 font-digital text-slate-200 font-bold text-sm">' + (s.card_code || "—") + '</td>' +
+              '<td class="py-2 px-3">' + typeBadge(s.session_type) + '</td>' +
               '<td class="py-2 px-3 text-slate-300 font-digital text-xs">' + (s.entry_time || "—") + '</td>' +
               '<td class="py-2 px-3 font-digital">' + plateDisplay + '</td>' +
               '<td class="py-2 px-3">' + status + '</td>' +
@@ -566,6 +617,7 @@
 
             html += '<tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition">' +
               '<td class="py-2 px-3 font-digital text-slate-200 font-bold text-sm">' + (s.card_code || "—") + '</td>' +
+              '<td class="py-2 px-3">' + typeBadge(s.session_type) + '</td>' +
               '<td class="py-2 px-3 text-slate-300 font-digital text-xs">' + (s.entry_time || "—") + '</td>' +
               '<td class="py-2 px-3 text-slate-300 font-digital text-xs">' + exitStatus + '</td>' +
               '<td class="py-2 px-3 font-digital">' + amount + '</td>' +

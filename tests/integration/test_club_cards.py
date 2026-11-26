@@ -275,3 +275,78 @@ async def test_subscriber_entry_is_typed_subscriber(async_client, db_session, au
     db_session.expire_all()
     s = (await db_session.execute(select(ParkingSession))).scalar_one()
     assert s.session_type == "SUBSCRIBER" and s.is_subscribed is True
+
+
+# --------------------------------------------------------------------------
+# Phase 3: operator screens / APIs
+# --------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_scan_entry_json_flags_club(async_client, db_session, auth_service):
+    await _setup_entry(db_session, auth_service, async_client)
+    await _card(db_session, "C501", "CLUB")
+    data = (await async_client.post("/ui/operator/api/scan", json={"card_code": "C501"})).json()
+    assert data["success"] is True
+    assert data["is_club"] is True and data["session_type"] == "CLUB"
+    assert data["club"]["active"] == 1 and data["club"]["limit"] == get_settings().CLUB_MAX_ACTIVE
+
+
+@pytest.mark.asyncio
+async def test_scan_exit_json_club_is_free(async_client, db_session, auth_service):
+    await _setup_entry(db_session, auth_service, async_client)
+    await _card(db_session, "C502", "CLUB")
+    assert (await async_client.post("/ui/operator/api/scan", json={"card_code": "C502"})).json()["success"]
+    await _exit_operator(db_session, auth_service, async_client)
+    data = (await async_client.post("/ui/operator/api/scan", json={"card_code": "C502"})).json()
+    assert data["success"] is True
+    assert data["is_club"] is True and data["total_egp"] == "0"
+    assert data["rate_label"] == "عضو نادي (مجاني)"
+
+
+@pytest.mark.asyncio
+async def test_entry_dashboard_shows_club_counter(async_client, db_session, auth_service):
+    await _setup_entry(db_session, auth_service, async_client)
+    html = (await async_client.get("/ui/operator/dashboard")).text
+    assert 'id="pe-club-active"' in html and 'id="entry-club-pill"' in html
+
+
+@pytest.mark.asyncio
+async def test_club_status_endpoint_and_recent_sessions_type(async_client, db_session, auth_service):
+    await _setup_entry(db_session, auth_service, async_client)
+    await _card(db_session, "C503", "CLUB")
+    await async_client.post("/ui/operator/api/scan", json={"card_code": "C503"})
+    st = (await async_client.get("/ui/operator/api/club-status")).json()
+    assert st["active"] == 1 and st["available"] == st["limit"] - 1
+    rows = (await async_client.get("/ui/operator/api/recent-sessions")).json()["sessions"]
+    assert rows[0]["session_type"] == "CLUB"
+
+
+@pytest.mark.asyncio
+async def test_converted_expired_subscription_card_gets_no_expired_prompt(async_client, db_session, auth_service):
+    op = await _setup_entry(db_session, auth_service, async_client)
+    card = await _card(db_session, "C504")
+    today = date.today()
+    await _make_subscription(
+        db_session, card, op.id,
+        start=today - timedelta(days=40), end=today - timedelta(days=2),
+        status=SubscriptionStatus.EXPIRED,
+    )
+    card.card_type = "CLUB"
+    await db_session.commit()
+
+    data = (await async_client.post("/ui/operator/api/scan", json={"card_code": "C504"})).json()
+    assert data["success"] is True, data
+    assert data.get("expired_subscription") is None
+    assert data["is_club"] is True
+
+
+@pytest.mark.asyncio
+async def test_club_receipt_is_free(async_client, db_session, auth_service):
+    await _setup_entry(db_session, auth_service, async_client)
+    await _card(db_session, "C505", "CLUB")
+    await async_client.post("/ui/operator/api/scan", json={"card_code": "C505"})
+    await _exit_operator(db_session, auth_service, async_client)
+    data = (await async_client.post("/ui/operator/api/scan", json={"card_code": "C505"})).json()
+    res = await async_client.get(data["receipt_url"])
+    assert res.status_code == 200
+    assert "عضو نادي" in res.text

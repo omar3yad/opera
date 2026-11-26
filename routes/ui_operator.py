@@ -24,6 +24,7 @@ from repositories.subscription_repo import SubscriptionRepository
 from services.session_service import SessionService
 from services.card_service import CardService
 from services.pricing_service import PricingService
+from services.club_service import ClubService
 from services.shift_service import ShiftService
 from services.audit_service import AuditService
 from services.plate_service import PlateService
@@ -282,6 +283,7 @@ async def dashboard_page(
     except Exception:
         pass
     available_spaces = max(total_capacity - active_count, 0)
+    club_status = await ClubService(session_repo.db, get_settings()).status()
 
     templates = request.app.state.templates
     return templates.TemplateResponse(
@@ -289,6 +291,7 @@ async def dashboard_page(
         {
             "request": request,
             "user": current_user,
+            "club_status": club_status,
             "shift": shift,
             "sessions": sessions,
             "session_total": total,
@@ -339,7 +342,7 @@ async def process_entry(
         try:
             card_res = await db.execute(select(ParkingCard).where(ParkingCard.card_code == cleaned_card_code).limit(1))
             card_obj = card_res.scalars().first()
-            if card_obj:
+            if card_obj and card_obj.card_type != "CLUB":
                 from models.subscription import Subscription, SubscriptionStatus
                 sub_res = await db.execute(
                     select(Subscription)
@@ -471,7 +474,10 @@ async def exit_lookup(
     try:
         session = await card_service.validate_for_exit(card_code, session_repo)
         subscription = None
-        if getattr(session, "is_subscribed", False) and session.subscription_id:
+        if session.session_type == "CLUB":
+            calc = None
+            rule = None
+        elif getattr(session, "is_subscribed", False) and session.subscription_id:
             subscription = await sub_repo.get_by_id(session.subscription_id)
             calc = None
             rule = None
@@ -498,6 +504,8 @@ async def exit_lookup(
             "calc": calc,
             "rule": rule,
             "is_subscribed": getattr(session, "is_subscribed", False),
+            "is_club": session.session_type == "CLUB",
+            "session_type": session.session_type,
             "subscription": subscription,
         },
     )
@@ -698,6 +706,32 @@ async def print_receipt_page(
             },
         )
 
+    # Club-member receipt (free)
+    if session.session_type == "CLUB" and not session.is_lost_card:
+        receipt_data = ReceiptData(
+            session_id=session.id,
+            card_code=session.card_code,
+            plate_number=session.plate_number,
+            gate_number=session.gate_number,
+            operator_name=operator_name,
+            entry_time=session.entry_time,
+            exit_time=session.exit_time or datetime.utcnow(),
+            duration_minutes=session.duration_minutes or 0,
+            duration_display=format_duration(session.duration_minutes or 0),
+            pricing_rule_label="عضو نادي",
+            total_amount=0,
+            total_display=format_egp(0),
+            payment_method="عضو نادي — مجاني",
+            is_lost_card=False,
+            is_grace_period=False,
+            company_name="garage4u",
+            garage_name=settings.GARAGE_NAME,
+        )
+        return templates.TemplateResponse(
+            "receipts/thermal.html",
+            {"request": request, "receipt": receipt_data, "garage_name": settings.GARAGE_NAME},
+        )
+
     # Regular Session Receipt
     rule_label = "Standard"
     rate_per_hour = 0
@@ -806,7 +840,7 @@ async def api_operator_scan(
             # Check expired subscription warning
             card_res = await db.execute(select(ParkingCard).where(ParkingCard.card_code == card_code).limit(1))
             card_obj = card_res.scalars().first()
-            if card_obj:
+            if card_obj and card_obj.card_type != "CLUB":
                 from models.subscription import Subscription, SubscriptionStatus
                 sub_res = await db.execute(
                     select(Subscription)
@@ -865,6 +899,9 @@ async def api_operator_scan(
                 "plate_number": session.plate_number or (sub_info["plate_number"] if sub_info else ""),
                 "entry_time": format_cairo_12h(session.entry_time),
                 "is_subscribed": bool(session.subscription_id),
+                "session_type": session.session_type,
+                "is_club": session.session_type == "CLUB",
+                "club": await ClubService(db, settings).status(),
                 "subscription": sub_info,
                 "message": "تم تسجيل الدخول بنجاح",
             })
@@ -896,6 +933,8 @@ async def api_operator_scan(
             card_code_val = str(closed_session.card_code)
             plate_number_val = str(closed_session.plate_number or "")
             is_sub = bool(getattr(closed_session, "is_subscribed", False))
+            session_type_val = str(getattr(closed_session, "session_type", "REGULAR") or "REGULAR")
+            is_club = session_type_val == "CLUB"
             amount_piastres = int(closed_session.amount_charged or 0)
             entry_time_val = closed_session.entry_time
             duration_mins = int(closed_session.duration_minutes or 0)
@@ -939,12 +978,14 @@ async def api_operator_scan(
                 "card_code": card_code_val,
                 "plate_number": plate_number_val,
                 "is_subscribed": is_sub,
+                "session_type": session_type_val,
+                "is_club": is_club,
                 "total_egp": total_egp,
                 "total_formatted": total_formatted,
                 "entry_time": entry_time_str,
                 "duration_display": duration_str,
-                "rate_label": "اشتراك معتمد (مجاني)" if is_sub else rate_label,
-                "rate_per_hour": "" if is_sub else rate_per_hour,
+                "rate_label": "عضو نادي (مجاني)" if is_club else ("اشتراك معتمد (مجاني)" if is_sub else rate_label),
+                "rate_per_hour": "" if (is_sub or is_club) else rate_per_hour,
                 "receipt_url": f"/ui/operator/receipt/{closed_session_id}",
                 "message": "تم تأكيد خروج السيارة وحساب المبلغ بنجاح",
             })
@@ -1009,8 +1050,18 @@ async def api_operator_recent_sessions(
             "exit_time": format_cairo_12h(s.exit_time) if s.exit_time else None,
             "amount_formatted": format_egp(s.amount_charged) if s.amount_charged is not None else None,
             "status": "inside" if not s.exit_time else "exited",
+            "session_type": s.session_type,
         })
     return JSONResponse({"sessions": rows, "total": total})
+
+
+@router.get("/api/club-status")
+async def api_club_status(
+    current_user: User = Depends(require_operator),
+    db: AsyncSession = Depends(get_db),
+    settings=Depends(get_settings),
+):
+    return JSONResponse(await ClubService(db, settings).status())
 
 
 

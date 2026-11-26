@@ -35,7 +35,9 @@
                 </div>
                 <div>
                     <span class="block text-gray-500 text-xs mb-1">حالة الاشتراك</span>
-                    {% if is_subscribed %}
+                    {% if is_club %}
+                    <span class="font-semibold text-teal-400">عضو نادي — مجاني</span>
+                    {% elif is_subscribed %}
                     <span class="font-semibold text-green-400">مشترك نشط</span>
                     {% else %}
                     <span class="font-semibold text-gray-400">عادي (حسب الساعة)</span>
@@ -43,7 +45,7 @@
                 </div>
             </div>
 
-            {% if is_subscribed %}
+            {% if is_subscribed or is_club %}
             <div class="text-center my-4">
                 <p class="text-gray-400 text-sm">{{ t("subscriptions.subscription.title") }}</p>
                 <p class="text-green-500 font-bold tracking-tight my-2" style="font-size: 2.25rem;">٠٫٠٠ ج.م</p>
