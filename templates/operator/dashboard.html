@@ -316,6 +316,8 @@
     .pe-spinner { width: 20px; height: 20px; border: 3px solid rgba(255,255,255,0.35); border-top-color: #fff; border-radius: 50%;
         animation: pe-spin 0.8s linear infinite; }
     .pe-spinner.hidden { display: none; }
+    /* .pe-alert / .pe-standby set display:flex after Tailwind loads; keep .hidden authoritative */
+    .pe-wrap .hidden { display: none !important; }
     @keyframes pe-spin { to { transform: rotate(360deg); } }
 
     /* Small POS screens: compact top bar, stack scan button under the input */
