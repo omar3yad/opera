@@ -21,13 +21,8 @@ class Settings(BaseSettings):
     SEED_ADMIN_PASSWORD: str | None = None
     SEED_ADMIN_FULL_NAME: str | None = None
 
-    # Edge plate-recognition (garage PC connects over WebSocket; disabled when unset)
-    EDGE_API_TOKEN: str | None = None
-    PLATE_CAPTURE_TIMEOUT_S: float = 4.0
-    PLATE_POLL_MAX_WAIT_S: float = 6.0
-    EDGE_PRESENCE_TTL_S: float = 30.0
-    PLATE_IMAGE_DIR: str = "media/plates"
-    PLATE_IMAGE_MAX_BYTES: int = 1_500_000
+    # Display name printed on receipts and shown in the UI header
+    GARAGE_NAME: str = "جراج النادي"
 
     model_config = SettingsConfigDict(
         env_file=_ENV_PATH,
@@ -44,10 +39,6 @@ class Settings(BaseSettings):
             raise ValueError("DEBUG must not be True in production")
         if self.JWT_EXPIRE_HOURS < 1:
             raise ValueError("JWT_EXPIRE_HOURS must be at least 1")
-        if self.EDGE_API_TOKEN is not None and len(self.EDGE_API_TOKEN) < 32:
-            raise ValueError("EDGE_API_TOKEN must be at least 32 characters")
-        if not 0.5 <= self.PLATE_CAPTURE_TIMEOUT_S <= 30:
-            raise ValueError("PLATE_CAPTURE_TIMEOUT_S must be between 0.5 and 30")
         return self
 
 @functools.lru_cache()

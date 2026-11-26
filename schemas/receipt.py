@@ -23,7 +23,7 @@ class ReceiptData(BaseModel):
     is_lost_card: bool = False
     is_grace_period: bool = False
     company_name: str = "garage4u"
-    garage_name: str = "جراج باب اللوق"
+    garage_name: str = "جراج النادي"
     subscriber_name: str | None = None
     subscription_end_date: date | None = None
 

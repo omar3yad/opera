@@ -27,24 +27,8 @@
   var currentEntrySessionId = null;
   var lastReceiptUrl = null;
   var autoResetTimer = null;
-  // Incremented on every new entry/reset so late long-poll replies are ignored
-  var captureToken = 0;
-  var ENTRY_RESET_MS = 6000;
-  var CAPTURE_POLL_RETRY_MS = 500;
-  // Extra slack on top of the server deadline before the client gives up
-  var CAPTURE_CLIENT_SLACK_MS = 3000;
-
-  var cameraTimerSeconds = 410; // 00:06:50 live counter
-  function updateCameraTimer() {
-    cameraTimerSeconds++;
-    var timerEl = document.getElementById("camera-live-timer");
-    if (!timerEl) return;
-    var hrs = Math.floor(cameraTimerSeconds / 3600);
-    var mins = Math.floor((cameraTimerSeconds % 3600) / 60);
-    var secs = cameraTimerSeconds % 60;
-    timerEl.textContent = padZero(hrs) + ":" + padZero(mins) + ":" + padZero(secs);
-  }
-  setInterval(updateCameraTimer, 1000);
+  var ENTRY_RESET_MS = 8000;
+  var pendingRegularCardCode = null;
 
   function stopAutoReset() {
     if (autoResetTimer) {
@@ -74,8 +58,15 @@
     xhr.open("POST", "/ui/operator/api/sessions/" + targetId + "/plate-override", true);
     xhr.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
     xhr.onreadystatechange = function () {
-      if (xhr.readyState === 4 && xhr.status >= 200 && xhr.status < 300) {
-        refreshRecentSessions();
+      if (xhr.readyState === 4) {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          var ok = document.getElementById("pe-plate-saved");
+          if (ok) ok.classList.remove("hidden");
+          refreshRecentSessions();
+          scheduleEntryReset();
+        } else {
+          showError("لم يتم حفظ رقم العربية. حاول مرة أخرى.");
+        }
       }
     };
     xhr.send(JSON.stringify({ plate_number: val }));
@@ -211,7 +202,35 @@
     setInterval(refreshRecentSessions, 10000);
   }
 
-  function handleDirectScan(e) {
+  function confirmRegularEntry() {
+    if (!pendingRegularCardCode) return;
+    var input = document.getElementById("card-code-input");
+    if (input) input.value = pendingRegularCardCode;
+    handleDirectScan(null, true);
+  }
+
+  function showExpiredPrompt(data, cardCode) {
+    pendingRegularCardCode = cardCode;
+    var box = document.getElementById("pe-expired-box");
+    if (!box) {
+      showError(data.error || "الاشتراك منتهي");
+      return;
+    }
+    var n = document.getElementById("pe-expired-name");
+    var pl = document.getElementById("pe-expired-plan");
+    if (n) n.textContent = data.subscriber_name || "—";
+    if (pl) pl.textContent = data.plan_label || "—";
+    var standby = document.getElementById("pe-standby");
+    if (standby) standby.classList.add("hidden");
+    box.classList.remove("hidden");
+  }
+
+  function hideExpiredPrompt() {
+    var box = document.getElementById("pe-expired-box");
+    if (box) box.classList.add("hidden");
+  }
+
+  function handleDirectScan(e, forceRegular) {
     if (e) {
       if (e.preventDefault) e.preventDefault();
       else e.returnValue = false;
@@ -225,6 +244,10 @@
     if (!cardCode) return;
 
     dismissError();
+    hideExpiredPrompt();
+    if (!forceRegular) pendingRegularCardCode = null;
+    var submitBtn = document.getElementById("pe-submit-btn");
+    if (submitBtn) submitBtn.disabled = true;
     if (autoResetTimer) {
       clearTimeout(autoResetTimer);
       autoResetTimer = null;
@@ -246,6 +269,7 @@
             spinner.className += " hidden";
           }
         }
+        if (submitBtn) submitBtn.disabled = false;
 
         var data = null;
         try {
@@ -279,6 +303,10 @@
             input.value = "";
             refreshRecentSessions();
           }
+        } else if (data && data.expired_subscription) {
+          playSound("error");
+          showExpiredPrompt(data, cardCode);
+          input.value = "";
         } else {
           playSound("error");
           var errMsg = (data && data.error) ? data.error : "تعذر إتمام العملية";
@@ -289,6 +317,7 @@
     };
 
     xhr.onerror = function () {
+      if (submitBtn) submitBtn.disabled = false;
       if (spinner) {
         if (spinner.className.indexOf("hidden") === -1) {
           spinner.className += " hidden";
@@ -298,7 +327,9 @@
       showError("حدث خطأ في الاتصال بالخادم. يرجى إعادة المحاولة.");
     };
 
-    xhr.send(JSON.stringify({ card_code: cardCode }));
+    var payload = { card_code: cardCode };
+    if (forceRegular) payload.force_regular = true;
+    xhr.send(JSON.stringify(payload));
   }
 
   function showExitCompleted(data) {
@@ -366,75 +397,45 @@
     }
   }
 
+  function setText(id, value) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = value;
+  }
+
   function showEntrySuccess(data) {
     currentEntrySessionId = data.session_id || null;
+    pendingRegularCardCode = null;
 
-    var cardCodeEl = document.getElementById("entry-card-code");
-    var plateText = document.getElementById("entry-plate-text");
-    var plateInput = document.getElementById("plate-manual-input");
-    var statusText = document.getElementById("entry-status-text");
-    var subPill = document.getElementById("entry-subscriber-pill");
-    var confBadge = document.getElementById("entry-confidence-badge");
-    var confText = document.getElementById("entry-confidence-text");
-    var boundingBox = document.getElementById("plate-bounding-box");
-    var standbyView = document.getElementById("camera-standby-view");
-    var captureImg = document.getElementById("entry-capture-img");
+    var standby = document.getElementById("pe-standby");
+    var result = document.getElementById("pe-result");
+    if (standby) standby.classList.add("hidden");
+    if (result) result.classList.remove("hidden");
 
-    if (cardCodeEl) cardCodeEl.textContent = data.card_code || "—";
+    setText("entry-card-code", data.card_code || "—");
+    setText("entry-time", data.entry_time || "—");
 
     var plate = data.plate_number || (data.subscription && data.subscription.plate_number) || "";
-    if (plateText) plateText.textContent = plate || "—";
+    var plateInput = document.getElementById("plate-manual-input");
     if (plateInput) {
-      plateInput.value = plate || "";
-      if (data.session_id) {
-        plateInput.setAttribute("data-session-id", data.session_id);
-      }
+      plateInput.value = plate;
+      if (data.session_id) plateInput.setAttribute("data-session-id", data.session_id);
     }
+    var saved = document.getElementById("pe-plate-saved");
+    if (saved) saved.classList.add("hidden");
 
-    if (data.is_subscribed) {
-      if (statusText) statusText.textContent = "تم تسجيل دخول المشترك";
-      if (subPill) subPill.classList.remove("hidden");
+    var subBox = document.getElementById("entry-subscriber-pill");
+    if (data.is_subscribed && data.subscription) {
+      setText("pe-result-title", "دخول مشترك");
+      setText("pe-sub-name", data.subscription.subscriber_name || "مشترك");
+      setText("pe-sub-plan", data.subscription.plan_label || "اشتراك");
+      setText("pe-sub-end", data.subscription.end_date || "—");
+      if (subBox) subBox.classList.remove("hidden");
     } else {
-      if (statusText) statusText.textContent = "تم تسجيل الدخول بنجاح";
-      if (subPill) subPill.classList.add("hidden");
+      setText("pe-result-title", "تم تسجيل الدخول");
+      if (subBox) subBox.classList.add("hidden");
     }
 
-    if (confBadge) {
-      if (data.plate_capture && data.plate_capture.status === "SUCCESS" && plate) {
-        var conf = typeof data.plate_capture.confidence === "number" ? Math.round(data.plate_capture.confidence * 100) : 85;
-        if (conf < 50) {
-          confBadge.className = "w-full bg-amber-950/60 border border-amber-500/60 text-amber-300 rounded-lg py-1 px-2.5 text-center text-xs font-bold shadow-sm my-1";
-          if (confText) confText.textContent = "دقة القراءة " + conf + "% - يرجى المراجعة";
-        } else {
-          confBadge.className = "w-full bg-emerald-950/60 border border-emerald-500/60 text-emerald-300 rounded-lg py-1 px-2.5 text-center text-xs font-bold shadow-sm my-1";
-          if (confText) confText.textContent = "دقة القراءة " + conf + "% - تمت قراءة اللوحة بنجاح";
-        }
-      } else if (data.plate_capture && (data.plate_capture.status === "NO_PLATE" || data.plate_capture.status === "FAILED")) {
-        confBadge.className = "w-full bg-amber-950/60 border border-amber-500/60 text-amber-300 rounded-lg py-1 px-2.5 text-center text-xs font-bold shadow-sm my-1";
-        if (confText) confText.textContent = "لم يتم التعرف على اللوحة تلقائياً — يرجى كتابتها يدوياً";
-      } else {
-        confBadge.className = "w-full bg-cyan-950/60 border border-cyan-500/60 text-cyan-300 rounded-lg py-1 px-2.5 text-center text-xs font-bold shadow-sm my-1";
-        if (confText) confText.textContent = "جاري التقاط صورة السيارة وقراءة اللوحة...";
-      }
-      confBadge.classList.remove("hidden");
-    }
-
-    if (captureImg) {
-      captureImg.classList.remove("hidden");
-      if (standbyView) standbyView.classList.add("hidden");
-    }
-    if (boundingBox) {
-      if (plate) {
-        boundingBox.classList.remove("hidden");
-      } else {
-        boundingBox.classList.add("hidden");
-      }
-    }
-
-    var capturePending = startPlateCapture(data);
-    if (!capturePending) {
-      scheduleEntryReset();
-    }
+    scheduleEntryReset();
   }
 
   function scheduleEntryReset() {
@@ -448,156 +449,10 @@
     }, ENTRY_RESET_MS);
   }
 
-  // ---------------------------------------------------------------------
-  // Edge camera plate capture (long-poll; XHR only for legacy browsers)
-  // ---------------------------------------------------------------------
-
-  var CAPTURE_MESSAGES = {
-    PENDING: "جاري التقاط صورة السيارة وقراءة اللوحة…",
-    SUCCESS: "تمت قراءة اللوحة بنجاح",
-    NO_PLATE: "تم التقاط الصورة — لم يتم التعرف على اللوحة",
-    FAILED: "تعذر التقاط الصورة من الكاميرا",
-    TIMEOUT: "انتهت مهلة قراءة اللوحة",
-    OFFLINE: "كاميرا البوابة غير متصلة حالياً"
-  };
-  var CAPTURE_COLORS = {
-    PENDING: "#cbd5e1",
-    SUCCESS: "#34d399",
-    NO_PLATE: "#fcd34d",
-    FAILED: "#fb7185",
-    TIMEOUT: "#fcd34d",
-    OFFLINE: "#fb7185"
-  };
-
-  // Returns true while a capture result is still expected.
-  function startPlateCapture(data) {
-    captureToken++;
-    var box = document.getElementById("entry-capture-box");
-    var img = document.getElementById("entry-capture-img");
-    var badge = document.getElementById("entry-camera-badge");
-    if (img && !img.hasAttribute("src")) {
-      img.classList.add("hidden");
-    }
-    if (badge) badge.classList.add("hidden");
-
-    var cap = data && data.plate_capture;
-    if (!cap || !cap.status) {
-      return false;
-    }
-
-    if (box) box.classList.remove("hidden");
-    renderCapture(cap, data);
-    if (cap.status !== "PENDING" || !cap.poll_url) return false;
-
-    var deadline = new Date().getTime() + (cap.timeout_ms || 4000) + CAPTURE_CLIENT_SLACK_MS;
-    pollPlateCapture(captureToken, cap.poll_url, deadline, data);
-    return true;
-  }
-
-  function pollPlateCapture(token, url, deadline, entryData) {
-    if (token !== captureToken) return;
-    if (new Date().getTime() > deadline) {
-      finishCapture(token, { status: "TIMEOUT" }, entryData);
-      return;
-    }
-
-    var xhr = new XMLHttpRequest();
-    xhr.open("GET", url + "?wait=1", true);
-    xhr.setRequestHeader("Accept", "application/json");
-    xhr.timeout = 12000;
-
-    function retry() {
-      if (token !== captureToken) return;
-      setTimeout(function () {
-        pollPlateCapture(token, url, deadline, entryData);
-      }, CAPTURE_POLL_RETRY_MS);
-    }
-
-    xhr.onreadystatechange = function () {
-      if (xhr.readyState !== 4 || token !== captureToken) return;
-      if (xhr.status === 0) return;
-      var res = null;
-      try {
-        res = JSON.parse(xhr.responseText);
-      } catch (e) {
-        res = null;
-      }
-      if (xhr.status >= 200 && xhr.status < 300 && res && res.status) {
-        if (res.status === "PENDING") {
-          pollPlateCapture(token, url, deadline, entryData);
-        } else {
-          finishCapture(token, res, entryData);
-        }
-      } else if (xhr.status === 404 || xhr.status === 401 || xhr.status === 403) {
-        finishCapture(token, { status: "FAILED" }, entryData);
-      } else {
-        retry();
-      }
-    };
-    xhr.onerror = retry;
-    xhr.ontimeout = retry;
-    xhr.send(null);
-  }
-
-  function finishCapture(token, res, entryData) {
-    if (token !== captureToken) return;
-    renderCapture(res, entryData);
-    playSound(res.status === "SUCCESS" ? "success" : "error");
-    scheduleEntryReset();
-  }
-
-  function renderCapture(res, entryData) {
-    var captureImg = document.getElementById("entry-capture-img");
-    var standbyView = document.getElementById("camera-standby-view");
-    var plateText = document.getElementById("entry-plate-text");
-    var plateInput = document.getElementById("plate-manual-input");
-    var confBadge = document.getElementById("entry-confidence-badge");
-    var confText = document.getElementById("entry-confidence-text");
-    var boundingBox = document.getElementById("plate-bounding-box");
-    var state = res.status;
-
-    if (captureImg && res.image_url) {
-      captureImg.onload = function () {
-        captureImg.classList.remove("hidden");
-        if (standbyView) standbyView.classList.add("hidden");
-      };
-      captureImg.src = res.image_url;
-    }
-
-    if (state === "SUCCESS" && res.plate_number) {
-      if (plateText) plateText.textContent = res.plate_number;
-      if (plateInput) plateInput.value = res.plate_number;
-      if (boundingBox) boundingBox.classList.remove("hidden");
-    } else {
-      var fallback = (entryData && (entryData.plate_number || (entryData.subscription && entryData.subscription.plate_number))) || "";
-      if (plateText) plateText.textContent = fallback || "—";
-      if (plateInput && !plateInput.value) plateInput.value = fallback || "";
-      if (boundingBox) boundingBox.classList.add("hidden");
-    }
-
-    if (confBadge) {
-      var conf = typeof res.confidence === "number" ? Math.round(res.confidence * 100) : 0;
-      if (state === "SUCCESS" && res.plate_number) {
-        if (conf < 50) {
-          confBadge.className = "w-full bg-amber-950/60 border border-amber-500/60 text-amber-300 rounded-lg py-1 px-2.5 text-center text-xs font-bold shadow-sm my-1";
-          if (confText) confText.textContent = "دقة القراءة " + conf + "% - يرجى المراجعة";
-        } else {
-          confBadge.className = "w-full bg-emerald-950/60 border border-emerald-500/60 text-emerald-300 rounded-lg py-1 px-2.5 text-center text-xs font-bold shadow-sm my-1";
-          if (confText) confText.textContent = "دقة القراءة " + conf + "% - تمت قراءة اللوحة بنجاح";
-        }
-      } else {
-        confBadge.className = "w-full bg-amber-950/60 border border-amber-500/60 text-amber-300 rounded-lg py-1 px-2.5 text-center text-xs font-bold shadow-sm my-1";
-        if (confText) confText.textContent = "لم يتم التعرف على اللوحة تلقائياً — يرجى كتابتها يدوياً";
-      }
-      confBadge.classList.remove("hidden");
-    }
-  }
-
   function resetCustomerDisplay() {
     currentExitSessionId = null;
     currentEntrySessionId = null;
     lastReceiptUrl = null;
-    captureToken++;
     if (autoResetTimer) {
       clearTimeout(autoResetTimer);
       autoResetTimer = null;
@@ -608,37 +463,20 @@
     if (exitBox) exitBox.classList.add("hidden");
     if (standbyBox) standbyBox.classList.remove("hidden");
 
-    // Reset Gate 1 UI elements
-    var entryCardCode = document.getElementById("entry-card-code");
-    if (entryCardCode) entryCardCode.textContent = "—";
-
-    var entryPlate = document.getElementById("entry-plate-text");
-    if (entryPlate) entryPlate.textContent = "—";
-
+    // Reset Gate 1 (POS) UI elements
+    pendingRegularCardCode = null;
+    hideExpiredPrompt();
+    var peResult = document.getElementById("pe-result");
+    var peStandby = document.getElementById("pe-standby");
+    if (peResult) peResult.classList.add("hidden");
+    if (peStandby) peStandby.classList.remove("hidden");
+    setText("entry-card-code", "—");
+    setText("entry-time", "—");
     var entryInput = document.getElementById("plate-manual-input");
     if (entryInput) {
       entryInput.value = "";
       entryInput.removeAttribute("data-session-id");
     }
-
-    var entryStatus = document.getElementById("entry-status-text");
-    if (entryStatus) entryStatus.textContent = "في انتظار مسح الكارت...";
-
-    var confBadge = document.getElementById("entry-confidence-badge");
-    if (confBadge) confBadge.classList.add("hidden");
-
-    var boundingBox = document.getElementById("plate-bounding-box");
-    if (boundingBox) boundingBox.classList.add("hidden");
-
-    var captureImg = document.getElementById("entry-capture-img");
-    if (captureImg) {
-      captureImg.classList.add("hidden");
-      captureImg.src = "";
-    }
-
-    var standbyView = document.getElementById("camera-standby-view");
-    if (standbyView) standbyView.classList.remove("hidden");
-
     var subPill = document.getElementById("entry-subscriber-pill");
     if (subPill) subPill.classList.add("hidden");
 
@@ -697,7 +535,8 @@
           return;
         }
 
-        var isGate1 = document.getElementById("camera-live-timer") !== null;
+        var meta = document.getElementById("pos-app-meta");
+        var isGate1 = !!(meta && meta.getAttribute("data-gate") === "1");
         var html = "";
         for (var i = 0; i < data.sessions.length; i++) {
           var s = data.sessions[i];
@@ -753,6 +592,7 @@
   window.saveManualPlate = saveManualPlate;
   window.updatePlatePreview = updatePlatePreview;
   window.stopAutoReset = stopAutoReset;
+  window.confirmRegularEntry = confirmRegularEntry;
 
   // Auto initialize clock immediately
   startClock();

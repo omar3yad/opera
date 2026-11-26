@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from config import get_settings
 from database import get_db
 from dependencies import require_operator, require_admin, require_any_role
 from models.user import User
@@ -249,7 +250,7 @@ async def get_session_receipt(
         is_lost_card=session.is_lost_card,
         is_grace_period=is_grace_period,
         company_name="garage4u",
-        garage_name="جراج باب اللوق",
+        garage_name=get_settings().GARAGE_NAME,
     )
 
     return {"data": receipt.model_dump(mode="json")}

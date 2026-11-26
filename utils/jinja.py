@@ -337,4 +337,5 @@ def create_jinja2_environment(settings=None) -> Jinja2Templates:
     templates_dir = os.path.join(base_dir, "templates")
     templates = Jinja2Templates(directory=templates_dir)
     register_jinja_filters(templates)
+    templates.env.globals["garage_name"] = getattr(settings, "GARAGE_NAME", None) or "جراج النادي"
     return templates

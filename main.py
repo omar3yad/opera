@@ -75,20 +75,7 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.critical("Startup subscription lifecycle failed: %s", e)
 
-    # 3. Edge camera broker: cross-worker event bus + edge WebSocket hub
-    from services.event_bus import create_event_bus
-    from services.edge_hub import EdgeHub
-
-    bus = create_event_bus(settings.DATABASE_URL, engine)
-    hub = EdgeHub(bus, presence_ttl_s=settings.EDGE_PRESENCE_TTL_S)
-    app.state.edge_hub = hub
-    await bus.start()
-    await hub.start()
-
     yield
-
-    await hub.stop()
-    await bus.stop()
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -185,7 +172,6 @@ from routes.subscriptions_api import router as subscriptions_api_router
 from routes.admin_api import router as admin_api_router
 from routes.ui_admin import router as ui_admin_router
 from routes.ui_subscriptions import router as ui_subscriptions_router
-from routes.edge_ws import router as edge_ws_router
 
 # Include routers
 app.include_router(auth_router)
@@ -200,26 +186,10 @@ app.include_router(subscriptions_api_router)
 app.include_router(admin_api_router)
 app.include_router(ui_admin_router)
 app.include_router(ui_subscriptions_router)
-app.include_router(edge_ws_router)
 
 @app.get("/")
 async def root_redirect():
     return RedirectResponse("/ui/login", status_code=303)
-
-@app.get("/proposal", include_in_schema=False)
-@app.get("/proposal.html", include_in_schema=False)
-async def proposal_page():
-    from fastapi.responses import FileResponse
-    return FileResponse(os.path.join(BASE_DIR, "proposal.html"), media_type="text/html")
-
-@app.get("/proposal-general", include_in_schema=False)
-@app.get("/proposal-general.html", include_in_schema=False)
-@app.get("/proposal/general", include_in_schema=False)
-@app.get("/general-proposal", include_in_schema=False)
-async def proposal_general_page():
-    from fastapi.responses import FileResponse
-    return FileResponse(os.path.join(BASE_DIR, "proposal-general.html"), media_type="text/html")
-
 
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon():
