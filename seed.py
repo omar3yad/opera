@@ -124,8 +124,8 @@ async def main():
             admin_user = admin_res["user"]
             summary.append(("Admin User", "Created" if admin_res["created"] else "Skipped", admin_res["reason"]))
 
-            # 2. Seed Operators (Gates 1-5)
-            for gate in range(1, 6):
+            # 2. Seed Operators: gate 1 = entry (POS), gate 2 = exit (desktop)
+            for gate in (1, 2):
                 op_res = await seed_operator_user(db, settings, auth_service, gate)
                 summary.append((f"Operator Gate {gate}", "Created" if op_res["created"] else "Skipped", op_res["reason"]))
 
