@@ -350,3 +350,71 @@ async def test_club_receipt_is_free(async_client, db_session, auth_service):
     res = await async_client.get(data["receipt_url"])
     assert res.status_code == 200
     assert "عضو نادي" in res.text
+
+
+# --------------------------------------------------------------------------
+# Phase 4: admin card management
+# --------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_card_type_api_ok_and_conflict(async_client, db_session, auth_service):
+    await _admin(db_session, auth_service, async_client)
+    await _card(db_session, "A001")
+
+    res = await async_client.patch("/api/v1/cards/A001/type", json={"card_type": "CLUB"})
+    assert res.status_code == 200 and res.json()["data"]["card_type"] == "CLUB"
+
+    # card now inside the garage -> cannot be switched back
+    await _card(db_session, "A002", "CLUB")
+    db_session.add(ParkingSession(
+        card_id=(await db_session.execute(select(ParkingCard.id).where(ParkingCard.card_code == "A002"))).scalar_one(),
+        card_code="A002", gate_number=1, shift_id=1, operator_id=1,
+        entry_time=datetime.utcnow(), session_type="CLUB",
+    ))
+    await db_session.commit()
+    res = await async_client.patch("/api/v1/cards/A002/type", json={"card_type": "REGULAR"})
+    assert res.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_bulk_type_partial_success(async_client, db_session, auth_service):
+    await _admin(db_session, auth_service, async_client)
+    await _card(db_session, "B001")
+    await _card(db_session, "B002")
+    res = await async_client.post(
+        "/api/v1/cards/bulk-type",
+        json={"card_codes": ["B001", "B002", "NOPE9"], "card_type": "CLUB"},
+    )
+    body = res.json()
+    assert res.status_code == 200
+    assert sorted(body["updated"]) == ["B001", "B002"]
+    assert body["errors"] and body["errors"][0]["card_code"] == "NOPE9"
+
+
+@pytest.mark.asyncio
+async def test_create_cards_as_club_and_list_filter(async_client, db_session, auth_service):
+    await _admin(db_session, auth_service, async_client)
+    res = await async_client.post("/api/v1/cards/range", json={"start_number": 1, "end_number": 3, "prefix": "GYM", "card_type": "CLUB"})
+    assert res.status_code == 201
+    await _card(db_session, "REG1")
+
+    res = await async_client.get("/api/v1/cards/?card_type=CLUB")
+    assert res.json()["total"] == 3
+    res = await async_client.get("/api/v1/cards/?card_type=REGULAR")
+    assert res.json()["total"] == 1
+
+
+@pytest.mark.asyncio
+async def test_admin_cards_page_filters_and_shows_types(async_client, db_session, auth_service):
+    await _admin(db_session, auth_service, async_client)
+    await _card(db_session, "GYM1", "CLUB")
+    await _card(db_session, "REG9", "REGULAR")
+
+    html = (await async_client.get("/ui/admin/cards?card_type=CLUB")).text
+    assert "GYM1" in html and "REG9" not in html
+    assert "كروت النادي" in html
+    # status badge now renders (was never shown before: uppercase vs lowercase enum value)
+    assert "متاح" in html
+
+    html = (await async_client.get("/ui/admin/cards?status=available")).text
+    assert "GYM1" in html and "REG9" in html
