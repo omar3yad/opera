@@ -84,6 +84,7 @@ class ReportFilters(BaseModel):
     card_code: str | None = Field(None, max_length=50)
     plate_number: str | None = Field(None, max_length=30)
     long_stay: bool = False
+    session_type: Literal["REGULAR", "SUBSCRIBER", "CLUB"] | None = None
 
     @model_validator(mode="after")
     def validate_date_range(self) -> "ReportFilters":

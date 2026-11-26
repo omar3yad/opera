@@ -19,6 +19,7 @@ from schemas.subscriptions import (
 from services.audit_service import AuditService
 from services.card_service import CardService
 from services.exceptions import (
+    ClubCardNotAllowedError,
     PlanNotFoundError,
     PlanNotActiveError,
     CardNotFoundError,
@@ -113,6 +114,8 @@ class SubscriptionService:
 
         if card is None:
             raise CardNotFoundError(f"الكارت رقم '{data.card_code or data.card_id}' غير موجود بالنظام")
+        if card.card_type == "CLUB":
+            raise ClubCardNotAllowedError()
         if card.status != CardStatus.AVAILABLE:
             raise CardNotAvailableError(f"الكارت رقم '{card.card_code}' غير متاح أو مستخدم بالفعل")
 
@@ -224,6 +227,8 @@ class SubscriptionService:
                 select(ParkingCard).where(ParkingCard.id == old_sub.card_id).limit(1)
             )
             card = card_res.scalars().first()
+            if card and card.card_type == "CLUB":
+                raise ClubCardNotAllowedError()
             if card and card.status not in (CardStatus.AVAILABLE, CardStatus.IN_USE):
                 raise CardNotAvailableError(f"الكارت رقم '{card.card_code}' غير متاح حالياً")
 
@@ -341,6 +346,9 @@ class SubscriptionService:
                     select(ParkingCard).where(ParkingCard.id == old_sub.card_id).limit(1)
                 )
                 card = card_res.scalars().first()
+            if card is not None and card.card_type == "CLUB":
+                errors.append(f"الاشتراك #{sub_id}: الكارت {card.card_code} كارت نادي ولا يمكن تجديد اشتراك عليه")
+                continue
 
             amount_piastres = plan.price_piastres
             now = datetime.utcnow()

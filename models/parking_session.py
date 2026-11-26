@@ -14,6 +14,11 @@ class PaymentMethod(enum.Enum):
     CASH = "CASH"
     cash = "cash"
 
+class SessionType(str, enum.Enum):
+    REGULAR = "REGULAR"
+    SUBSCRIBER = "SUBSCRIBER"
+    CLUB = "CLUB"
+
 class PlateCaptureStatus(str, enum.Enum):
     """Lifecycle of the edge camera capture attached to an entry session.
 
@@ -60,6 +65,7 @@ class ParkingSession(Base, TimestampMixin):
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     subscription_id: Mapped[int | None] = mapped_column(ForeignKey("subscriptions.id"), nullable=True)
     is_subscribed: Mapped[bool] = mapped_column(nullable=False, server_default="0")
+    session_type: Mapped[str] = mapped_column(String(16), nullable=False, server_default="REGULAR", index=True)
     plate_capture_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
     plate_capture_requested_at: Mapped[datetime | None] = mapped_column(nullable=True)
     plate_captured_at: Mapped[datetime | None] = mapped_column(nullable=True)
@@ -78,4 +84,4 @@ class ParkingSession(Base, TimestampMixin):
         ),
     )
 
-__all__ = ["SessionStatus", "PaymentMethod", "PlateCaptureStatus", "ParkingSession"]
+__all__ = ["SessionStatus", "SessionType", "PaymentMethod", "PlateCaptureStatus", "ParkingSession"]

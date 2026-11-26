@@ -1,19 +1,23 @@
 import asyncio
+import dataclasses
 import math
 from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.parking_session import ParkingSession, SessionStatus
-from models.parking_card import ParkingCard, CardStatus
+from config import get_settings
+from models.parking_session import ParkingSession, SessionStatus, SessionType
+from models.parking_card import ParkingCard, CardStatus, CardType
 from repositories.session_repo import ParkingSessionRepository
 from services.audit_service import AuditService
 from services.card_service import CardService
+from services.club_service import ClubService
 from services.plate_service import PlateService
 from services.pricing_service import PricingService, PriceCalculation
 from services.shift_service import ShiftService
 from services.exceptions import (
     CardAlreadyActiveError,
+    ClubCapacityReachedError,
     CardNotAvailableError,
     SessionNotFoundError,
     SessionNotActiveError,
@@ -87,9 +91,11 @@ class SessionService:
             else:
                 plate_number = normalized_plate
 
-        # Check for active subscription
+        is_club = card.card_type == CardType.CLUB.value
+
+        # Check for active subscription (club cards never carry a subscription)
         subscription = None
-        if self.subscription_service is not None:
+        if self.subscription_service is not None and not is_club:
             subscription = await self.subscription_service.get_active_for_card(card.id)
             if subscription is not None:
                 allowed = await self.subscription_service.check_daily_limit(subscription)
@@ -103,6 +109,14 @@ class SessionService:
             raise CardAlreadyActiveError(f"Card '{card_code}' is already active")
 
         try:
+            club = ClubService(self.db, get_settings())
+            if is_club:
+                # Serialise club entries, then enforce the in-garage limit in the same transaction.
+                await club.lock_for_entry()
+                if await club.count_active() >= club.limit():
+                    raise ClubCapacityReachedError(
+                        f"Club capacity reached ({club.limit()} cars inside)"
+                    )
             session = await self.session_repo.create(
                 card_id=card.id,
                 card_code=card.card_code,
@@ -111,13 +125,20 @@ class SessionService:
                 operator_id=operator_id,
                 plate_number=plate_number,
             )
-            if subscription is not None:
+            session.session_type = SessionType.REGULAR.value
+            if is_club:
+                session.session_type = SessionType.CLUB.value
+            elif subscription is not None:
                 session.subscription_id = subscription.id
                 session.is_subscribed = True
+                session.session_type = SessionType.SUBSCRIBER.value
 
             await self.card_service.set_status(card, CardStatus.IN_USE)
             await self.db.commit()
             await self.db.refresh(session)
+        except ClubCapacityReachedError:
+            await self.db.rollback()
+            raise
         except Exception as e:
             await self.db.rollback()
             from sqlalchemy.exc import IntegrityError
@@ -135,6 +156,7 @@ class SessionService:
                 "card_code": card.card_code,
                 "gate_number": shift.gate_number,
                 "is_subscribed": session.is_subscribed,
+                "session_type": session.session_type,
             },
         )
         return SessionOpenResult(session, subscription)
@@ -191,6 +213,45 @@ class SessionService:
                         "exit_time": exit_time.isoformat(),
                         "amount_charged": 0,
                         "is_subscribed": True,
+                    },
+                )
+                return session, None
+
+            # Club member: free entry and exit, card goes back to the pool
+            if session.session_type == SessionType.CLUB.value:
+                exit_time = datetime.utcnow()
+                session.exit_time = exit_time
+                session.status = SessionStatus.COMPLETED
+                session.amount_charged = 0
+                session.is_paid = True
+                session.pricing_rule_id = None
+                session.exit_operator_id = exit_operator_id
+                session.exit_shift_id = exit_shift.id
+                session.duration_minutes = math.ceil(
+                    (exit_time - session.entry_time).total_seconds() / 60
+                )
+
+                result = await self.db.execute(
+                    select(ParkingCard).where(ParkingCard.id == session.card_id).limit(1)
+                )
+                card = result.scalars().first()
+                if card:
+                    await self.card_service.set_status(card, CardStatus.AVAILABLE)
+
+                await self.db.commit()
+                await self.db.refresh(session)
+
+                await self.audit_service.log(
+                    actor_id=exit_operator_id,
+                    action="SESSION_CLOSED",
+                    entity_type="parking_session",
+                    entity_id=session.id,
+                    before={"id": session.id, "status": "ACTIVE"},
+                    after={
+                        "status": "COMPLETED",
+                        "exit_time": exit_time.isoformat(),
+                        "amount_charged": 0,
+                        "session_type": "CLUB",
                     },
                 )
                 return session, None
@@ -256,6 +317,14 @@ class SessionService:
             rule = await self.pricing_service.get_active_rule()
             exit_time = datetime.utcnow()
             calc = self.pricing_service.calculate_lost_card(session, rule, exit_time)
+            if session.session_type == SessionType.CLUB.value:
+                # Club member: only the lost-card penalty, no hourly charge
+                calc = dataclasses.replace(
+                    calc,
+                    base_amount=0,
+                    penalty_amount=rule.lost_card_penalty,
+                    total_amount=rule.lost_card_penalty,
+                )
 
             session.status = SessionStatus.LOST_CARD
             session.exit_time = exit_time
@@ -293,6 +362,7 @@ class SessionService:
                     "exit_time": exit_time.isoformat(),
                     "amount_charged": calc.total_amount,
                     "is_lost_card": True,
+                    "session_type": session.session_type,
                 },
             )
             return session, calc

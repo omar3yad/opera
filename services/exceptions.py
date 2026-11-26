@@ -170,3 +170,20 @@ __all__ = [
     "InvalidReportTypeError",
     "ShiftIdRequiredForPrintError",
 ]
+
+
+class ClubCapacityReachedError(Exception):
+    def __init__(self, message: str = "Club members capacity reached"):
+        self.message = message
+        super().__init__(message)
+
+class ClubCardNotAllowedError(CardNotAvailableError):
+    """Subclasses CardNotAvailableError so existing 409 handlers catch it."""
+    def __init__(self, message: str = "ده كارت نادي — مينفعش يتربط باشتراك."):
+        self.message = message
+        super().__init__(message)
+
+class CardTypeChangeNotAllowedError(Exception):
+    def __init__(self, message: str = "Card type cannot be changed now"):
+        self.message = message
+        super().__init__(message)

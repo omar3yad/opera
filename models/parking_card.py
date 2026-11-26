@@ -11,6 +11,10 @@ class CardStatus(enum.Enum):
     LOST = "lost"
     DAMAGED = "damaged"
 
+class CardType(str, enum.Enum):
+    REGULAR = "REGULAR"
+    CLUB = "CLUB"
+
 class ParkingCard(Base, TimestampMixin):
     __tablename__ = "parking_cards"
 
@@ -18,5 +22,6 @@ class ParkingCard(Base, TimestampMixin):
     card_code: Mapped[str] = mapped_column(String(50), unique=True, nullable=False, index=True)
     status: Mapped[CardStatus] = mapped_column(Enum(CardStatus), nullable=False, server_default="available")
     last_seen_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    card_type: Mapped[str] = mapped_column(String(16), nullable=False, server_default="REGULAR", index=True)
 
-__all__ = ["CardStatus", "ParkingCard"]
+__all__ = ["CardStatus", "CardType", "ParkingCard"]

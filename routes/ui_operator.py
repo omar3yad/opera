@@ -65,6 +65,9 @@ def get_error_translation_key(e: Exception) -> str:
         "SessionNotActiveError": "errors.no_active_session",
         "NoPricingRuleError": "errors.no_pricing_rule",
         "SubscriptionDailyLimitReachedError": "errors.subscription_daily_limit",
+        "ClubCapacityReachedError": "errors.club_capacity_reached",
+        "ClubCardNotAllowedError": "errors.club_card_not_allowed",
+        "CardTypeChangeNotAllowedError": "errors.card_type_change_not_allowed",
     }
     return mapping.get(e.__class__.__name__, "errors.server_error")
 

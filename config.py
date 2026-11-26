@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     SEED_ADMIN_PASSWORD: str | None = None
     SEED_ADMIN_FULL_NAME: str | None = None
 
+    # Max club-member cars allowed inside the garage at the same time
+    CLUB_MAX_ACTIVE: int = 20
+
     # Display name printed on receipts and shown in the UI header
     GARAGE_NAME: str = "جراج النادي"
 
@@ -39,6 +42,8 @@ class Settings(BaseSettings):
             raise ValueError("DEBUG must not be True in production")
         if self.JWT_EXPIRE_HOURS < 1:
             raise ValueError("JWT_EXPIRE_HOURS must be at least 1")
+        if self.CLUB_MAX_ACTIVE < 0:
+            raise ValueError("CLUB_MAX_ACTIVE must be >= 0")
         return self
 
 @functools.lru_cache()

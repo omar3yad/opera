@@ -140,5 +140,8 @@
   "admin.filter.all_operators": "كل العمال",
   "admin.filter.submit": "تطبيق الفلتر",
   "admin.table.no_results": "لا توجد نتائج للفلتر المحدد",
-  "admin.pagination.showing": "عرض {from}–{to} من {total} نتيجة"
+  "admin.pagination.showing": "عرض {from}–{to} من {total} نتيجة",
+  "errors.club_capacity_reached": "تم الوصول للحد الأقصى لعربيات النادي داخل الجراج. مينفعش دخول بكارت نادي دلوقتي.",
+  "errors.club_card_not_allowed": "ده كارت نادي — مينفعش يتربط باشتراك.",
+  "errors.card_type_change_not_allowed": "مينفعش تغيير نوع الكارت وهو داخل الجراج أو عليه اشتراك."
 }
