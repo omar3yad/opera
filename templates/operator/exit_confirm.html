@@ -6,7 +6,8 @@
 <nav class="bg-gray-800 border-b border-gray-700 px-4 py-3 flex items-center">
     <a href="/ui/operator/exit" class="text-indigo-400 hover:text-indigo-300 font-bold flex items-center gap-2">
         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18">
+            </path>
         </svg>
         <span>إلغاء الخروج والرجوع</span>
     </a>
@@ -17,9 +18,9 @@
 <div class="container mx-auto px-4 py-6 max-w-md flex flex-col flex-grow justify-center">
 
     <div class="bg-gray-800 border border-gray-700 rounded-2xl shadow-xl overflow-hidden mb-6">
-        
+
         <div class="bg-gray-750 px-6 py-4 border-b border-gray-700 text-center">
-            <span class="text-xs text-indigo-400 block mb-1">تفاصيل الجلسة والكرت</span>
+            <span class="text-xs text-indigo-400 block mb-1">تفاصيل الجلسة والكارت</span>
             <h2 class="font-mono text-2xl font-bold tracking-widest text-white">{{ session.card_code }}</h2>
             {% if session.plate_number %}
             <span class="text-sm font-semibold text-gray-300 block mt-1">{{ session.plate_number }}</span>
@@ -54,11 +55,14 @@
                 {% endif %}
             </div>
 
-            <form method="POST" action="/ui/operator/exit/{{ session.id }}/confirm" class="w-full flex flex-col gap-4 mt-2">
-                <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-4 rounded-xl shadow-lg transition duration-200 text-lg min-h-[64px]">
+            <form method="POST" action="/ui/operator/exit/{{ session.id }}/confirm"
+                class="w-full flex flex-col gap-4 mt-2">
+                <button type="submit"
+                    class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-4 rounded-xl shadow-lg transition duration-200 text-lg min-h-[64px]">
                     {{ t("operator.exit.subscription_confirm_button") }}
                 </button>
-                <a href="/ui/operator/exit" class="w-full border border-gray-700 hover:bg-gray-800 text-gray-400 font-bold py-3 rounded-lg transition duration-200 text-center text-sm">
+                <a href="/ui/operator/exit"
+                    class="w-full border border-gray-700 hover:bg-gray-800 text-gray-400 font-bold py-3 rounded-lg transition duration-200 text-center text-sm">
                     إلغاء
                 </a>
             </form>
@@ -84,38 +88,41 @@
                 <div class="flex justify-between">
                     <span class="text-gray-400">حالة فترة السماح:</span>
                     {% if calc.is_grace_period %}
-                        <span class="text-green-500 font-bold">ضمن فترة السماح</span>
+                    <span class="text-green-500 font-bold">ضمن فترة السماح</span>
                     {% else %}
-                        <span class="text-red-400">خارج فترة السماح</span>
+                    <span class="text-red-400">خارج فترة السماح</span>
                     {% endif %}
                 </div>
                 <div class="flex justify-between">
                     <span class="text-gray-400">الساعات المحسوبة:</span>
                     <span class="font-semibold text-gray-300">{{ calc.billable_hours }} ساعة</span>
                 </div>
-                
+
                 <div class="flex justify-between border-t border-gray-700/50 pt-2">
                     <span class="text-gray-400">المبلغ الأساسي:</span>
                     <span class="font-semibold text-gray-300">{{ calc.base_amount | format_egp }}</span>
                 </div>
                 {% if calc.penalty_amount > 0 %}
                 <div class="flex justify-between text-red-400">
-                    <span>غرامة الكرت المفقود:</span>
+                    <span>غرامة الكارت المفقود:</span>
                     <span class="font-bold">{{ calc.penalty_amount | format_egp }}</span>
                 </div>
                 {% endif %}
             </div>
 
             <div class="flex justify-between items-center">
-                <span class="text-lg font-bold text-gray-300">المبلغ الإجمالي المستحق:</span>
+                <span class="text-lg font-bold text-gray-300">الإجمالي المستحق:</span>
                 <span class="text-3xl font-black text-green-500">{{ calc.total_amount | format_egp }}</span>
             </div>
 
-            <form method="POST" action="/ui/operator/exit/{{ session.id }}/confirm" class="w-full flex flex-col gap-4 mt-2">
-                <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-4 rounded-xl shadow-lg transition duration-200 text-xl min-h-[64px]">
+            <form method="POST" action="/ui/operator/exit/{{ session.id }}/confirm"
+                class="w-full flex flex-col gap-4 mt-2">
+                <button type="submit"
+                    class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-4 rounded-xl shadow-lg transition duration-200 text-xl min-h-[64px]">
                     {{ t("operator.exit.confirm_button") }}
                 </button>
-                <a href="/ui/operator/exit" class="w-full border border-gray-700 hover:bg-gray-800 text-gray-400 font-bold py-3 rounded-lg transition duration-200 text-center text-sm">
+                <a href="/ui/operator/exit"
+                    class="w-full border border-gray-700 hover:bg-gray-800 text-gray-400 font-bold py-3 rounded-lg transition duration-200 text-center text-sm">
                     إلغاء
                 </a>
             </form>

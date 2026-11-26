@@ -1,10 +1,11 @@
 from datetime import timedelta
-from sqlalchemy import select
+from sqlalchemy import select, update, delete, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.subscriber import Subscriber
 from models.subscription import Subscription
 from models.parking_card import ParkingCard, CardStatus
+from models.parking_session import ParkingSession
 from repositories.subscriber_repo import SubscriberRepository
 from repositories.subscription_repo import SubscriptionRepository
 from schemas.subscriptions import SubscriberCreate, SubscriberUpdate
@@ -66,44 +67,59 @@ class SubscriberService:
     async def update_subscriber(
         self, subscriber_id: int, data: SubscriberUpdate, admin_id: int
     ) -> Subscriber:
-        """Updates subscriber name, phone, and notes (plate_number is immutable)."""
+        """Updates subscriber name, plate, phone, and notes."""
         subscriber = await self.subscriber_repo.get_by_id(subscriber_id)
         if subscriber is None:
-            raise SubscriberNotFoundError("Subscriber not found")
+            raise SubscriberNotFoundError("المشترك غير موجود")
 
         before_state = {
             "full_name": subscriber.full_name,
+            "plate_number": subscriber.plate_number,
             "phone_number": subscriber.phone_number,
             "notes": subscriber.notes,
         }
 
         updates: dict = {}
-        if data.full_name is not None:
-            updates["full_name"] = data.full_name
+        if data.full_name is not None and data.full_name.strip():
+            updates["full_name"] = data.full_name.strip()
         if data.phone_number is not None:
-            updates["phone_number"] = data.phone_number
+            updates["phone_number"] = data.phone_number.strip() if data.phone_number.strip() else None
         if data.notes is not None:
-            updates["notes"] = data.notes
+            updates["notes"] = data.notes.strip() if data.notes.strip() else None
+        if data.plate_number is not None and data.plate_number.strip():
+            norm_plate = self.plate_service.normalize(data.plate_number)
+            existing = await self.subscriber_repo.get_by_plate(norm_plate)
+            if existing and existing.id != subscriber.id:
+                raise SubscriberPlateAlreadyExistsError(f"رقم اللوحة '{norm_plate}' مسجل لمشترك آخر بالفعل")
+            updates["plate_number"] = norm_plate
 
         if updates:
             await self.subscriber_repo.update_fields(subscriber, **updates)
+            if "plate_number" in updates:
+                await self.db.execute(
+                    update(Subscription)
+                    .where(Subscription.subscriber_id == subscriber.id)
+                    .values(plate_number=updates["plate_number"])
+                )
             await self.db.commit()
             await self.db.refresh(subscriber)
 
         after_state = {
             "full_name": subscriber.full_name,
+            "plate_number": subscriber.plate_number,
             "phone_number": subscriber.phone_number,
             "notes": subscriber.notes,
         }
 
-        await self.audit_service.log(
-            actor_id=admin_id,
-            action="SUBSCRIBER_UPDATED",
-            entity_type="subscriber",
-            entity_id=subscriber.id,
-            before=before_state,
-            after=after_state,
-        )
+        if self.audit_service:
+            await self.audit_service.log(
+                actor_id=admin_id,
+                action="SUBSCRIBER_UPDATED",
+                entity_type="subscriber",
+                entity_id=subscriber.id,
+                before=before_state,
+                after=after_state,
+            )
         return subscriber
 
     async def get_filtered(
@@ -113,6 +129,7 @@ class SubscriberService:
         plan_id: int | None,
         expiring_days: int | None,
         subscription_repo: SubscriptionRepository,
+        card_code: str | None = None,
         page: int = 1,
         size: int = 20,
     ) -> tuple[list[Subscriber], int]:
@@ -120,34 +137,72 @@ class SubscriberService:
         subscribers, total_count = await self.subscriber_repo.get_filtered(
             search=search,
             plan_id=plan_id,
+            card_code=card_code,
             page=page,
             size=size,
         )
 
-        # Attach active subscription for each subscriber in current page
+        # Attach active or most recent subscription for each subscriber in current page
         enriched_list = []
         today = cairo_now().date()
         for subscriber in subscribers:
             active_sub = await subscription_repo.get_active_for_subscriber(subscriber.id)
-            subscriber.active_subscription = active_sub  # type: ignore[attr-defined]
+            if not active_sub:
+                current_sub = await subscription_repo.get_latest_for_subscriber(subscriber.id)
+            else:
+                current_sub = active_sub
+
+            subscriber.active_subscription = current_sub  # type: ignore[attr-defined]
+            subscriber.card_code = None  # type: ignore[attr-defined]
 
             # Filter by status if provided
             if status_filter:
                 filter_lower = status_filter.lower()
-                if filter_lower == "active" and (not active_sub or active_sub.status.value != "ACTIVE"):
+                current_status = current_sub.status.value if current_sub else "no_subscription"
+                if filter_lower == "active" and current_status != "ACTIVE":
                     continue
-                elif filter_lower == "expired" and (active_sub and active_sub.status.value == "ACTIVE"):
+                elif filter_lower == "expired" and current_status != "EXPIRED":
                     continue
-                elif filter_lower == "cancelled" and (not active_sub or active_sub.status.value != "CANCELLED"):
+                elif filter_lower == "cancelled" and current_status != "CANCELLED":
                     continue
+                elif filter_lower == "no_subscription" and current_sub is not None:
+                    continue
+                elif filter_lower == "expiring":
+                    if not current_sub or current_status != "ACTIVE":
+                        continue
+                    threshold = today + timedelta(days=7)
+                    if current_sub.end_date > threshold or current_sub.end_date < today:
+                        continue
 
             # Filter by expiring soon if provided
-            if expiring_days is not None and active_sub is not None:
+            if expiring_days is not None:
+                if not current_sub or current_sub.status.value != "ACTIVE":
+                    continue
                 threshold = today + timedelta(days=expiring_days)
-                if active_sub.end_date > threshold or active_sub.status.value != "ACTIVE":
+                if current_sub.end_date > threshold or current_sub.end_date < today:
                     continue
 
             enriched_list.append(subscriber)
+
+        # Batch load card codes for subscribers
+        card_ids = [
+            sub.active_subscription.card_id
+            for sub in enriched_list
+            if getattr(sub, "active_subscription", None) and sub.active_subscription.card_id
+        ]
+        if card_ids:
+            cards_res = await self.db.execute(
+                select(ParkingCard).where(ParkingCard.id.in_(card_ids))
+            )
+            cards_map = {c.id: c.card_code for c in cards_res.scalars().all()}
+            for sub in enriched_list:
+                if (
+                    getattr(sub, "active_subscription", None)
+                    and sub.active_subscription.card_id in cards_map
+                ):
+                    code = cards_map[sub.active_subscription.card_id]
+                    sub.active_subscription.card_code = code
+                    sub.card_code = code
 
         return enriched_list, total_count
 
@@ -157,11 +212,17 @@ class SubscriberService:
         if subscriber is None:
             raise SubscriberNotFoundError("المشترك غير موجود")
 
+        before_state = {
+            "full_name": subscriber.full_name,
+            "plate_number": subscriber.plate_number,
+        }
+
         # Get all subscriptions for this subscriber
         sub_res = await self.db.execute(
             select(Subscription).where(Subscription.subscriber_id == subscriber_id)
         )
         subscriptions = sub_res.scalars().all()
+        sub_ids = [s.id for s in subscriptions]
 
         # Free all linked cards back to AVAILABLE
         card_ids = [s.card_id for s in subscriptions if s.card_id]
@@ -172,9 +233,24 @@ class SubscriberService:
             for card in cards_res.scalars().all():
                 card.status = CardStatus.AVAILABLE
 
-        # Delete all subscriptions for subscriber
-        for s in subscriptions:
-            await self.db.delete(s)
+        if sub_ids:
+            # Break self-referencing foreign keys on subscriptions
+            await self.db.execute(
+                update(Subscription)
+                .where(Subscription.subscriber_id == subscriber_id)
+                .values(previous_subscription_id=None)
+            )
+            # Unlink any parking sessions linked to these subscriptions
+            await self.db.execute(
+                update(ParkingSession)
+                .where(ParkingSession.subscription_id.in_(sub_ids))
+                .values(subscription_id=None)
+            )
+            # Explicitly delete all subscriptions
+            await self.db.execute(
+                delete(Subscription).where(Subscription.subscriber_id == subscriber_id)
+            )
+            await self.db.flush()
 
         # Delete subscriber
         await self.db.delete(subscriber)
@@ -186,7 +262,7 @@ class SubscriberService:
                 action="SUBSCRIBER_DELETED",
                 entity_type="subscriber",
                 entity_id=subscriber_id,
-                before={"full_name": subscriber.full_name, "plate_number": subscriber.plate_number},
+                before=before_state,
                 after=None,
             )
 

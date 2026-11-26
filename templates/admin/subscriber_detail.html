@@ -38,13 +38,32 @@
             </button>
             {% if active_subscription %}
             <a href="/ui/admin/subscribers/{{ subscriber.id }}/renew"
-                class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-4 py-2 rounded-xl transition text-sm flex items-center gap-1.5">
+                class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-4 py-2 rounded-xl transition text-sm flex items-center gap-1.5 shadow-sm">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round"
                         d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99">
                     </path>
                 </svg>
                 <span>تجديد الاشتراك</span>
+            </a>
+            {% elif latest_subscription %}
+            <a href="/ui/admin/subscribers/{{ subscriber.id }}/renew"
+                class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-4 py-2 rounded-xl transition text-sm flex items-center gap-1.5 shadow-sm"
+                title="تجديد الاشتراك بالكارت السابق مباشرة">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99">
+                    </path>
+                </svg>
+                <span>تجديد الاشتراك (كارت: {{ latest_card.card_code if latest_card else (latest_subscription.card_id or
+                    '—') }})</span>
+            </a>
+            <a href="/ui/admin/subscribers/{{ subscriber.id }}/subscribe"
+                class="bg-gray-800 hover:bg-gray-700 text-gray-300 font-semibold px-3 py-2 rounded-xl transition text-sm flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"></path>
+                </svg>
+                <span>كارت جديد</span>
             </a>
             {% else %}
             <a href="/ui/admin/subscribers/{{ subscriber.id }}/subscribe"
@@ -61,35 +80,126 @@
     <!-- Info Cards Grid -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         <!-- Subscriber Card -->
-        <div class="bg-gray-900 border border-gray-800 rounded-2xl p-6 shadow-sm">
-            <h2 class="text-base font-bold text-white mb-4 border-b border-gray-800 pb-3 flex items-center gap-2">
-                <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2"
-                    viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round"
-                        d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z">
-                    </path>
-                </svg>
-                <span>بيانات المشترك</span>
-            </h2>
-            <dl class="space-y-3 text-sm">
-                <div>
-                    <dt class="text-gray-400">الاسم الكامل</dt>
-                    <dd class="font-bold text-white text-base mt-0.5">{{ subscriber.full_name }}</dd>
+        <div id="subscriberCardContainer"
+            class="bg-gray-900 border border-gray-800 rounded-2xl p-6 shadow-sm transition-all duration-200">
+            <!-- View Mode -->
+            <div id="subscriberViewMode">
+                <div class="flex items-center justify-between mb-4 border-b border-gray-800 pb-3">
+                    <h2 class="text-base font-bold text-white flex items-center gap-2">
+                        <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z">
+                            </path>
+                        </svg>
+                        <span>بيانات المشترك</span>
+                    </h2>
+                    <button type="button" onclick="toggleEditSubscriber(true)"
+                        class="text-xs text-indigo-400 hover:text-indigo-300 font-semibold flex items-center gap-1 bg-indigo-950/40 border border-indigo-800/50 px-2.5 py-1 rounded-lg transition cursor-pointer hover:bg-indigo-900/40 border-gray-700">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10">
+                            </path>
+                        </svg>
+                        <span>تعديل</span>
+                    </button>
                 </div>
-                <div>
-                    <dt class="text-gray-400">رقم اللوحة</dt>
-                    <dd class="font-bold text-indigo-400 text-base mt-0.5" dir="rtl">{{ subscriber.plate_number or "—"
-                        }}</dd>
+                <dl class="space-y-3 text-sm">
+                    <div>
+                        <dt class="text-gray-400">الاسم الكامل</dt>
+                        <dd id="display_full_name" class="font-bold text-white text-base mt-0.5">{{ subscriber.full_name
+                            }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-400">رقم اللوحة</dt>
+                        <dd id="display_plate_number" class="font-bold text-indigo-400 text-base mt-0.5" dir="rtl">{{
+                            subscriber.plate_number or "—" }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-400">رقم الهاتف</dt>
+                        <dd id="display_phone_number" class="font-medium text-gray-300 mt-0.5">{{
+                            subscriber.phone_number or "—" }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-400">ملاحظات</dt>
+                        <dd id="display_notes" class="text-gray-300 mt-0.5">{{ subscriber.notes or "—" }}</dd>
+                    </div>
+                </dl>
+            </div>
+
+            <!-- Edit Mode (Inline Form directly in Section) -->
+            <div id="subscriberEditMode" class="hidden">
+                <div class="flex items-center justify-between mb-4 border-b border-gray-800 pb-3">
+                    <h2 class="text-base font-bold text-indigo-400 flex items-center gap-2">
+                        <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10">
+                            </path>
+                        </svg>
+                        <span>تعديل بيانات المشترك</span>
+                    </h2>
+                    <button type="button" onclick="toggleEditSubscriber(false)"
+                        class="text-xs text-gray-400 hover:text-white flex items-center gap-1 bg-gray-800 hover:bg-gray-700 border border-gray-700 px-2.5 py-1 rounded-lg transition cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                        <span>إلغاء</span>
+                    </button>
                 </div>
-                <div>
-                    <dt class="text-gray-400">رقم الهاتف</dt>
-                    <dd class="font-medium text-gray-300 mt-0.5">{{ subscriber.phone_number or "—" }}</dd>
-                </div>
-                <div>
-                    <dt class="text-gray-400">ملاحظات</dt>
-                    <dd class="text-gray-300 mt-0.5">{{ subscriber.notes or "—" }}</dd>
-                </div>
-            </dl>
+
+                <form id="editSubscriberInlineForm" onsubmit="handleEditSubscriberSubmit(event)" class="space-y-3.5">
+                    <div id="editSubscriberInlineError"
+                        class="hidden bg-red-950/40 border border-red-800/60 text-red-300 text-xs p-2.5 rounded-xl">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-400 mb-1">الاسم الكامل <span
+                                class="text-red-400">*</span></label>
+                        <input type="text" id="inline_edit_full_name" name="full_name"
+                            value="{{ subscriber.full_name }}" required
+                            class="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-400 mb-1">رقم اللوحة <span
+                                class="text-red-400">*</span></label>
+                        <input type="text" id="inline_edit_plate_number" name="plate_number"
+                            value="{{ subscriber.plate_number }}" required dir="rtl"
+                            class="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white font-mono placeholder-gray-500 focus:outline-none focus:border-indigo-500">
+                        <p class="text-[11px] text-gray-500 mt-1">مثال: س ق ص 6365 أو أ ب ج 1234</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-400 mb-1">رقم الهاتف</label>
+                        <input type="tel" id="inline_edit_phone_number" name="phone_number"
+                            value="{{ subscriber.phone_number or '' }}"
+                            class="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white font-mono placeholder-gray-500 focus:outline-none focus:border-indigo-500"
+                            placeholder="01xxxxxxxxx">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-400 mb-1">ملاحظات</label>
+                        <textarea id="inline_edit_notes" name="notes" rows="2"
+                            class="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500"
+                            placeholder="أي ملاحظات إضافية...">{{ subscriber.notes or '' }}</textarea>
+                    </div>
+
+                    <div class="flex items-center gap-2 pt-2 border-t border-gray-800">
+                        <button type="submit" id="btnSaveInlineSubscriber"
+                            class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2 px-3 rounded-xl text-xs transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"></path>
+                            </svg>
+                            <span>حفظ التعديلات</span>
+                        </button>
+                        <button type="button" onclick="toggleEditSubscriber(false)"
+                            class="bg-gray-800 hover:bg-gray-700 text-gray-300 font-semibold py-2 px-3 rounded-xl text-xs transition cursor-pointer">
+                            إلغاء
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
 
         <!-- Active Subscription Summary Card -->
@@ -99,11 +209,10 @@
                 <h2
                     class="text-base font-bold text-white mb-4 border-b border-gray-800 pb-3 flex items-center justify-between">
                     <span class="flex items-center gap-2">
-                        <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2"
+                        <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="1.8"
                             viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z">
-                            </path>
+                            <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                            <line x1="2" y1="10" x2="22" y2="10"></line>
                         </svg>
                         <span>الاشتراك الحالي</span>
                     </span>
@@ -111,6 +220,11 @@
                     <span
                         class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-green-500/20 text-green-400 border border-green-500/30">
                         نشط
+                    </span>
+                    {% elif latest_subscription %}
+                    <span
+                        class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                        منتهي في {{ latest_subscription.end_date | cairo_date }}
                     </span>
                     {% else %}
                     <span
@@ -128,7 +242,7 @@
                             "اشتراك" }}</span>
                     </div>
                     <div class="bg-gray-800/40 p-3 rounded-xl border border-gray-800">
-                        <span class="text-xs text-gray-400 block">رقم الكرت</span>
+                        <span class="text-xs text-gray-400 block">رقم الكارت</span>
                         <span class="font-mono font-bold text-indigo-400 text-base mt-1 block">{{ active_card.card_code
                             if active_card else (active_subscription.card_id or "—") }}</span>
                     </div>
@@ -151,19 +265,111 @@
                             }}</span></div>
                     <div class="flex items-center gap-2">
                         <button type="button" data-id="{{ active_subscription.id }}"
-                            onclick="deleteSubscriptionBtn(this)"
-                            class="bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 font-semibold px-3 py-1.5 rounded-lg transition">
-                            حذف الاشتراك
+                            data-card="{{ active_card.card_code if active_card else (active_subscription.card_id or '') }}"
+                            onclick="openCancelSubscriptionModal(this)"
+                            class="bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 font-semibold px-3.5 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                            </svg>
+                            <span>إلغاء الاشتراك وتحرير الكارت</span>
                         </button>
                         <a href="/ui/admin/subscribers/{{ subscriber.id }}/renew"
-                            class="bg-amber-600 hover:bg-amber-500 text-white font-semibold px-3 py-1.5 rounded-lg transition">
-                            تجديد الاشتراك
+                            class="bg-amber-600 hover:bg-amber-500 text-white font-semibold px-4 py-1.5 rounded-lg transition shadow-sm flex items-center gap-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99">
+                                </path>
+                            </svg>
+                            <span>تجديد الاشتراك</span>
                         </a>
+                    </div>
+                </div>
+                {% elif latest_subscription %}
+                <!-- Expired Previous Subscription Details with One-Click Renewal -->
+                <div class="space-y-4">
+                    <div
+                        class="bg-amber-950/20 border border-amber-800/40 rounded-xl p-3 text-xs text-amber-300 flex items-center justify-between border-gray-700">
+                        <span class="flex items-center gap-1.5">
+                            <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor"
+                                stroke-width="2" viewBox="0 0 24 24">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <line x1="12" y1="16" x2="12" y2="12"></line>
+                                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                            </svg>
+                            <span>انتهى اشتراك هذا العميل في <strong>{{ latest_subscription.end_date | cairo_date
+                                    }}</strong>، ولديه كارت دخول مسجل بالفعل. يمكنك تجديده فوراً.</span>
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                        <div class="bg-gray-800/40 p-3 rounded-xl border border-gray-800">
+                            <span class="text-xs text-gray-400 block">الباقة السابقة</span>
+                            <span class="font-bold text-white text-base mt-1 block">{{ latest_plan.label if latest_plan
+                                else "اشتراك" }}</span>
+                        </div>
+                        <div class="bg-gray-800/40 p-3 rounded-xl border border-gray-800">
+                            <span class="text-xs text-gray-400 block">كود كارت العميل</span>
+                            <span class="font-mono font-bold text-indigo-400 text-base mt-1 block">{{
+                                latest_card.card_code if latest_card else (latest_subscription.card_id or "—") }}</span>
+                        </div>
+                        <div class="bg-gray-800/40 p-3 rounded-xl border border-gray-800">
+                            <span class="text-xs text-gray-400 block">انتهى في</span>
+                            <span class="font-mono font-bold text-red-400 text-base mt-1 block">{{
+                                latest_subscription.end_date | cairo_date }}</span>
+                        </div>
+                        <div class="bg-gray-800/40 p-3 rounded-xl border border-gray-800">
+                            <span class="text-xs text-gray-400 block">المبلغ السابق</span>
+                            <span class="font-mono font-bold text-emerald-400 text-base mt-1 block">
+                                <span>{{ latest_subscription.amount_paid_piastres | format_egp }}</span> <span
+                                    class="text-xs font-normal text-gray-400 mr-1">ج.م</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-800/60 pt-4">
+                        <div class="text-xs text-gray-400">
+                            اضغط تجديد للاستمرار بنفس الكارت والباقة، أو اختر "كارت جديد" إذا تم تغيير الكارت
+                        </div>
+                        <div class="flex items-center gap-2">
+                            {% if latest_subscription.status.value != 'CANCELLED' %}
+                            <button type="button" data-id="{{ latest_subscription.id }}"
+                                data-card="{{ latest_card.card_code if latest_card else (latest_subscription.card_id or '') }}"
+                                onclick="openCancelSubscriptionModal(this)"
+                                class="bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 font-semibold px-3 py-2 rounded-xl transition text-xs flex items-center gap-1.5 cursor-pointer">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"
+                                    viewBox="0 0 24 24">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                                </svg>
+                                <span>إلغاء الاشتراك وتحرير الكارت</span>
+                            </button>
+                            {% endif %}
+                            <a href="/ui/admin/subscribers/{{ subscriber.id }}/subscribe"
+                                class="bg-gray-800 hover:bg-gray-700 text-gray-300 font-semibold px-3 py-2 rounded-xl transition text-xs border border-gray-700 flex items-center gap-1">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5"
+                                    viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15">
+                                    </path>
+                                </svg>
+                                <span>إدخال كارت آخر</span>
+                            </a>
+                            <a href="/ui/admin/subscribers/{{ subscriber.id }}/renew"
+                                class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-5 py-2 rounded-xl transition text-sm flex items-center gap-1.5 shadow-md shadow-amber-900/30">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"
+                                    viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                        d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99">
+                                    </path>
+                                </svg>
+                                <span>تجديد الاشتراك بنفس الكارت</span>
+                            </a>
+                        </div>
                     </div>
                 </div>
                 {% else %}
                 <div class="text-center py-8">
-                    <p class="text-gray-500 mb-4">لا يوجد اشتراك نشط لهذا المشترك حالياً</p>
+                    <p class="text-gray-500 mb-4">لا يوجد اشتراك نشط أو سابق لهذا المشترك حالياً</p>
                     <a href="/ui/admin/subscribers/{{ subscriber.id }}/subscribe"
                         class="inline-flex items-center gap-2 bg-green-600 hover:bg-green-500 text-white font-bold px-5 py-2.5 rounded-xl transition text-sm">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
@@ -181,13 +387,14 @@
     <div class="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden shadow-sm">
         <div class="p-4 border-b border-gray-800 flex items-center justify-between">
             <h2 class="text-base font-bold text-white flex items-center gap-2">
-                <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2"
+                <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="1.8"
                     viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round"
-                        d="M8 17a2 2 0 100-4 2 2 0 000 4zm8 0a2 2 0 100-4 2 2 0 000 4z"></path>
-                    <path stroke-linecap="round" stroke-linejoin="round"
-                        d="M3 11l2-6h14l2 6v6a1 1 0 01-1 1h-1a1 1 0 01-1-1v-1H5v1a1 1 0 01-1 1H3a1 1 0 01-1-1v-6z">
+                    <path
+                        d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9C2.1 11.1 2 11.5 2 12v4c0 .6.4 1 1 1h2">
                     </path>
+                    <circle cx="7" cy="17" r="2"></circle>
+                    <path d="M9 17h6"></path>
+                    <circle cx="17" cy="17" r="2"></circle>
                 </svg>
                 <span>آخر حركات الدخول والخروج (آخر ١٠)</span>
             </h2>
@@ -196,7 +403,7 @@
             <table class="w-full text-right text-sm text-gray-300">
                 <thead class="bg-gray-800/80 text-gray-400 font-semibold border-b border-gray-800">
                     <tr>
-                        <th class="p-4">رقم الكرت</th>
+                        <th class="p-4">رقم الكارت</th>
                         <th class="p-4">وقت الدخول</th>
                         <th class="p-4">وقت الخروج</th>
                         <th class="p-4">المدة</th>
@@ -249,10 +456,11 @@
     <div class="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden shadow-sm">
         <div class="p-4 border-b border-gray-800">
             <h2 class="text-base font-bold text-white flex items-center gap-2">
-                <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2"
+                <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="1.8"
                     viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round"
-                        d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25">
+                    </path>
                 </svg>
                 <span>سجل الاشتراكات السابقة</span>
             </h2>
@@ -312,7 +520,204 @@
     </div>
 </div>
 
+<!-- Cancel Subscription Modal -->
+<div id="cancelSubscriptionModal"
+    class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+    style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 9999; background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center;">
+    <div class="bg-gray-900 border border-red-900/50 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+        <div class="p-6 border-b border-gray-800 flex items-center justify-between">
+            <h3 class="text-lg font-bold text-red-400 flex items-center gap-2">
+                <svg class="w-5 h-5 text-red-400" fill="none" stroke="currentColor" stroke-width="2"
+                    viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                </svg>
+                <span>إلغاء الاشتراك وتحرير الكارت</span>
+            </h3>
+            <button type="button" onclick="closeCancelSubscriptionModal()"
+                class="text-gray-400 hover:text-white p-1 rounded-lg">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+        <form id="cancelSubscriptionForm" onsubmit="handleCancelSubscriptionSubmit(event)" class="p-6 space-y-4">
+            <input type="hidden" id="cancel_sub_id" name="subscription_id">
+
+            <div class="bg-red-950/30 border border-red-800/40 p-4 rounded-xl text-xs text-red-200 space-y-2">
+                <p class="font-bold flex items-center gap-1.5 text-sm text-red-300">
+                    <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2"
+                        viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z">
+                        </path>
+                    </svg>
+                    <span>تأكيد إنهاء الاشتراك:</span>
+                </p>
+                <ul class="list-disc list-inside space-y-1 text-gray-300">
+                    <li>سيتم إنهاء هذا الاشتراك فوراً وتحويل حالته إلى "ملغي".</li>
+                    <li>سيتم تحرير الكارت رقم <strong id="cancel_card_code_display"
+                            class="font-mono text-amber-300"></strong> ليصبح متاحاً فوراً لتسليمه لعميل آخر.</li>
+                    <li><strong class="text-emerald-400">لن تُحذف بيانات الاشتراك</strong> وستبقى محفوظة ومحسوبة في
+                        تقارير الإيرادات المالية.</li>
+                </ul>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-gray-400 mb-1.5">سبب الإلغاء (اختياري)</label>
+                <input type="text" id="cancel_reason_input" name="cancel_reason"
+                    value="بناءً على طلب العميل واسترجاع الكارت"
+                    class="w-full bg-gray-800 border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-red-500">
+            </div>
+
+            <div class="flex items-center justify-end gap-3 pt-3 border-t border-gray-800">
+                <button type="button" onclick="closeCancelSubscriptionModal()"
+                    class="bg-gray-800 hover:bg-gray-700 text-gray-300 font-semibold px-4 py-2 rounded-xl text-sm transition">
+                    تراجع
+                </button>
+                <button type="submit" id="btnConfirmCancelSubscription"
+                    class="bg-red-600 hover:bg-red-500 text-white font-bold px-5 py-2 rounded-xl text-sm transition flex items-center gap-1.5 shadow-md shadow-red-900/40 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                    </svg>
+                    <span>تأكيد الإلغاء وتحرير الكارت</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
+    const SUBSCRIBER_ID = {{ subscriber.id }};
+
+    function toggleEditSubscriber(show) {
+        const viewDiv = document.getElementById('subscriberViewMode');
+        const editDiv = document.getElementById('subscriberEditMode');
+        const errDiv = document.getElementById('editSubscriberInlineError');
+        if (errDiv) {
+            errDiv.classList.add('hidden');
+            errDiv.textContent = '';
+        }
+
+        if (show) {
+            viewDiv.classList.add('hidden');
+            editDiv.classList.remove('hidden');
+            const container = document.getElementById('subscriberCardContainer');
+            if (container) {
+                container.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+            const nameInput = document.getElementById('inline_edit_full_name');
+            if (nameInput) {
+                setTimeout(() => nameInput.focus(), 150);
+            }
+        } else {
+            editDiv.classList.add('hidden');
+            viewDiv.classList.remove('hidden');
+        }
+    }
+
+    async function handleEditSubscriberSubmit(e) {
+        e.preventDefault();
+        const btn = document.getElementById('btnSaveInlineSubscriber');
+        const errDiv = document.getElementById('editSubscriberInlineError');
+        errDiv.classList.add('hidden');
+        errDiv.textContent = '';
+
+        const fullName = document.getElementById('inline_edit_full_name').value.trim();
+        const plateNumber = document.getElementById('inline_edit_plate_number').value.trim();
+        const phoneNumber = document.getElementById('inline_edit_phone_number').value.trim();
+        const notes = document.getElementById('inline_edit_notes').value.trim();
+
+        if (!fullName || !plateNumber) {
+            errDiv.textContent = 'يرجى إدخال الاسم الكامل ورقم اللوحة';
+            errDiv.classList.remove('hidden');
+            return;
+        }
+
+        btn.disabled = true;
+        btn.classList.add('opacity-50');
+
+        try {
+            const res = await fetch(`/api/v1/subscriptions/subscribers/${SUBSCRIBER_ID}`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    full_name: fullName,
+                    plate_number: plateNumber,
+                    phone_number: phoneNumber || '',
+                    notes: notes || ''
+                })
+            });
+
+            if (res.ok) {
+                window.location.reload();
+            } else {
+                const data = await res.json().catch(() => ({}));
+                errDiv.textContent = data.detail || 'حدث خطأ أثناء تعديل بيانات المشترك';
+                errDiv.classList.remove('hidden');
+                btn.disabled = false;
+                btn.classList.remove('opacity-50');
+            }
+        } catch (err) {
+            errDiv.textContent = 'حدث خطأ في الاتصال بالسيرفر';
+            errDiv.classList.remove('hidden');
+            btn.disabled = false;
+            btn.classList.remove('opacity-50');
+        }
+    }
+
+    function openCancelSubscriptionModal(btn) {
+        const subId = btn.getAttribute('data-id');
+        const cardCode = btn.getAttribute('data-card') || '—';
+        document.getElementById('cancel_sub_id').value = subId;
+        document.getElementById('cancel_card_code_display').textContent = cardCode ? `(${cardCode})` : '';
+        const modal = document.getElementById('cancelSubscriptionModal');
+        modal.style.display = 'flex';
+    }
+
+    function closeCancelSubscriptionModal() {
+        const modal = document.getElementById('cancelSubscriptionModal');
+        modal.style.display = 'none';
+    }
+
+    async function handleCancelSubscriptionSubmit(e) {
+        e.preventDefault();
+        const subId = document.getElementById('cancel_sub_id').value;
+        const reason = document.getElementById('cancel_reason_input').value.trim();
+        const btn = document.getElementById('btnConfirmCancelSubscription');
+
+        btn.disabled = true;
+        btn.classList.add('opacity-50');
+
+        try {
+            const res = await fetch(`/api/v1/subscriptions/${subId}/cancel`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    cancel_reason: reason || 'بناءً على طلب العميل واسترجاع الكارت'
+                })
+            });
+
+            if (res.ok) {
+                window.location.reload();
+            } else {
+                const data = await res.json().catch(() => ({}));
+                alert(data.detail || 'حدث خطأ أثناء إلغاء الاشتراك');
+                btn.disabled = false;
+                btn.classList.remove('opacity-50');
+            }
+        } catch (err) {
+            alert('حدث خطأ في الاتصال بالسيرفر');
+            btn.disabled = false;
+            btn.classList.remove('opacity-50');
+        }
+    }
+
     async function deleteSubscriberDetailBtn(btn) {
         const subscriberId = btn.getAttribute('data-id');
         const name = btn.getAttribute('data-name');
@@ -339,7 +744,7 @@
 
     async function deleteSubscriptionBtn(btn) {
         const subscriptionId = btn.getAttribute('data-id');
-        if (!confirm(`هل أنت متأكد من حذف هذا الاشتراك نهائياً وإلغاء ربط الكرت؟`)) {
+        if (!confirm(`هل أنت متأكد من حذف هذا الاشتراك نهائياً وإلغاء ربط الكارت؟`)) {
             return;
         }
         try {

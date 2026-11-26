@@ -150,10 +150,40 @@ class ReportRepository:
             WHERE {where_sql}
         """)
         res = (await self.db.execute(sql, params)).mappings().one()
+        sess_count = int(res["total_sessions"] or 0)
+        sess_rev = int(res["total_revenue"] or 0)
+        sess_dur = int(res["total_duration"] or 0)
+
+        sub_total = 0
+        if gate_number is None:
+            sub_clauses = ["amount_paid_piastres > 0"]
+            sub_params: dict[str, Any] = {}
+            if start_utc is not None:
+                sub_clauses.append("((COALESCE(paid_at, created_at) >= :sub_start_utc) OR (start_date >= :sub_start_date))")
+                sub_params["sub_start_utc"] = start_utc
+                sub_params["sub_start_date"] = start_utc.date()
+            if end_utc is not None:
+                sub_clauses.append("((COALESCE(paid_at, created_at) < :sub_end_utc) OR (start_date <= :sub_end_date))")
+                sub_params["sub_end_utc"] = end_utc
+                sub_params["sub_end_date"] = end_utc.date()
+            if operator_id is not None:
+                sub_clauses.append("collected_by = :operator_id")
+                sub_params["operator_id"] = operator_id
+
+            sub_sql = text(f"""
+                SELECT COALESCE(SUM(amount_paid_piastres), 0) AS sub_total
+                FROM subscriptions
+                WHERE {' AND '.join(sub_clauses)}
+            """)
+            sub_res = (await self.db.execute(sub_sql, sub_params)).scalar()
+            sub_total = int(sub_res or 0)
+
         return {
-            "total_sessions": int(res["total_sessions"] or 0),
-            "total_revenue": int(res["total_revenue"] or 0),
-            "total_duration": int(res["total_duration"] or 0),
+            "total_sessions": sess_count,
+            "total_revenue": sess_rev + sub_total,
+            "ticket_revenue": sess_rev,
+            "sub_revenue": sub_total,
+            "total_duration": sess_dur,
         }
 
     async def get_revenue_by_gate(
@@ -253,14 +283,16 @@ class ReportRepository:
         lost_row = (await self.db.execute(lost_sql, lost_params)).mappings().one()
 
         # 3. Monthly Subscriptions
-        sub_clauses = ["status = 'ACTIVE'"]
+        sub_clauses = ["amount_paid_piastres > 0"]
         sub_params: dict[str, Any] = {}
         if start_utc is not None:
-            sub_clauses.append("paid_at >= :start_utc")
-            sub_params["start_utc"] = start_utc
+            sub_clauses.append("((COALESCE(paid_at, created_at) >= :sub_start_utc) OR (start_date >= :sub_start_date))")
+            sub_params["sub_start_utc"] = start_utc
+            sub_params["sub_start_date"] = start_utc.date()
         if end_utc is not None:
-            sub_clauses.append("paid_at < :end_utc")
-            sub_params["end_utc"] = end_utc
+            sub_clauses.append("((COALESCE(paid_at, created_at) < :sub_end_utc) OR (start_date <= :sub_end_date))")
+            sub_params["sub_end_utc"] = end_utc
+            sub_params["sub_end_date"] = end_utc.date()
         if operator_id is not None:
             sub_clauses.append("collected_by = :operator_id")
             sub_params["operator_id"] = operator_id
@@ -316,7 +348,7 @@ class ReportRepository:
         gate_number: int | None,
         operator_id: int | None = None,
     ) -> list[dict[str, Any]]:
-        """Returns session count and revenue grouped by operator."""
+        """Returns session count, subscriptions, and revenue grouped by operator."""
         clauses = ["ps.status IN ('COMPLETED', 'LOST_CARD')"]
         params: dict[str, Any] = {}
 
@@ -347,15 +379,73 @@ class ReportRepository:
             ORDER BY total_piastres DESC
         """)
         rows = (await self.db.execute(sql, params)).mappings().all()
-        return [
-            {
-                "operator_id": int(r["operator_id"]),
+
+        sub_map: dict[int, dict[str, Any]] = {}
+        if gate_number is None:
+            sub_clauses = ["s.amount_paid_piastres > 0", "s.collected_by IS NOT NULL"]
+            sub_params: dict[str, Any] = {}
+            if start_utc is not None:
+                sub_clauses.append("((COALESCE(s.paid_at, s.created_at) >= :sub_start_utc) OR (s.start_date >= :sub_start_date))")
+                sub_params["sub_start_utc"] = start_utc
+                sub_params["sub_start_date"] = start_utc.date()
+            if end_utc is not None:
+                sub_clauses.append("((COALESCE(s.paid_at, s.created_at) < :sub_end_utc) OR (s.start_date <= :sub_end_date))")
+                sub_params["sub_end_utc"] = end_utc
+                sub_params["sub_end_date"] = end_utc.date()
+
+            sub_where_sql = " AND ".join(sub_clauses)
+            sub_sql = text(f"""
+                SELECT
+                    s.collected_by AS operator_id,
+                    u.full_name AS operator_name,
+                    COUNT(*) AS sub_count,
+                    COALESCE(SUM(s.amount_paid_piastres), 0) AS sub_piastres
+                FROM subscriptions s
+                JOIN users u ON s.collected_by = u.id
+                WHERE {sub_where_sql}
+                GROUP BY s.collected_by, u.full_name
+            """)
+            sub_rows = (await self.db.execute(sub_sql, sub_params)).mappings().all()
+            for sr in sub_rows:
+                sub_map[int(sr["operator_id"])] = {
+                    "operator_id": int(sr["operator_id"]),
+                    "operator_name": str(sr["operator_name"]),
+                    "subscription_count": int(sr["sub_count"]),
+                    "subscription_piastres": int(sr["sub_piastres"]),
+                }
+
+        combined: dict[int, dict[str, Any]] = {}
+        for r in rows:
+            op_id = int(r["operator_id"])
+            s_cnt = int(r["session_count"])
+            t_pias = int(r["total_piastres"])
+            sub_info = sub_map.pop(op_id, None)
+            sub_cnt = sub_info["subscription_count"] if sub_info else 0
+            sub_pias = sub_info["subscription_piastres"] if sub_info else 0
+
+            combined[op_id] = {
+                "operator_id": op_id,
                 "operator_name": str(r["operator_name"]),
-                "session_count": int(r["session_count"]),
-                "total_piastres": int(r["total_piastres"]),
+                "session_count": s_cnt,
+                "tickets_piastres": t_pias,
+                "subscription_count": sub_cnt,
+                "subscription_piastres": sub_pias,
+                "total_piastres": t_pias + sub_pias,
             }
-            for r in rows
-        ]
+
+        for op_id, sub_info in sub_map.items():
+            combined[op_id] = {
+                "operator_id": op_id,
+                "operator_name": sub_info["operator_name"],
+                "session_count": 0,
+                "tickets_piastres": 0,
+                "subscription_count": sub_info["subscription_count"],
+                "subscription_piastres": sub_info["subscription_piastres"],
+                "total_piastres": sub_info["subscription_piastres"],
+            }
+
+        result = sorted(combined.values(), key=lambda x: x["total_piastres"], reverse=True)
+        return result
 
     async def get_daily_revenue_raw(
         self,

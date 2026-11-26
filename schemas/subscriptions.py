@@ -78,6 +78,7 @@ class SubscriptionResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     plan_label: str | None = None
+    collector_name: str | None = None
     days_remaining: int | None = None
 
     model_config = ConfigDict(from_attributes=True)
@@ -102,6 +103,7 @@ class SubscriptionCreate(BaseModel):
     start_date: date
     end_date: date | None = None
     amount_paid_egp: float = Field(ge=0)
+    collected_by: int | None = None
     notes: str | None = None
 
     @property
@@ -114,6 +116,7 @@ class SubscriptionRenew(BaseModel):
     start_date: date | None = None
     end_date: date | None = None
     amount_paid_egp: float = Field(ge=0)
+    collected_by: int | None = None
     notes: str | None = None
 
     @property
@@ -121,9 +124,21 @@ class SubscriptionRenew(BaseModel):
         return round(self.amount_paid_egp * 100)
 
 
+class SubscriptionUpdate(BaseModel):
+    collected_by: int | None = None
+    notes: str | None = None
+
+
 
 class SubscriptionCancel(BaseModel):
     cancel_reason: str | None = None
+
+
+class BulkRenewRequest(BaseModel):
+    subscription_ids: list[int] = Field(min_length=1)
+    collected_by: int = Field(gt=0)
+    start_mode: str = Field("auto", pattern="^(auto|today)$")
+    notes: str | None = None
 
 
 # ==========================================
@@ -141,6 +156,7 @@ class SubscriberCreate(BaseModel):
 
 class SubscriberUpdate(BaseModel):
     full_name: str | None = Field(None, min_length=1, max_length=120)
+    plate_number: str | None = Field(None, min_length=1, max_length=30)
     phone_number: str | None = Field(None, max_length=20)
     company_name: str | None = Field(None, max_length=150)
     card_code: str | None = Field(None, max_length=50)
@@ -171,7 +187,9 @@ __all__ = [
     "SubscriberResponse",
     "SubscriptionCreate",
     "SubscriptionRenew",
+    "SubscriptionUpdate",
     "SubscriptionCancel",
+    "BulkRenewRequest",
     "SubscriptionResponse",
 ]
 

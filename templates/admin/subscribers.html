@@ -32,7 +32,8 @@
     </div>
 
     <div class="bg-gray-900 border border-gray-800 rounded-xl p-4 shadow-sm">
-        <form method="GET" action="/ui/admin/subscribers" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+        <form id="subscribersFilterForm" method="GET" action="/ui/admin/subscribers"
+            class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
             {% if expiring_days %}
             <input type="hidden" name="expiring_days" value="{{ expiring_days }}">
             {% endif %}
@@ -41,8 +42,20 @@
                     placeholder="بحث بالاسم أو الشركة أو اللوحة أو الكارت..."
                     class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3.5 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500">
             </div>
+            <div class="relative">
+                <div
+                    style="position: absolute; right: 12px; top: 0; bottom: 0; display: flex; align-items: center; pointer-events: none;">
+                    <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <rect x="2" y="5" width="20" height="14" rx="2" stroke-width="1.8" />
+                        <line x1="2" y1="10" x2="22" y2="10" stroke-width="1.8" />
+                    </svg>
+                </div>
+                <input type="text" name="card_code" value="{{ card_code }}" placeholder="كود / رقم الكارت..."
+                    style="padding-right: 36px; padding-left: 14px;"
+                    class="w-full bg-gray-800 border border-gray-700 rounded-lg py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 font-mono">
+            </div>
             <div>
-                <select name="status"
+                <select name="status" onchange="this.form.submit()"
                     class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3.5 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
                     <option value="">كل الحالات</option>
                     <option value="active" {% if status=='active' %}selected{% endif %}>نشط</option>
@@ -55,7 +68,7 @@
                 </select>
             </div>
             <div>
-                <select name="plan_id"
+                <select name="plan_id" onchange="this.form.submit()"
                     class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3.5 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
                     <option value="">كل الباقات</option>
                     {% for p in plans %}
@@ -126,7 +139,23 @@
                             {% endif %}
                         </td>
                         <td class="p-4 font-mono font-semibold text-indigo-300">{{ sub.plate_number }}</td>
-                        <td class="p-4 font-mono text-xs text-cyan-300">{{ sub.card_code or "—" }}</td>
+                        <td class="p-4">
+                            {% set cc = sub.card_code or (sub.active_subscription.card_code if sub.active_subscription
+                            else None) %}
+                            {% if cc %}
+                            <span
+                                class="inline-flex items-center gap-1.5 font-mono font-bold text-amber-300 bg-amber-950/40 border border-amber-800/50 px-2.5 py-0.5 rounded-lg text-xs border-gray-700"">
+                                <svg class=" w-4 h-4 text-amber-400" fill="none" stroke="currentColor"
+                                viewBox="0 0 24 24">
+                                <rect x="2" y="5" width="20" height="14" rx="2" stroke-width="1.8" />
+                                <line x1="2" y1="10" x2="22" y2="10" stroke-width="1.8" />
+                                </svg>
+                                <span>{{ cc }}</span>
+                            </span>
+                            {% else %}
+                            <span class="text-gray-500 font-mono text-xs">—</span>
+                            {% endif %}
+                        </td>
                         <td class="p-4 text-gray-400 font-mono">{{ sub.phone_number or "—" }}</td>
                         <td class="p-4">
                             {% if sub.active_subscription and sub.active_subscription.plan_label %}
@@ -137,10 +166,32 @@
                         </td>
                         <td class="p-4">
                             {% if sub.active_subscription %}
+                            {% if sub.active_subscription.status.value == 'ACTIVE' %}
                             <span
-                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold {{ sub.active_subscription.status.value | subscription_status_class }}">
+                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-900/60 text-emerald-300 border border-emerald-700/50">
+                                نشط
+                            </span>
+                            {% elif sub.active_subscription.status.value == 'EXPIRED' %}
+                            <span
+                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-900/60 text-red-300 border border-red-700/50">
+                                منتهي
+                            </span>
+                            {% elif sub.active_subscription.status.value == 'PENDING' %}
+                            <span
+                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-700/50">
+                                معلق
+                            </span>
+                            {% elif sub.active_subscription.status.value == 'CANCELLED' %}
+                            <span
+                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-800 text-gray-400 border border-gray-700">
+                                ملغي
+                            </span>
+                            {% else %}
+                            <span
+                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-800 text-gray-400 border border-gray-700">
                                 {{ sub.active_subscription.status.value }}
                             </span>
+                            {% endif %}
                             {% else %}
                             <span
                                 class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-800 text-gray-500 border border-gray-700">
@@ -159,12 +210,11 @@
                             {% if sub.active_subscription and sub.active_subscription.end_date %}
                             {% set rem = sub.active_subscription.end_date | days_remaining %}
                             <span
-                                class="{% if rem <= 0 %}text-red-400{% elif rem <= 7 %}text-amber-400{% else %}text-green-400{% endif %}">
-                                {{ rem }} يوم
-                            </span>
-                            {% else %}
-                            <span class="text-gray-600">—</span>
-                            {% endif %}
+                                class="{% if rem <= 0 %}text-red-400 font-bold{% elif rem <= 7 %}text-amber-400{% else %}text-green-400{% endif %}">
+                                {% if rem <= 0 %} منتهي {% else %} {{ rem }} يوم {% endif %} </span>
+                                    {% else %}
+                                    <span class="text-gray-600">—</span>
+                                    {% endif %}
                         </td>
                         <td class="p-4 text-center" onclick="event.stopPropagation()">
                             <button type="button" data-id="{{ sub.id }}" data-name="{{ sub.full_name }}"
@@ -182,7 +232,7 @@
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="8" class="p-8 text-center text-gray-500">
+                        <td colspan="9" class="p-8 text-center text-gray-500">
                             لا توجد نتائج مطابقة لبحثك.
                         </td>
                     </tr>
@@ -194,7 +244,7 @@
         {% if total_pages > 1 %}
         <div class="p-4 border-t border-gray-800 flex items-center justify-between text-xs">
             {% if page > 1 %}
-            <a href="/ui/admin/subscribers?page={{ page - 1 }}&size={{ size }}&search={{ search }}&status={{ status }}&plan_id={{ plan_id or '' }}"
+            <a href="/ui/admin/subscribers?page={{ page - 1 }}&size={{ size }}{% if search %}&search={{ search }}{% endif %}{% if card_code %}&card_code={{ card_code }}{% endif %}{% if status %}&status={{ status }}{% endif %}{% if plan_id %}&plan_id={{ plan_id }}{% endif %}{% if expiring_days %}&expiring_days={{ expiring_days }}{% endif %}"
                 class="bg-gray-800 hover:bg-gray-700 text-white px-3 py-1.5 rounded-lg transition">
                 السابق
             </a>
@@ -205,7 +255,7 @@
             <span class="text-gray-400">{{ page | to_arabic_indic }} / {{ total_pages | to_arabic_indic }}</span>
 
             {% if page < total_pages %} <a
-                href="/ui/admin/subscribers?page={{ page + 1 }}&size={{ size }}&search={{ search }}&status={{ status }}&plan_id={{ plan_id or '' }}"
+                href="/ui/admin/subscribers?page={{ page + 1 }}&size={{ size }}{% if search %}&search={{ search }}{% endif %}{% if card_code %}&card_code={{ card_code }}{% endif %}{% if status %}&status={{ status }}{% endif %}{% if plan_id %}&plan_id={{ plan_id }}{% endif %}{% if expiring_days %}&expiring_days={{ expiring_days }}{% endif %}"
                 class="bg-gray-800 hover:bg-gray-700 text-white px-3 py-1.5 rounded-lg transition">
                 التالي
                 </a>

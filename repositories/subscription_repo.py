@@ -1,6 +1,6 @@
 from datetime import date, datetime
 from typing import Any
-from sqlalchemy import select, update, func
+from sqlalchemy import select, update, func, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.subscription import Subscription, SubscriptionStatus
@@ -42,6 +42,17 @@ class SubscriptionRepository:
                 Subscription.subscriber_id == subscriber_id,
                 Subscription.status.in_([SubscriptionStatus.ACTIVE, SubscriptionStatus.PENDING]),
             )
+            .limit(1)
+        )
+        return result.scalars().first()
+
+    async def get_latest_for_subscriber(
+        self, subscriber_id: int
+    ) -> Subscription | None:
+        result = await self.db.execute(
+            select(Subscription)
+            .where(Subscription.subscriber_id == subscriber_id)
+            .order_by(Subscription.end_date.desc(), Subscription.id.desc())
             .limit(1)
         )
         return result.scalars().first()
@@ -181,6 +192,10 @@ class SubscriptionRepository:
         self,
         status: SubscriptionStatus | None = None,
         plan_id: int | None = None,
+        card_code: str | None = None,
+        collected_by: int | None = None,
+        start_date: date | None = None,
+        end_date: date | None = None,
         page: int = 1,
         size: int = 20,
     ) -> tuple[list[Subscription], int]:
@@ -192,6 +207,32 @@ class SubscriptionRepository:
         if plan_id is not None:
             query = query.where(Subscription.plan_id == plan_id)
             count_query = count_query.where(Subscription.plan_id == plan_id)
+        if collected_by is not None:
+            query = query.where(Subscription.collected_by == collected_by)
+            count_query = count_query.where(Subscription.collected_by == collected_by)
+        if start_date is not None and end_date is not None:
+            query = query.where(
+                Subscription.start_date <= end_date,
+                Subscription.end_date >= start_date,
+            )
+            count_query = count_query.where(
+                Subscription.start_date <= end_date,
+                Subscription.end_date >= start_date,
+            )
+        elif start_date is not None:
+            query = query.where(Subscription.end_date >= start_date)
+            count_query = count_query.where(Subscription.end_date >= start_date)
+        elif end_date is not None:
+            query = query.where(Subscription.start_date <= end_date)
+            count_query = count_query.where(Subscription.start_date <= end_date)
+        if card_code and card_code.strip():
+            code_pattern = f"%{card_code.strip()}%"
+            card_subquery = (
+                select(ParkingCard.id)
+                .where(ParkingCard.card_code.ilike(code_pattern))
+            )
+            query = query.where(Subscription.card_id.in_(card_subquery))
+            count_query = count_query.where(Subscription.card_id.in_(card_subquery))
 
         count_res = await self.db.execute(count_query)
         total = count_res.scalar_one()
@@ -200,6 +241,71 @@ class SubscriptionRepository:
         query = query.order_by(Subscription.created_at.desc()).offset(offset).limit(size)
         result = await self.db.execute(query)
         return list(result.scalars().all()), total
+
+    async def get_for_export(
+        self,
+        status: SubscriptionStatus | None = None,
+        plan_id: int | None = None,
+        card_code: str | None = None,
+        collected_by: int | None = None,
+        start_date: date | None = None,
+        end_date: date | None = None,
+    ) -> list[dict[str, Any]]:
+        clauses = []
+        params: dict[str, Any] = {}
+
+        if status is not None:
+            clauses.append("s.status = :status")
+            params["status"] = status.value if hasattr(status, "value") else str(status)
+        if plan_id is not None:
+            clauses.append("s.plan_id = :plan_id")
+            params["plan_id"] = plan_id
+        if collected_by is not None:
+            clauses.append("s.collected_by = :collected_by")
+            params["collected_by"] = collected_by
+        if start_date is not None and end_date is not None:
+            clauses.append("s.start_date <= :end_date AND s.end_date >= :start_date")
+            params["start_date"] = start_date
+            params["end_date"] = end_date
+        elif start_date is not None:
+            clauses.append("s.end_date >= :start_date")
+            params["start_date"] = start_date
+        elif end_date is not None:
+            clauses.append("s.start_date <= :end_date")
+            params["end_date"] = end_date
+        if card_code and card_code.strip():
+            clauses.append("c.card_code ILIKE :card_code")
+            params["card_code"] = f"%{card_code.strip()}%"
+
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+
+        sql = text(f"""
+            SELECT
+                s.id,
+                sub.full_name AS subscriber_name,
+                sub.phone_number,
+                s.plate_number,
+                c.card_code,
+                p.label AS plan_name,
+                s.plan_price_snapshot,
+                s.amount_paid_piastres,
+                s.start_date,
+                s.end_date,
+                s.paid_at,
+                u.full_name AS collector_name,
+                s.status,
+                s.renewal_count,
+                s.notes
+            FROM subscriptions s
+            JOIN subscribers sub ON s.subscriber_id = sub.id
+            JOIN subscription_plans p ON s.plan_id = p.id
+            LEFT JOIN parking_cards c ON s.card_id = c.id
+            LEFT JOIN users u ON s.collected_by = u.id
+            {where_sql}
+            ORDER BY s.id DESC
+        """)
+        result = await self.db.execute(sql, params)
+        return [dict(r) for r in result.mappings().all()]
 
     async def list_all(
         self,

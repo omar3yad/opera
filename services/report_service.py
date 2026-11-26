@@ -137,9 +137,10 @@ class ReportService:
         total_sessions = res["total_sessions"]
         total_revenue = res["total_revenue"]
         total_duration = res["total_duration"]
+        ticket_revenue = res.get("ticket_revenue", total_revenue)
 
         avg_duration = total_duration // max(total_sessions, 1)
-        avg_revenue = total_revenue // max(total_sessions, 1)
+        avg_revenue = ticket_revenue // max(total_sessions, 1)
 
         return RevenueSummaryResponse(
             total_sessions=total_sessions,

@@ -1,4 +1,5 @@
 import asyncio
+import json
 from datetime import date
 from typing import Annotated, Literal, Optional
 
@@ -512,7 +513,7 @@ async def admin_revenue_report_page(
     all_operators_res = await db.execute(
         select(User).where(User.is_active.is_(True)).order_by(User.full_name)
     )
-    all_operators = all_operators_res.scalars().all()
+    all_operators = list(all_operators_res.scalars().all())
 
     templates = request.app.state.templates
     return templates.TemplateResponse(
@@ -527,6 +528,8 @@ async def admin_revenue_report_page(
             "by_operator": by_operator,
             "daily": daily,
             "all_operators": all_operators,
+            "by_operator_json": json.dumps([m.model_dump() for m in by_operator]),
+            "all_operators_json": json.dumps([{"id": u.id, "name": u.full_name or u.username} for u in all_operators]),
         },
     )
 

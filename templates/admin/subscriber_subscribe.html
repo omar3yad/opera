@@ -7,7 +7,7 @@
     <div class="flex items-center justify-between">
         <div>
             <h1 class="text-2xl font-bold text-white">إنشاء اشتراك جديد</h1>
-            <p class="text-sm text-gray-400 mt-1">الخطوة ٢ من ٢: تخصيص كرت وباقة أو سعر مخصص للمشترك</p>
+            <p class="text-sm text-gray-400 mt-1">الخطوة ٢ : تخصيص كارت واشتراك</p>
         </div>
         <a href="/ui/admin/subscribers/{{ subscriber.id }}" class="text-sm text-gray-400 hover:text-white transition">
             ← إلغاء ورجوع
@@ -28,7 +28,7 @@
             class="bg-indigo-600/20 border border-indigo-500/50 text-indigo-300 rounded-xl p-3 flex items-center gap-2">
             <span
                 class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-xs">٢</span>
-            <span>الخطوة الثانية: تخصيص الكرت واختيار الخطة (الحالية)</span>
+            <span>الخطوة الثانية: تخصيص الكارت واختيار الخطة (الحالية)</span>
         </div>
     </div>
 
@@ -58,28 +58,49 @@
                     <option value="" data-duration="30" data-price="">اشتراك مخصص (تحديد السعر يدوياً)</option>
                     {% for plan in plans %}
                     <option value="{{ plan.id }}" data-duration="{{ plan.duration_days }}"
-                        data-price="{{ plan.price_piastres / 100.0 }}">
+                        data-price="{{ plan.price_piastres / 100.0 }}" {% if latest_plan_id and plan.id==latest_plan_id
+                        %}selected{% endif %}>
                         {{ plan.label }} — ({{ plan.duration_days | to_arabic_indic }} يوم) — {{ plan.price_piastres |
                         format_egp }}
                     </option>
                     {% endfor %}
                 </select>
-                <p class="text-xs text-gray-500 mt-1">يمكنك اختيار باقة محددة أو اختيار "اشتراك مخصص" وكتابة أي سعر
-                    تريده بالأسفل</p>
+                <!-- <p class="text-xs text-gray-500 mt-1">يمكنك اختيار باقة محددة أو اختيار "اشتراك مخصص" وكتابة أي سعر تريده</p> -->
             </div>
 
             <!-- Card Code Input (Direct Text/Scan) -->
             <div>
-                <label class="block text-sm font-semibold text-gray-300 mb-1.5">رقم / كود كرت الدخول (مطلوب)</label>
-                <input type="text" id="subCardCode" list="availableCards" required
-                    placeholder="أدخل أو امسح كود الكرت (مثلاً 3160)" autofocus
+                <div class="flex items-center justify-between mb-1.5">
+                    <label class="block text-sm font-semibold text-gray-300">رقم / كود كارت الدخول (مطلوب)</label>
+                    {% if latest_card_code %}
+                    <span
+                        class="text-xs text-emerald-400 bg-emerald-950/60 border border-emerald-700/50 px-2.5 py-0.5 rounded-full font-mono font-bold">
+                        كارت العميل الحالي: {{ latest_card_code }}
+                    </span>
+                    {% endif %}
+                </div>
+                <input type="text" id="subCardCode" required value="{{ latest_card_code or '' }}"
+                    list="availableCardsList" placeholder="أدخل أو امسح كود الكارت (مثلاً 3160)" {% if not
+                    latest_card_code %}autofocus{% endif %}
                     class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white font-mono text-base focus:outline-none focus:border-indigo-500">
-                <datalist id="availableCards">
-                    {% for card in cards %}
-                    <option value="{{ card.card_code }}">{{ card.card_code }}</option>
+                <datalist id="availableCardsList">
+                    {% for c in cards %}
+                    <option value="{{ c.card_code }}"></option>
                     {% endfor %}
                 </datalist>
-                <p class="text-xs text-gray-500 mt-1">اكتب رقم الكرت المتاح أو امسحه بالماسح الضوئي (Barcode / RFID)</p>
+                {% if latest_card_code %}
+                <p class="text-xs text-emerald-400/90 mt-1.5 flex items-center gap-1.5">
+                    <svg class="w-4 h-4 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor"
+                        viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>تم وضع كود الكارت السابق للعميل (<strong>{{ latest_card_code }}</strong>) تلقائياً — يمكنك
+                        تركه كما هو أو تغييره إذا سلّمته كارتاً آخر.</span>
+                </p>
+                {% else %}
+                <p class="text-xs text-gray-400 mt-1">اكتب رقم الكارت المتاح أو امسحه بالماسح الضوئي (Barcode / RFID)
+                </p>
+                {% endif %}
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -99,8 +120,7 @@
             <div id="endPreviewBox"
                 class="bg-indigo-950/40 border border-indigo-800/60 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                 <div class="flex items-center gap-2 text-indigo-200">
-                    <svg class="w-4 h-4 text-indigo-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2"
-                        viewBox="0 0 24 24">
+                    <svg class="w-4 h-4 text-indigo-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round"
                             d="M12 18v-5.25m0 0a6.01 6.01 0 001.5-.189m-1.5.189a6.01 6.01 0 01-1.5-.189m3.75 7.478a12.06 12.06 0 01-4.5 0m3.75 2.383a14.406 14.406 0 01-3 0M14.25 18v-.192c0-.983.658-1.823 1.508-2.316a7.5 7.5 0 10-7.516 0c.85.493 1.509 1.333 1.509 2.316V18">
                         </path>
@@ -120,6 +140,19 @@
             </div>
 
             <div>
+                <label class="block text-sm font-semibold text-gray-300 mb-1.5">العامل / المسؤول عن تحصيل
+                    الاشتراك</label>
+                <select id="subCollectedBy"
+                    class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-indigo-500">
+                    {% for op in operators %}
+                    <option value="{{ op.id }}" {% if op.id==user.id %}selected{% endif %}>{{ op.full_name or
+                        op.username }}</option>
+                    {% endfor %}
+                </select>
+                <p class="text-xs text-gray-500 mt-1">يتم احتساب هذا المبلغ في تقارير إيرادات هذا العامل</p>
+            </div>
+
+            <div>
                 <label class="block text-sm font-semibold text-gray-300 mb-1.5">ملاحظات (اختياري)</label>
                 <textarea id="subNotes" rows="2" placeholder="ملاحظات دفع أو استثناءات..."
                     class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500"></textarea>
@@ -128,7 +161,7 @@
             <div class="pt-4">
                 <button type="submit" id="submitSubFormBtn"
                     class="w-full bg-green-600 hover:bg-green-500 text-white font-bold py-3.5 px-6 rounded-xl transition text-base shadow-lg shadow-green-900/40 flex items-center justify-center gap-2">
-                    <span>إنشاء الاشتراك وتفعيل الكرت</span>
+                    <span>إنشاء الاشتراك وتفعيل الكارت</span>
                 </button>
             </div>
         </form>
@@ -224,7 +257,7 @@
         var notes = document.getElementById('subNotes').value.trim() || null;
 
         if (!cardCode) {
-            errorDiv.innerText = 'يرجى إدخال رقم / كود الكرت';
+            errorDiv.innerText = 'يرجى إدخال رقم / كود الكارت';
             errorDiv.classList.remove('hidden');
             btn.disabled = false;
             return;
@@ -245,6 +278,8 @@
         }
 
         var subscriberId = parseInt(document.getElementById('subscribeForm').getAttribute('data-subscriber-id'), 10);
+        var collectedByEl = document.getElementById('subCollectedBy');
+        var collectedBy = (collectedByEl && collectedByEl.value) ? parseInt(collectedByEl.value, 10) : null;
 
         var payload = {
             subscriber_id: subscriberId,
@@ -253,6 +288,7 @@
             start_date: startDate,
             end_date: endDate,
             amount_paid_egp: amountPaidEgp,
+            collected_by: collectedBy,
             notes: notes
         };
 

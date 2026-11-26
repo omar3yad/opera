@@ -16,7 +16,7 @@
 
     <!-- Current Subscription Details -->
     <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-3">
-        <h2 class="text-sm font-bold text-gray-300">الاشتراك الحالي:</h2>
+        <h2 class="text-sm font-bold text-gray-300">الاشتراك المطلوب تجديده:</h2>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
             <div>
                 <span class="text-xs text-gray-500 block">المشترك</span>
@@ -27,20 +27,23 @@
                 <span class="text-white font-medium">{{ plan.label if plan else "اشتراك" }}</span>
             </div>
             <div>
-                <span class="text-xs text-gray-500 block">تاريخ الانتهاء الحالي</span>
-                <span class="text-amber-400 font-mono font-bold">{{ subscription.end_date | cairo_date }}</span>
+                <span class="text-xs text-gray-500 block">كود الكارت</span>
+                <span class="text-indigo-400 font-mono font-bold">{{ card.card_code if card else (subscription.card_id
+                    or "—") }}</span>
             </div>
             <div>
-                <span class="text-xs text-gray-500 block">المتبقي</span>
-                <span class="text-gray-300 font-medium">{{ subscription.end_date | days_remaining }}</span>
+                <span class="text-xs text-gray-500 block">تاريخ الانتهاء</span>
+                <span class="text-amber-400 font-mono font-bold">{{ subscription.end_date | cairo_date }}</span>
             </div>
         </div>
     </div>
 
     <div class="bg-gray-900 border border-gray-800 rounded-2xl p-6 md:p-8 shadow-xl">
-        <div id="renewError" class="hidden mb-6 bg-red-950/60 border border-red-500/60 text-red-300 px-4 py-3 rounded-lg text-sm"></div>
+        <div id="renewError"
+            class="hidden mb-6 bg-red-950/60 border border-red-500/60 text-red-300 px-4 py-3 rounded-lg text-sm"></div>
 
-        <form id="renewForm" data-subscriber-id="{{ subscriber.id }}" data-subscription-id="{{ subscription.id }}" onsubmit="handleRenewSubscription(event)" class="space-y-5">
+        <form id="renewForm" data-subscriber-id="{{ subscriber.id }}" data-subscription-id="{{ subscription.id }}"
+            onsubmit="handleRenewSubscription(event)" class="space-y-5">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label class="block text-sm font-semibold text-gray-300 mb-1.5">تاريخ بداية التجديد</label>
@@ -48,13 +51,15 @@
                         class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-indigo-500">
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold text-gray-300 mb-1.5">تاريخ نهاية التجديد (نهاية الشهر)</label>
+                    <label class="block text-sm font-semibold text-gray-300 mb-1.5">تاريخ نهاية التجديد (نهاية
+                        الشهر)</label>
                     <input type="date" id="renewEndDate" required
                         class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-amber-400 font-mono font-bold focus:outline-none focus:border-indigo-500">
                 </div>
             </div>
 
-            <div class="bg-amber-950/30 border border-amber-800/50 rounded-xl p-3 text-xs text-amber-200 flex items-center gap-2">
+            <div
+                class="bg-amber-950/30 border border-amber-800/50 rounded-xl p-3 text-xs text-amber-200 flex items-center gap-2">
                 <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M12 18v-5.25m0 0a6.01 6.01 0 001.5-.189m-1.5.189a6.01 6.01 0 01-1.5-.189m3.75 7.478a12.06 12.06 0 01-4.5 0m3.75 2.383a14.406 14.406 0 01-3 0M14.25 18v-.192c0-.983.658-1.823 1.508-2.316a7.5 7.5 0 10-7.516 0c.85.493 1.509 1.333 1.509 2.316V18"></path>
                 </svg>
@@ -64,8 +69,21 @@
             <div>
                 <label class="block text-sm font-semibold text-gray-300 mb-1.5">مبلغ التجديد (ج.م)</label>
                 <input type="number" step="0.01" min="0" id="renewAmountPaid" required
-                    value="{{ (plan.price_piastres / 100.0) if plan else '0.00' }}"
+                    value="{{ (plan.price_piastres / 100.0) if plan else ((subscription.amount_paid_piastres / 100.0) if subscription.amount_paid_piastres else '0.00') }}"
                     class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white font-mono focus:outline-none focus:border-indigo-500">
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-gray-300 mb-1.5">العامل / المسؤول عن تحصيل
+                    التجديد</label>
+                <select id="renewCollectedBy"
+                    class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-indigo-500">
+                    {% for op in operators %}
+                    <option value="{{ op.id }}" {% if op.id==user.id %}selected{% endif %}>{{ op.full_name or
+                        op.username }}</option>
+                    {% endfor %}
+                </select>
+                <p class="text-xs text-gray-500 mt-1">يتم احتساب هذا المبلغ في تقارير إيرادات هذا العامل</p>
             </div>
 
             <div>
@@ -78,7 +96,9 @@
                 <button type="submit" id="submitRenewBtn"
                     class="w-full bg-amber-600 hover:bg-amber-500 text-white font-bold py-3.5 px-6 rounded-xl transition text-base shadow-lg shadow-amber-900/40 flex items-center justify-center gap-2">
                     <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99">
+                        </path>
                     </svg>
                     <span>تأكيد تجديد الاشتراك</span>
                 </button>
@@ -88,83 +108,85 @@
 </div>
 
 <script>
-function getEndOfMonth(dateStr) {
-    if (!dateStr) return '';
-    var parts = dateStr.split('-');
-    var y = parseInt(parts[0], 10);
-    var m = parseInt(parts[1], 10); // 1-12
-    var lastDay = new Date(y, m, 0).getDate();
-    var mStr = m < 10 ? '0' + m : '' + m;
-    var dStr = lastDay < 10 ? '0' + lastDay : '' + lastDay;
-    return y + '-' + mStr + '-' + dStr;
-}
-
-document.addEventListener('DOMContentLoaded', function() {
-    var oldEnd = '{{ subscription.end_date }}';
-    var today = new Date().toISOString().split('T')[0];
-    var nextStart = today;
-
-    if (oldEnd && oldEnd >= today) {
-        var d = new Date(oldEnd);
-        d.setDate(d.getDate() + 1);
-        nextStart = d.toISOString().split('T')[0];
+    function getEndOfMonth(dateStr) {
+        if (!dateStr) return '';
+        var parts = dateStr.split('-');
+        var y = parseInt(parts[0], 10);
+        var m = parseInt(parts[1], 10); // 1-12
+        var lastDay = new Date(y, m, 0).getDate();
+        var mStr = m < 10 ? '0' + m : '' + m;
+        var dStr = lastDay < 10 ? '0' + lastDay : '' + lastDay;
+        return y + '-' + mStr + '-' + dStr;
     }
 
-    document.getElementById('renewStartDate').value = nextStart;
-    document.getElementById('renewEndDate').value = getEndOfMonth(nextStart);
-});
+    document.addEventListener('DOMContentLoaded', function () {
+        var oldEnd = '{{ subscription.end_date }}';
+        var today = new Date().toISOString().split('T')[0];
+        var nextStart = today;
 
-function onRenewStartDateChanged() {
-    var startDateVal = document.getElementById('renewStartDate').value;
-    if (startDateVal) {
-        document.getElementById('renewEndDate').value = getEndOfMonth(startDateVal);
+        if (oldEnd && oldEnd >= today) {
+            var d = new Date(oldEnd);
+            d.setDate(d.getDate() + 1);
+            nextStart = d.toISOString().split('T')[0];
+        }
+
+        document.getElementById('renewStartDate').value = nextStart;
+        document.getElementById('renewEndDate').value = getEndOfMonth(nextStart);
+    });
+
+    function onRenewStartDateChanged() {
+        var startDateVal = document.getElementById('renewStartDate').value;
+        if (startDateVal) {
+            document.getElementById('renewEndDate').value = getEndOfMonth(startDateVal);
+        }
     }
-}
 
-async function handleRenewSubscription(e) {
-    e.preventDefault();
-    var form = document.getElementById('renewForm');
-    var subscriberId = form.getAttribute('data-subscriber-id');
-    var subscriptionId = form.getAttribute('data-subscription-id');
-    var errorDiv = document.getElementById('renewError');
-    var btn = document.getElementById('submitRenewBtn');
-    errorDiv.classList.add('hidden');
-    errorDiv.innerText = '';
-    btn.disabled = true;
+    async function handleRenewSubscription(e) {
+        e.preventDefault();
+        var form = document.getElementById('renewForm');
+        var subscriberId = form.getAttribute('data-subscriber-id');
+        var subscriptionId = form.getAttribute('data-subscription-id');
+        var errorDiv = document.getElementById('renewError');
+        var btn = document.getElementById('submitRenewBtn');
+        errorDiv.classList.add('hidden');
+        errorDiv.innerText = '';
+        btn.disabled = true;
 
-    var startDate = document.getElementById('renewStartDate').value;
-    var endDate = document.getElementById('renewEndDate').value;
-    var amountPaidEgp = parseFloat(document.getElementById('renewAmountPaid').value);
-    var notes = document.getElementById('renewNotes').value.trim() || null;
+        var startDate = document.getElementById('renewStartDate').value;
+        var endDate = document.getElementById('renewEndDate').value;
+        var amountPaidEgp = parseFloat(document.getElementById('renewAmountPaid').value);
+        var notes = document.getElementById('renewNotes').value.trim() || null;
+        var collectedByEl = document.getElementById('renewCollectedBy');
+        var collectedBy = (collectedByEl && collectedByEl.value) ? parseInt(collectedByEl.value, 10) : null;
 
-    var payload = {
-        start_date: startDate,
-        end_date: endDate,
-        amount_paid_egp: amountPaidEgp,
-        notes: notes
-    };
+        var payload = {
+            start_date: startDate,
+            end_date: endDate,
+            amount_paid_egp: amountPaidEgp,
+            collected_by: collectedBy,
+            notes: notes
+        };
 
-    try {
-        var res = await fetch('/api/v1/subscriptions/' + subscriptionId + '/renew', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-        });
+        try {
+            var res = await fetch('/api/v1/subscriptions/' + subscriptionId + '/renew', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
 
-        var data = await res.json();
-        if (res.ok) {
-            window.location.href = '/ui/admin/subscribers/' + subscriberId;
-        } else {
-            errorDiv.innerText = data.detail || 'حدث خطأ أثناء تجديد الاشتراك';
+            var data = await res.json();
+            if (res.ok) {
+                window.location.href = '/ui/admin/subscribers/' + subscriberId;
+            } else {
+                errorDiv.innerText = data.detail || 'حدث خطأ أثناء تجديد الاشتراك';
+                errorDiv.classList.remove('hidden');
+                btn.disabled = false;
+            }
+        } catch (err) {
+            errorDiv.innerText = 'تعذر الاتصال بالخادم';
             errorDiv.classList.remove('hidden');
             btn.disabled = false;
         }
-    } catch (err) {
-        errorDiv.innerText = 'تعذر الاتصال بالخادم';
-        errorDiv.classList.remove('hidden');
-        btn.disabled = false;
     }
-}
 </script>
 {% endblock %}
-

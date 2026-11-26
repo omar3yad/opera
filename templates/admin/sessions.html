@@ -8,7 +8,7 @@
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div>
       <h1 class="text-2xl font-bold text-white">{{ t("admin.sessions.title") }}</h1>
-      <p class="text-sm text-gray-400 mt-1">سجل وبحث كافة حركات الدخول والخروج في المرآب</p>
+      <p class="text-sm text-gray-400 mt-1">سجل وبحث كافة حركات الدخول والخروج في المرآب (الجلسات)</p>
     </div>
     <div>
       <a href="/api/v1/admin/sessions/export/csv?{% if filters.start_date %}start_date={{ filters.start_date }}&{% endif %}{% if filters.end_date %}end_date={{ filters.end_date }}&{% endif %}{% if filters.gate_number %}gate_number={{ filters.gate_number }}&{% endif %}{% if filters.operator_id %}operator_id={{ filters.operator_id }}&{% endif %}{% if filters.status %}status={{ filters.status.value if filters.status.value is defined else filters.status }}&{% endif %}{% if filters.card_code %}card_code={{ filters.card_code }}&{% endif %}{% if filters.plate_number %}plate_number={{ filters.plate_number }}&{% endif %}{% if filters.long_stay %}long_stay=true&{% endif %}"

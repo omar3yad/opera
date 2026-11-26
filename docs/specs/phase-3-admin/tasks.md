@@ -140,9 +140,9 @@
   Yields strings (not bytes — `StreamingResponse` handles encoding). Algorithm:
   1. Yield `CSV_BOM`.
   2. Yield a header row using `csv.writer` writing to a `io.StringIO` buffer.
-     Headers (in order): `"رقم الجلسة"`, `"رمز الكرت"`, `"رقم اللوحة"`,
+     Headers (in order): `"رقم الجلسة"`, `"رمز الكارت"`, `"رقم اللوحة"`,
      `"البوابة"`, `"العامل"`, `"وقت الدخول"`, `"وقت الخروج"`,
-     `"المدة (دقيقة)"`, `"الحالة"`, `"المبلغ (جنيه)"`, `"كرت مفقود"`,
+     `"المدة (دقيقة)"`, `"الحالة"`, `"المبلغ (جنيه)"`, `"كارت مفقود"`,
      `"طريقة الدفع"`.
   3. Async-iterate `sessions_iter`. For each session, yield one CSV row string.
      Use `operator_names.get(session.operator_id, "")` for the operator column.
@@ -941,7 +941,7 @@ FROM shifts s
   def session_status_label_filter(status: str) -> str:
 ```
   Returns: `"ACTIVE"` → `"داخل"`, `"COMPLETED"` → `"خرج"`,
-  `"LOST_CARD"` → `"كرت مفقود"`. Any other value → `status` unchanged.
+  `"LOST_CARD"` → `"كارت مفقود"`. Any other value → `status` unchanged.
 
 - [x] **Task 6.4:** In `utils/jinja.py`, add filter:
 ```python
@@ -1643,7 +1643,7 @@ FROM shifts s
   `session_status_label_filter`:
   - `"ACTIVE"` → `"داخل"`.
   - `"COMPLETED"` → `"خرج"`.
-  - `"LOST_CARD"` → `"كرت مفقود"`.
+  - `"LOST_CARD"` → `"كارت مفقود"`.
   - `"UNKNOWN"` → `"UNKNOWN"` (passthrough).
 
 - [x] **Task 9.13:** In `tests/unit/test_admin_filters.py`, write tests for

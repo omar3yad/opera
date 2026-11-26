@@ -272,192 +272,192 @@
 {% block scripts %}
 <script src="/static/js/html5-qrcode.min.js"></script>
 <script>
-document.addEventListener('DOMContentLoaded', () => {
-    // ----------------------------------------------------
-    // Plan Radio Selection & Live Price Calculation
-    // ----------------------------------------------------
-    const radios = document.querySelectorAll('.plan-radio');
-    const priceDisplay = document.getElementById('total-price-display');
-    const planBadge = document.getElementById('selected-plan-badge');
-    const cardInput = document.getElementById('card_code');
+    document.addEventListener('DOMContentLoaded', () => {
+        // ----------------------------------------------------
+        // Plan Radio Selection & Live Price Calculation
+        // ----------------------------------------------------
+        const radios = document.querySelectorAll('.plan-radio');
+        const priceDisplay = document.getElementById('total-price-display');
+        const planBadge = document.getElementById('selected-plan-badge');
+        const cardInput = document.getElementById('card_code');
 
-    function updateSelectedPlan() {
-        radios.forEach(radio => {
-            const card = radio.closest('.plan-card');
-            if (radio.checked) {
-                card.classList.add('border-purple-500', 'bg-purple-950/30', 'ring-2', 'ring-purple-500/50');
-                card.classList.remove('border-gray-700', 'bg-gray-900');
-                
-                const price = parseFloat(radio.dataset.price || 0);
-                const days = radio.dataset.days;
-                const label = radio.dataset.label;
-                
-                priceDisplay.textContent = price.toLocaleString('ar-EG', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
-                }) + ' ج.م';
-                
-                planBadge.textContent = label + ' (' + days + ' يوم)';
-            } else {
-                card.classList.remove('border-purple-500', 'bg-purple-950/30', 'ring-2', 'ring-purple-500/50');
-                card.classList.add('border-gray-700', 'bg-gray-900');
-            }
-        });
-    }
+        function updateSelectedPlan() {
+            radios.forEach(radio => {
+                const card = radio.closest('.plan-card');
+                if (radio.checked) {
+                    card.classList.add('border-purple-500', 'bg-purple-950/30', 'ring-2', 'ring-purple-500/50');
+                    card.classList.remove('border-gray-700', 'bg-gray-900');
 
-    radios.forEach(radio => {
-        radio.addEventListener('change', updateSelectedPlan);
-        const card = radio.closest('.plan-card');
-        card.addEventListener('click', () => {
-            radio.checked = true;
-            updateSelectedPlan();
-        });
-    });
+                    const price = parseFloat(radio.dataset.price || 0);
+                    const days = radio.dataset.days;
+                    const label = radio.dataset.label;
 
-    updateSelectedPlan();
+                    priceDisplay.textContent = price.toLocaleString('ar-EG', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    }) + ' ج.م';
 
-    // Auto-focus card scanner input
-    if (cardInput && !cardInput.value) {
-        cardInput.focus();
-    }
-
-    // ----------------------------------------------------
-    // Camera Barcode Scanner Logic
-    // ----------------------------------------------------
-    let subHtml5QrCode = null;
-    let isSubScanning = false;
-    let subTorchEnabled = false;
-
-    const btnTriggerCam = document.getElementById('btn-trigger-camera');
-    const cameraContainer = document.getElementById('camera-scanner-container');
-    const cameraLoading = document.getElementById('camera-loading');
-    const btnStopCam = document.getElementById('btn-sub-stop-camera');
-    const btnTorch = document.getElementById('btn-sub-torch');
-
-    function playBeep() {
-        try {
-            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            const oscillator = audioCtx.createOscillator();
-            const gainNode = audioCtx.createGain();
-            oscillator.connect(gainNode);
-            gainNode.connect(audioCtx.destination);
-            oscillator.type = "sine";
-            oscillator.frequency.setValueAtTime(1200, audioCtx.currentTime);
-            gainNode.gain.setValueAtTime(0.15, audioCtx.currentTime);
-            oscillator.start();
-            setTimeout(() => {
-                oscillator.stop();
-                audioCtx.close();
-            }, 150);
-        } catch (err) {
-            console.warn("AudioContext beep failed:", err);
-        }
-    }
-
-    function startCameraScanner() {
-        if (isSubScanning) return;
-        cameraContainer.classList.remove('hidden');
-        cameraLoading.classList.remove('hidden');
-
-        try {
-            if (!subHtml5QrCode) {
-                subHtml5QrCode = new Html5Qrcode("sub-qr-reader");
-            }
-
-            const config = {
-                fps: 15,
-                qrbox: (width, height) => {
-                    const boxWidth = Math.min(width * 0.85, 280);
-                    const boxHeight = Math.min(height * 0.4, 140);
-                    return { width: boxWidth, height: boxHeight };
-                },
-                aspectRatio: 1.333333,
-                formatsToSupport: [
-                    Html5QrcodeSupportedFormats.CODE_128,
-                    Html5QrcodeSupportedFormats.CODE_39,
-                    Html5QrcodeSupportedFormats.QR_CODE,
-                    Html5QrcodeSupportedFormats.EAN_13,
-                    Html5QrcodeSupportedFormats.EAN_8
-                ]
-            };
-
-            subHtml5QrCode.start(
-                { facingMode: "environment" },
-                config,
-                onSubScanSuccess,
-                () => {}
-            ).then(() => {
-                isSubScanning = true;
-                cameraLoading.classList.add('hidden');
-            }).catch(err => {
-                console.error("Subscription camera startup failed:", err);
-                stopCameraScanner();
-                alert("تعذر تشغيل الكاميرا، يرجى التأكد من منح الصلاحيات.");
+                    planBadge.textContent = label + ' (' + days + ' يوم)';
+                } else {
+                    card.classList.remove('border-purple-500', 'bg-purple-950/30', 'ring-2', 'ring-purple-500/50');
+                    card.classList.add('border-gray-700', 'bg-gray-900');
+                }
             });
-        } catch (e) {
-            console.error("Html5Qrcode error:", e);
+        }
+
+        radios.forEach(radio => {
+            radio.addEventListener('change', updateSelectedPlan);
+            const card = radio.closest('.plan-card');
+            card.addEventListener('click', () => {
+                radio.checked = true;
+                updateSelectedPlan();
+            });
+        });
+
+        updateSelectedPlan();
+
+        // Auto-focus card scanner input
+        if (cardInput && !cardInput.value) {
+            cardInput.focus();
+        }
+
+        // ----------------------------------------------------
+        // Camera Barcode Scanner Logic
+        // ----------------------------------------------------
+        let subHtml5QrCode = null;
+        let isSubScanning = false;
+        let subTorchEnabled = false;
+
+        const btnTriggerCam = document.getElementById('btn-trigger-camera');
+        const cameraContainer = document.getElementById('camera-scanner-container');
+        const cameraLoading = document.getElementById('camera-loading');
+        const btnStopCam = document.getElementById('btn-sub-stop-camera');
+        const btnTorch = document.getElementById('btn-sub-torch');
+
+        function playBeep() {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                oscillator.type = "sine";
+                oscillator.frequency.setValueAtTime(1200, audioCtx.currentTime);
+                gainNode.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                oscillator.start();
+                setTimeout(() => {
+                    oscillator.stop();
+                    audioCtx.close();
+                }, 150);
+            } catch (err) {
+                console.warn("AudioContext beep failed:", err);
+            }
+        }
+
+        function startCameraScanner() {
+            if (isSubScanning) return;
+            cameraContainer.classList.remove('hidden');
+            cameraLoading.classList.remove('hidden');
+
+            try {
+                if (!subHtml5QrCode) {
+                    subHtml5QrCode = new Html5Qrcode("sub-qr-reader");
+                }
+
+                const config = {
+                    fps: 15,
+                    qrbox: (width, height) => {
+                        const boxWidth = Math.min(width * 0.85, 280);
+                        const boxHeight = Math.min(height * 0.4, 140);
+                        return { width: boxWidth, height: boxHeight };
+                    },
+                    aspectRatio: 1.333333,
+                    formatsToSupport: [
+                        Html5QrcodeSupportedFormats.CODE_128,
+                        Html5QrcodeSupportedFormats.CODE_39,
+                        Html5QrcodeSupportedFormats.QR_CODE,
+                        Html5QrcodeSupportedFormats.EAN_13,
+                        Html5QrcodeSupportedFormats.EAN_8
+                    ]
+                };
+
+                subHtml5QrCode.start(
+                    { facingMode: "environment" },
+                    config,
+                    onSubScanSuccess,
+                    () => { }
+                ).then(() => {
+                    isSubScanning = true;
+                    cameraLoading.classList.add('hidden');
+                }).catch(err => {
+                    console.error("Subscription camera startup failed:", err);
+                    stopCameraScanner();
+                    alert("تعذر تشغيل الكاميرا، يرجى التأكد من منح الصلاحيات.");
+                });
+            } catch (e) {
+                console.error("Html5Qrcode error:", e);
+                stopCameraScanner();
+            }
+        }
+
+        function stopCameraScanner() {
+            isSubScanning = false;
+            subTorchEnabled = false;
+            cameraContainer.classList.add('hidden');
+            if (btnTorch) {
+                btnTorch.textContent = "تشغيل الكشاف";
+                btnTorch.classList.add('hidden');
+            }
+
+            if (subHtml5QrCode) {
+                subHtml5QrCode.stop().then(() => {
+                    console.log("Subscription camera stopped.");
+                }).catch(err => {
+                    console.warn("Stop camera failed:", err);
+                });
+            }
+        }
+
+        function onSubScanSuccess(decodedText) {
+            playBeep();
+            if (cardInput) {
+                cardInput.value = decodedText;
+                // Visual success indicator
+                cardInput.classList.add('ring-4', 'ring-emerald-500', 'border-emerald-400');
+                setTimeout(() => {
+                    cardInput.classList.remove('ring-4', 'ring-emerald-500', 'border-emerald-400');
+                }, 1200);
+            }
             stopCameraScanner();
         }
-    }
 
-    function stopCameraScanner() {
-        isSubScanning = false;
-        subTorchEnabled = false;
-        cameraContainer.classList.add('hidden');
+        if (btnTriggerCam) {
+            btnTriggerCam.addEventListener('click', () => {
+                if (isSubScanning) {
+                    stopCameraScanner();
+                } else {
+                    startCameraScanner();
+                }
+            });
+        }
+
+        if (btnStopCam) {
+            btnStopCam.addEventListener('click', stopCameraScanner);
+        }
+
         if (btnTorch) {
-            btnTorch.textContent = "تشغيل الكشاف";
-            btnTorch.classList.add('hidden');
-        }
-
-        if (subHtml5QrCode) {
-            subHtml5QrCode.stop().then(() => {
-                console.log("Subscription camera stopped.");
-            }).catch(err => {
-                console.warn("Stop camera failed:", err);
+            btnTorch.addEventListener('click', () => {
+                if (!subHtml5QrCode || !isSubScanning) return;
+                subTorchEnabled = !subTorchEnabled;
+                subHtml5QrCode.applyVideoConstraints({
+                    advanced: [{ torch: subTorchEnabled }]
+                }).then(() => {
+                    btnTorch.textContent = subTorchEnabled ? "إطفاء الكشاف" : "تشغيل الكشاف";
+                }).catch(err => {
+                    console.warn("Torch not supported:", err);
+                });
             });
         }
-    }
-
-    function onSubScanSuccess(decodedText) {
-        playBeep();
-        if (cardInput) {
-            cardInput.value = decodedText;
-            // Visual success indicator
-            cardInput.classList.add('ring-4', 'ring-emerald-500', 'border-emerald-400');
-            setTimeout(() => {
-                cardInput.classList.remove('ring-4', 'ring-emerald-500', 'border-emerald-400');
-            }, 1200);
-        }
-        stopCameraScanner();
-    }
-
-    if (btnTriggerCam) {
-        btnTriggerCam.addEventListener('click', () => {
-            if (isSubScanning) {
-                stopCameraScanner();
-            } else {
-                startCameraScanner();
-            }
-        });
-    }
-
-    if (btnStopCam) {
-        btnStopCam.addEventListener('click', stopCameraScanner);
-    }
-
-    if (btnTorch) {
-        btnTorch.addEventListener('click', () => {
-            if (!subHtml5QrCode || !isSubScanning) return;
-            subTorchEnabled = !subTorchEnabled;
-            subHtml5QrCode.applyVideoConstraints({
-                advanced: [{ torch: subTorchEnabled }]
-            }).then(() => {
-                btnTorch.textContent = subTorchEnabled ? "إطفاء الكشاف" : "تشغيل الكشاف";
-            }).catch(err => {
-                console.warn("Torch not supported:", err);
-            });
-        });
-    }
-});
+    });
 </script>
 {% endblock %}

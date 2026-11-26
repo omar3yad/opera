@@ -418,6 +418,52 @@ async def test_renew_before_expiry(db_session: AsyncSession, audit_service):
 
 
 @pytest.mark.asyncio
+async def test_renew_expired_subscription(db_session: AsyncSession, audit_service):
+    plan = SubscriptionPlan(label="Plan Renew Expired", duration_days=30, price_piastres=10000, is_active=True, created_by=1)
+    sub = Subscriber(full_name="User Renew Expired", plate_number="س و ي 9 9 9")
+    card = ParkingCard(card_code="CARD-RN-EXP", status=CardStatus.AVAILABLE)
+    db_session.add_all([plan, sub, card])
+    await db_session.commit()
+
+    service = SubscriptionService(
+        db=db_session,
+        subscription_repo=SubscriptionRepository(db_session),
+        plan_repo=SubscriptionPlanRepository(db_session),
+        card_service=CardService(db_session),
+        audit_service=audit_service,
+    )
+
+    # Create an expired subscription (e.g. ended yesterday)
+    yesterday = cairo_now().date() - timedelta(days=1)
+    sub_orig = await service.create_subscription(
+        SubscriptionCreate(
+            subscriber_id=sub.id,
+            plan_id=plan.id,
+            card_id=card.id,
+            start_date=yesterday - timedelta(days=30),
+            end_date=yesterday,
+            amount_paid_egp=100.0,
+        ),
+        admin_id=1,
+    )
+    # Mark it EXPIRED and free card as would happen upon expiration
+    sub_orig.status = SubscriptionStatus.EXPIRED
+    card.status = CardStatus.AVAILABLE
+    await db_session.commit()
+
+    # Now renew the expired subscription
+    renewed = await service.renew_subscription(
+        sub_orig.id,
+        SubscriptionRenew(amount_paid_egp=100.0, notes="Renewing after expiration"),
+        admin_id=1,
+    )
+    assert renewed.status == SubscriptionStatus.ACTIVE
+    assert renewed.start_date == cairo_now().date()
+    assert renewed.card_id == card.id
+    assert card.status == CardStatus.IN_USE
+
+
+@pytest.mark.asyncio
 async def test_expire_overdue_bulk(db_session: AsyncSession, audit_service):
     service = SubscriptionService(
         db=db_session,

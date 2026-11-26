@@ -1,13 +1,15 @@
 from datetime import date, datetime
-from typing import Optional, List, Dict, Any
+from typing import Annotated, Optional, List, Dict, Any
 from fastapi import APIRouter, Depends, Query, Request, UploadFile, File, Form, Response, Body, HTTPException
 from fastapi.responses import RedirectResponse, JSONResponse
+from pydantic import BeforeValidator
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
 from dependencies import require_admin
 from models.user import User
-from models.parking_card import CardStatus
+from models.parking_card import ParkingCard, CardStatus
 from models.subscription import SubscriptionStatus
 from repositories.subscription_plan_repo import SubscriptionPlanRepository
 from repositories.subscriber_repo import SubscriberRepository
@@ -20,6 +22,36 @@ from services.subscriber_service import SubscriberService
 from services.subscription_service import SubscriptionService
 from services.card_service import CardService
 from services.excel_import_service import ExcelImportService
+from utils.time import parse_month_param
+
+
+def _empty_to_none(v: str | None) -> str | None:
+    """Coerce empty-string query params (from HTML forms) to None."""
+    if v == "":
+        return None
+    return v
+
+
+_OptStr = Annotated[Optional[str], BeforeValidator(_empty_to_none)]
+
+
+def _parse_int(v: str | None) -> int | None:
+    if not v:
+        return None
+    try:
+        return int(v)
+    except (ValueError, TypeError):
+        return None
+
+
+def _parse_subscription_status(v: str | None) -> SubscriptionStatus | None:
+    if not v:
+        return None
+    try:
+        return SubscriptionStatus[v.strip().upper()]
+    except KeyError:
+        return None
+
 
 router = APIRouter(prefix="/ui/admin", tags=["ui-subscriptions"])
 
@@ -46,15 +78,19 @@ async def admin_plans_page(
 @router.get("/subscribers")
 async def admin_subscribers_page(
     request: Request,
-    search: str | None = None,
-    status: str | None = None,
-    plan_id: int | None = None,
-    expiring_days: int | None = None,
+    search: _OptStr = Query(None),
+    status: _OptStr = Query(None),
+    plan_id: _OptStr = Query(None),
+    expiring_days: _OptStr = Query(None),
+    card_code: _OptStr = Query(None),
     page: int = Query(1, ge=1),
-    size: int = Query(20, ge=1, le=100),
+    size: int = Query(30, ge=1, le=500),
     current_user: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
+    parsed_plan_id = _parse_int(plan_id)
+    parsed_expiring_days = _parse_int(expiring_days)
+
     subscriber_repo = SubscriberRepository(db)
     sub_repo = SubscriptionRepository(db)
     plan_repo = SubscriptionPlanRepository(db)
@@ -64,9 +100,10 @@ async def admin_subscribers_page(
     subscribers, total = await subscriber_service.get_filtered(
         search=search,
         status_filter=status,
-        plan_id=plan_id,
-        expiring_days=expiring_days,
+        plan_id=parsed_plan_id,
+        expiring_days=parsed_expiring_days,
         subscription_repo=sub_repo,
+        card_code=card_code,
         page=page,
         size=size,
     )
@@ -94,9 +131,10 @@ async def admin_subscribers_page(
             "total_pages": total_pages,
             "plans": active_plans,
             "search": search or "",
+            "card_code": card_code or "",
             "status": status or "",
-            "plan_id": plan_id,
-            "expiring_days": expiring_days,
+            "plan_id": parsed_plan_id,
+            "expiring_days": parsed_expiring_days,
         },
     )
 
@@ -237,6 +275,17 @@ async def admin_subscriber_detail_page(
         if active_sub.card_id:
             active_card = await card_repo.get_by_id(active_sub.card_id)
 
+    # Find latest past subscription if no currently active subscription
+    latest_sub = None
+    latest_plan = None
+    latest_card = None
+    if not active_sub and history:
+        latest_sub = history[0]
+        if latest_sub:
+            latest_plan = await plan_repo.get_by_id(latest_sub.plan_id)
+            if latest_sub.card_id:
+                latest_card = await card_repo.get_by_id(latest_sub.card_id)
+
     # Fetch recent sessions (last 10) for this subscriber
     sub_ids = [s.id for s in history]
     sessions, _ = await session_repo.get_by_subscription_ids(sub_ids, page=1, size=10)
@@ -262,6 +311,9 @@ async def admin_subscriber_detail_page(
             "active_subscription": active_sub,
             "active_plan": active_plan,
             "active_card": active_card,
+            "latest_subscription": latest_sub,
+            "latest_plan": latest_plan,
+            "latest_card": latest_card,
             "history": history_with_plans,
             "sessions": sessions,
         },
@@ -276,6 +328,7 @@ async def admin_subscriber_subscribe_page(
     db: AsyncSession = Depends(get_db),
 ):
     subscriber_repo = SubscriberRepository(db)
+    sub_repo = SubscriptionRepository(db)
     plan_repo = SubscriptionPlanRepository(db)
     card_repo = ParkingCardRepository(db)
 
@@ -286,6 +339,25 @@ async def admin_subscriber_subscribe_page(
     active_plans = await plan_repo.get_all(active_only=True)
     cards, _ = await card_repo.get_all(status=CardStatus.AVAILABLE, page=1, size=200)
 
+    # Check if subscriber has a previous subscription or card to auto-fill
+    latest_sub = await sub_repo.get_latest_for_subscriber(subscriber_id)
+    latest_card_code = ""
+    latest_plan_id = None
+    latest_price = None
+    if latest_sub:
+        if latest_sub.card_id:
+            card_obj = await card_repo.get_by_id(latest_sub.card_id)
+            if card_obj:
+                latest_card_code = card_obj.card_code
+        latest_plan_id = latest_sub.plan_id
+        if latest_sub.amount_paid_piastres:
+            latest_price = latest_sub.amount_paid_piastres / 100.0
+
+    users_res = await db.execute(
+        select(User).where(User.is_active == True).order_by(User.full_name)
+    )
+    operators = list(users_res.scalars().all())
+
     templates = request.app.state.templates
     return templates.TemplateResponse(
         "admin/subscriber_subscribe.html",
@@ -295,6 +367,10 @@ async def admin_subscriber_subscribe_page(
             "subscriber": subscriber,
             "plans": active_plans,
             "cards": cards,
+            "operators": operators,
+            "latest_card_code": latest_card_code,
+            "latest_plan_id": latest_plan_id,
+            "latest_price": latest_price,
         },
     )
 
@@ -309,16 +385,26 @@ async def admin_subscriber_renew_page(
     subscriber_repo = SubscriberRepository(db)
     sub_repo = SubscriptionRepository(db)
     plan_repo = SubscriptionPlanRepository(db)
+    card_repo = ParkingCardRepository(db)
 
     subscriber = await subscriber_repo.get_by_id(subscriber_id)
     if not subscriber:
         return RedirectResponse("/ui/admin/subscribers", status_code=303)
 
-    active_sub = await sub_repo.get_active_for_subscriber(subscriber_id)
-    if not active_sub:
+    target_sub = await sub_repo.get_active_for_subscriber(subscriber_id)
+    if not target_sub:
+        target_sub = await sub_repo.get_latest_for_subscriber(subscriber_id)
+
+    if not target_sub:
         return RedirectResponse(f"/ui/admin/subscribers/{subscriber_id}/subscribe", status_code=303)
 
-    plan = await plan_repo.get_by_id(active_sub.plan_id)
+    plan = await plan_repo.get_by_id(target_sub.plan_id)
+    card = await card_repo.get_by_id(target_sub.card_id) if target_sub.card_id else None
+
+    users_res = await db.execute(
+        select(User).where(User.is_active == True).order_by(User.full_name)
+    )
+    operators = list(users_res.scalars().all())
 
     templates = request.app.state.templates
     return templates.TemplateResponse(
@@ -327,8 +413,10 @@ async def admin_subscriber_renew_page(
             "request": request,
             "user": current_user,
             "subscriber": subscriber,
-            "subscription": active_sub,
+            "subscription": target_sub,
             "plan": plan,
+            "card": card,
+            "operators": operators,
         },
     )
 
@@ -336,20 +424,33 @@ async def admin_subscriber_renew_page(
 @router.get("/subscriptions")
 async def admin_subscriptions_page(
     request: Request,
-    status: SubscriptionStatus | None = None,
-    plan_id: int | None = None,
+    status: _OptStr = Query(None),
+    plan_id: _OptStr = Query(None),
+    operator_id: _OptStr = Query(None),
+    card_code: _OptStr = Query(None),
+    month: _OptStr = Query(None),
     page: int = Query(1, ge=1),
-    size: int = Query(20, ge=1, le=100),
+    size: int = Query(30, ge=1, le=500),
     current_user: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
+    parsed_plan_id = _parse_int(plan_id)
+    parsed_status = _parse_subscription_status(status)
+    parsed_operator_id = _parse_int(operator_id)
+    month_range = parse_month_param(month)
+    start_date, end_date = month_range if month_range else (None, None)
+
     sub_repo = SubscriptionRepository(db)
     plan_repo = SubscriptionPlanRepository(db)
     subscriber_repo = SubscriberRepository(db)
 
     subscriptions, total = await sub_repo.get_filtered(
-        status=status,
-        plan_id=plan_id,
+        status=parsed_status,
+        plan_id=parsed_plan_id,
+        card_code=card_code,
+        collected_by=parsed_operator_id,
+        start_date=start_date,
+        end_date=end_date,
         page=page,
         size=size,
     )
@@ -358,7 +459,12 @@ async def admin_subscriptions_page(
     active_plans = [p for p in all_plans if p.is_active]
     plans_map = {p.id: p for p in all_plans}
 
-    # Fetch subscribers in batch
+    users_res = await db.execute(
+        select(User).where(User.is_active == True).order_by(User.full_name)
+    )
+    operators = list(users_res.scalars().all())
+
+    # Fetch subscribers, cards, and collectors in batch
     subscriber_ids = list({s.subscriber_id for s in subscriptions})
     subscribers_map = {}
     for sid in subscriber_ids:
@@ -366,14 +472,30 @@ async def admin_subscriptions_page(
         if sub:
             subscribers_map[sid] = sub
 
+    card_ids = list({s.card_id for s in subscriptions if s.card_id})
+    cards_map = {}
+    if card_ids:
+        cards_res = await db.execute(select(ParkingCard).where(ParkingCard.id.in_(card_ids)))
+        cards_map = {c.id: c for c in cards_res.scalars().all()}
+
+    collector_ids = list({s.collected_by for s in subscriptions if s.collected_by})
+    collectors_map = {}
+    if collector_ids:
+        collectors_res = await db.execute(select(User).where(User.id.in_(collector_ids)))
+        collectors_map = {u.id: u for u in collectors_res.scalars().all()}
+
     enriched_items = []
     for s in subscriptions:
         sub_obj = subscribers_map.get(s.subscriber_id)
         plan_obj = plans_map.get(s.plan_id)
+        collector_obj = collectors_map.get(s.collected_by)
+        card_obj = cards_map.get(s.card_id)
         enriched_items.append({
             "subscription": s,
             "subscriber": sub_obj,
             "plan": plan_obj,
+            "collector": collector_obj,
+            "card": card_obj,
         })
 
     total_pages = (total + size - 1) // size if total > 0 else 1
@@ -390,8 +512,12 @@ async def admin_subscriptions_page(
             "size": size,
             "total_pages": total_pages,
             "plans": active_plans,
-            "status": status.value if status else "",
-            "plan_id": plan_id,
+            "status": parsed_status.value if parsed_status else "",
+            "plan_id": parsed_plan_id,
+            "card_code": card_code or "",
+            "operators": operators,
+            "operator_id": parsed_operator_id,
+            "month": month or "",
         },
     )
 

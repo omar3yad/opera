@@ -1,12 +1,47 @@
 from dependencies import require_operator
 from datetime import date
+from typing import Annotated, Optional, Any
 from fastapi import APIRouter, Depends, Query, HTTPException, status
+from fastapi.responses import StreamingResponse
+from pydantic import BeforeValidator
+from sqlalchemy import select, case
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
 from dependencies import require_admin, require_any_role
 from models.user import User, UserRole
-from models.subscription import SubscriptionStatus
+from models.subscription import SubscriptionStatus, Subscription
+from models.subscriber import Subscriber
+from models.parking_card import ParkingCard
+from models.subscription_plan import SubscriptionPlan
+
+
+def _empty_to_none(v: str | None) -> str | None:
+    """Coerce empty-string query params (from HTML forms) to None."""
+    if v == "":
+        return None
+    return v
+
+
+_OptStr = Annotated[Optional[str], BeforeValidator(_empty_to_none)]
+
+
+def _parse_int(v: str | None) -> int | None:
+    if not v:
+        return None
+    try:
+        return int(v)
+    except (ValueError, TypeError):
+        return None
+
+
+def _parse_subscription_status(v: str | None) -> SubscriptionStatus | None:
+    if not v:
+        return None
+    try:
+        return SubscriptionStatus[v.strip().upper()]
+    except KeyError:
+        return None
 from repositories.subscription_plan_repo import SubscriptionPlanRepository
 from repositories.subscriber_repo import SubscriberRepository
 from repositories.subscription_repo import SubscriptionRepository
@@ -18,6 +53,8 @@ from services.card_service import CardService
 from services.audit_service import AuditService
 from services.plate_service import PlateService
 from services.report_service import ReportService
+from utils.time import parse_month_param
+from utils.csv_export import generate_subscriptions_csv
 from schemas.common import PaginatedResponse
 from schemas.subscriptions import (
     PlanCreate,
@@ -29,6 +66,7 @@ from schemas.subscriptions import (
     SubscriptionCreate,
     SubscriptionRenew,
     SubscriptionRenewRequest,
+    BulkRenewRequest,
     SubscriptionCancel,
     SubscriptionCancelRequest,
     SubscriptionResponse,
@@ -177,15 +215,18 @@ async def create_subscriber(
 
 @router.get("/subscribers", response_model=PaginatedResponse[SubscriberResponse])
 async def get_subscribers(
-    search: str | None = None,
-    status: str | None = None,
-    plan_id: int | None = None,
-    expiring_days: int | None = None,
+    search: _OptStr = Query(None),
+    status: _OptStr = Query(None),
+    plan_id: _OptStr = Query(None),
+    expiring_days: _OptStr = Query(None),
     page: int = Query(1, ge=1),
-    size: int = Query(20, ge=1, le=100),
+    size: int = Query(30, ge=1, le=100),
     current_user: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
+    parsed_plan_id = _parse_int(plan_id)
+    parsed_expiring_days = _parse_int(expiring_days)
+
     subscriber_repo = SubscriberRepository(db)
     audit_service = AuditService(db)
     subscriber_service = SubscriberService(db, subscriber_repo, PlateService(), audit_service)
@@ -194,20 +235,19 @@ async def get_subscribers(
     subscribers, total = await subscriber_service.get_filtered(
         search=search,
         status_filter=status,
-        plan_id=plan_id,
-        expiring_days=expiring_days,
+        plan_id=parsed_plan_id,
+        expiring_days=parsed_expiring_days,
         subscription_repo=sub_repo,
         page=page,
         size=size,
     )
 
-    sub_repo = SubscriptionRepository(db)
     responses: list[SubscriberResponse] = []
     for subr in subscribers:
-        active_sub = await sub_repo.get_active_for_subscriber(subr.id)
-        active_sub_resp = SubscriptionResponse.model_validate(active_sub) if active_sub else None
+        current_sub = getattr(subr, "active_subscription", None)
+        sub_resp = SubscriptionResponse.model_validate(current_sub) if current_sub else None
         resp = SubscriberResponse.model_validate(subr)
-        resp.active_subscription = active_sub_resp
+        resp.active_subscription = sub_resp
         responses.append(resp)
 
     return PaginatedResponse[SubscriberResponse](
@@ -261,6 +301,12 @@ async def update_subscriber(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=e.message,
             headers={"X-Error-Code": "SUBSCRIBER_NOT_FOUND"},
+        )
+    except SubscriberPlateAlreadyExistsError as e:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(e),
+            headers={"X-Error-Code": "SUBSCRIBER_PLATE_EXISTS"},
         )
 
     return {"data": SubscriberResponse.model_validate(subscriber).model_dump(mode="json")}
@@ -348,17 +394,22 @@ async def create_subscription(
 
 @router.get("/", response_model=PaginatedResponse[SubscriptionResponse])
 async def get_subscriptions(
-    status_filter: SubscriptionStatus | None = Query(None, alias="status"),
-    plan_id: int | None = None,
+    status_filter: _OptStr = Query(None, alias="status"),
+    plan_id: _OptStr = Query(None),
+    card_code: _OptStr = Query(None),
     page: int = Query(1, ge=1),
-    size: int = Query(20, ge=1, le=100),
+    size: int = Query(30, ge=1, le=100),
     current_user: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
+    parsed_plan_id = _parse_int(plan_id)
+    parsed_status = _parse_subscription_status(status_filter)
+
     sub_repo = SubscriptionRepository(db)
     subs, total = await sub_repo.get_filtered(
-        status=status_filter,
-        plan_id=plan_id,
+        status=parsed_status,
+        plan_id=parsed_plan_id,
+        card_code=card_code,
         page=page,
         size=size,
     )
@@ -368,6 +419,116 @@ async def get_subscriptions(
         total=total,
         page=page,
         size=size,
+    )
+
+
+@router.get("/quick-find")
+async def quick_find_subscription(
+    query: str = Query(..., min_length=1),
+    current_user: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    q = query.strip()
+    card_subquery = select(ParkingCard.id).where(ParkingCard.card_code.ilike(f"%{q}%"))
+
+    stmt = (
+        select(Subscription)
+        .where(
+            (Subscription.card_id.in_(card_subquery))
+            | (Subscription.plate_number.ilike(f"%{q}%"))
+        )
+        .order_by(
+            case(
+                (Subscription.status == SubscriptionStatus.ACTIVE, 1),
+                (Subscription.status == SubscriptionStatus.EXPIRED, 2),
+                else_=3,
+            ),
+            Subscription.id.desc(),
+        )
+        .limit(1)
+    )
+    res = await db.execute(stmt)
+    sub = res.scalars().first()
+
+    if not sub:
+        subr_res = await db.execute(
+            select(Subscriber.id).where(Subscriber.full_name.ilike(f"%{q}%"))
+        )
+        subr_ids = subr_res.scalars().all()
+        if subr_ids:
+            sub_res2 = await db.execute(
+                select(Subscription)
+                .where(Subscription.subscriber_id.in_(subr_ids))
+                .order_by(
+                    case(
+                        (Subscription.status == SubscriptionStatus.ACTIVE, 1),
+                        (Subscription.status == SubscriptionStatus.EXPIRED, 2),
+                        else_=3,
+                    ),
+                    Subscription.id.desc(),
+                )
+                .limit(1)
+            )
+            sub = sub_res2.scalars().first()
+
+    if not sub:
+        return {"found": False, "message": f"لم يتم العثور على اشتراك مطابق لـ '{q}'"}
+
+    subr = await db.get(Subscriber, sub.subscriber_id)
+    plan = await db.get(SubscriptionPlan, sub.plan_id)
+    card = await db.get(ParkingCard, sub.card_id) if sub.card_id else None
+
+    return {
+        "found": True,
+        "subscription": {
+            "id": sub.id,
+            "subscriber_id": sub.subscriber_id,
+            "name": subr.full_name if subr else "مشترك",
+            "plate": subr.plate_number if subr else sub.plate_number,
+            "card": card.card_code if card else "",
+            "plan": plan.label if plan else "اشتراك",
+            "price": (plan.price_piastres / 100.0) if plan else (sub.amount_paid_piastres / 100.0),
+            "status": sub.status.value if hasattr(sub.status, "value") else str(sub.status),
+            "end_date": str(sub.end_date),
+        },
+    }
+
+
+@router.get("/export/csv")
+async def export_subscriptions_csv(
+    status: _OptStr = Query(None),
+    plan_id: _OptStr = Query(None),
+    operator_id: _OptStr = Query(None),
+    card_code: _OptStr = Query(None),
+    month: _OptStr = Query(None),
+    current_user: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    parsed_plan_id = _parse_int(plan_id)
+    parsed_status = _parse_subscription_status(status)
+    parsed_operator_id = _parse_int(operator_id)
+    month_range = parse_month_param(month)
+    start_date, end_date = month_range if month_range else (None, None)
+
+    sub_repo = SubscriptionRepository(db)
+    rows = await sub_repo.get_for_export(
+        status=parsed_status,
+        plan_id=parsed_plan_id,
+        card_code=card_code,
+        collected_by=parsed_operator_id,
+        start_date=start_date,
+        end_date=end_date,
+    )
+
+    generator = generate_subscriptions_csv(rows)
+    m_slug = month.strip() if month and month.strip() else "all"
+    today_str = date.today().isoformat()
+    filename = f"subscriptions_{m_slug}_{today_str}.csv"
+
+    return StreamingResponse(
+        generator,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 
@@ -417,6 +578,41 @@ async def renew_subscription(
         )
 
     return {"data": SubscriptionResponse.model_validate(new_sub).model_dump(mode="json")}
+
+
+@router.post("/bulk-renew")
+async def bulk_renew_subscriptions(
+    data: BulkRenewRequest,
+    current_user: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    sub_repo = SubscriptionRepository(db)
+    plan_repo = SubscriptionPlanRepository(db)
+    card_service = CardService(db)
+    audit_service = AuditService(db)
+    sub_service = SubscriptionService(db, sub_repo, plan_repo, card_service, audit_service)
+
+    try:
+        renewed, total_piastres, errors = await sub_service.bulk_renew_subscriptions(
+            subscription_ids=data.subscription_ids,
+            collected_by=data.collected_by,
+            start_mode=data.start_mode,
+            admin_id=current_user.id,
+            notes=data.notes,
+        )
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        )
+
+    return {
+        "success": True,
+        "renewed_count": len(renewed),
+        "total_amount_egp": total_piastres / 100.0,
+        "renewed_subscription_ids": [s.id for s in renewed],
+        "errors": errors,
+    }
 
 
 @router.patch("/{subscription_id}/cancel")

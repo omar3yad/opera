@@ -43,7 +43,7 @@ async def test_create_card_duplicate(async_client, db_session, auth_service):
 @pytest.mark.asyncio
 async def test_create_card_invalid_barcode(async_client, db_session, auth_service):
     await setup_admin(db_session, auth_service, async_client)
-    response = await async_client.post("/api/v1/cards/", json={"card_code": "كرت-001"})
+    response = await async_client.post("/api/v1/cards/", json={"card_code": "كارت-001"})
     assert response.status_code == 422
     assert response.json()["code"] == "INVALID_BARCODE_FORMAT"
 

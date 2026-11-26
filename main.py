@@ -29,7 +29,9 @@ async def lifespan(app: FastAPI):
 
     # 2. Phase 4: Subscription expiry and pending activation
     try:
+        from sqlalchemy import select
         from database import AsyncSessionLocal
+        from models.user import User
         from repositories.subscription_repo import SubscriptionRepository
         from repositories.subscription_plan_repo import SubscriptionPlanRepository
         from services.subscription_service import SubscriptionService
@@ -49,9 +51,12 @@ async def lifespan(app: FastAPI):
             expired_count = await sub_svc.expire_overdue_subscriptions()
             activated_count = await sub_svc.activate_pending_subscriptions()
 
-            if expired_count > 0 or activated_count > 0:
+            first_admin = (await session.execute(
+                select(User.id).order_by(User.id.asc()).limit(1)
+            )).scalar()
+            if first_admin and (expired_count > 0 or activated_count > 0):
                 await audit_svc.log(
-                    actor_id=1,
+                    actor_id=first_admin,
                     action="SUBSCRIPTIONS_BULK_EXPIRED",
                     entity_type="system",
                     entity_id=0,
