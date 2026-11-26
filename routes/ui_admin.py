@@ -706,23 +706,27 @@ async def admin_cards_page(
     request: Request,
     status: Optional[str] = None,
     search: Optional[str] = None,
+    card_type: Optional[str] = None,
     page: int = Query(1, ge=1),
     current_user: User = Depends(require_admin_ui),
     db: AsyncSession = Depends(get_db),
 ):
     from repositories.card_repo import ParkingCardRepository
+    from services.club_service import ClubService
     from models.parking_card import CardStatus
     
     card_status = None
     if status:
         try:
-            card_status = CardStatus(status.upper())
+            card_status = CardStatus(status.lower())
         except ValueError:
             pass
 
     card_repo = ParkingCardRepository(db)
-    cards, total = await card_repo.get_all(status=card_status, search=search, page=page, size=30)
+    card_type = card_type.upper() if card_type and card_type.upper() in ("REGULAR", "CLUB") else None
+    cards, total = await card_repo.get_all(status=card_status, search=search, page=page, size=30, card_type=card_type)
     counts = await card_repo.get_counts()
+    club_status = await ClubService(db, get_settings()).status()
     
     total_pages = max(1, (total + 29) // 30)
 
@@ -738,6 +742,8 @@ async def admin_cards_page(
             "current_page": page,
             "total_pages": total_pages,
             "selected_status": status or "",
+            "selected_card_type": card_type or "",
+            "club_status": club_status,
             "search": search or "",
         },
     )

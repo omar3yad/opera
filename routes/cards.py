@@ -13,10 +13,12 @@ from schemas.parking_card import (
     ParkingCardRangeCreate,
     ParkingCardResponse,
     ParkingCardStatusUpdate,
+    ParkingCardTypeUpdate,
+    ParkingCardBulkTypeUpdate,
 )
 from services.card_service import CardService
 from services.audit_service import AuditService
-from services.exceptions import InvalidBarcodeFormatError
+from services.exceptions import InvalidBarcodeFormatError, CardTypeChangeNotAllowedError
 
 router = APIRouter(prefix="/api/v1/cards", tags=["cards"])
 
@@ -51,7 +53,7 @@ async def create_card(
             headers={"X-Error-Code": "CARD_CODE_ALREADY_EXISTS"},
         )
 
-    card = await card_repo.create(normalized)
+    card = await card_repo.create(normalized, data.card_type)
     await db.commit()
     await db.refresh(card)
 
@@ -90,7 +92,7 @@ async def create_cards_bulk(
             headers={"X-Error-Code": "ALL_CARDS_EXIST"},
         )
 
-    cards = await card_repo.bulk_create(new_codes)
+    cards = await card_repo.bulk_create(new_codes, data.card_type)
     await db.commit()
 
     return {
@@ -147,7 +149,7 @@ async def create_cards_range(
             headers={"X-Error-Code": "ALL_CARDS_EXIST"},
         )
 
-    cards = await card_repo.bulk_create(new_codes)
+    cards = await card_repo.bulk_create(new_codes, data.card_type)
     await db.commit()
 
     return {
@@ -162,12 +164,13 @@ async def create_cards_range(
 async def get_cards(
     status: CardStatus | None = None,
     search: str | None = None,
+    card_type: str | None = Query(None, pattern="^(REGULAR|CLUB)$"),
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=100),
     current_user: User = Depends(require_admin),
     card_repo: ParkingCardRepository = Depends(get_card_repo),
 ):
-    cards, total = await card_repo.get_all(status=status, search=search, page=page, size=size)
+    cards, total = await card_repo.get_all(status=status, search=search, page=page, size=size, card_type=card_type)
     responses = [ParkingCardResponse.model_validate(c) for c in cards]
     return PaginatedResponse[ParkingCardResponse](
         data=responses,
@@ -244,3 +247,71 @@ async def update_card_status(
     )
 
     return {"data": ParkingCardResponse.model_validate(card).model_dump(mode="json")}
+
+
+@router.patch("/{card_code}/type")
+async def update_card_type(
+    card_code: str,
+    data: ParkingCardTypeUpdate,
+    current_user: User = Depends(require_admin),
+    card_service: CardService = Depends(get_card_service),
+    card_repo: ParkingCardRepository = Depends(get_card_repo),
+):
+    try:
+        normalized = card_service.normalize_code(card_code)
+    except InvalidBarcodeFormatError as e:
+        raise HTTPException(
+            status_code=422,
+            detail=e.message,
+            headers={"X-Error-Code": "INVALID_BARCODE_FORMAT"},
+        )
+
+    card = await card_repo.get_by_code(normalized)
+    if not card:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Card '{card_code}' not found",
+            headers={"X-Error-Code": "CARD_NOT_FOUND"},
+        )
+
+    try:
+        card = await card_service.set_card_type(card, data.card_type, current_user.id)
+    except CardTypeChangeNotAllowedError:
+        raise HTTPException(
+            status_code=409,
+            detail="مينفعش تغيير نوع الكارت وهو داخل الجراج أو عليه اشتراك.",
+            headers={"X-Error-Code": "CARD_TYPE_CHANGE_NOT_ALLOWED"},
+        )
+    return {"data": ParkingCardResponse.model_validate(card).model_dump(mode="json")}
+
+
+@router.post("/bulk-type")
+async def update_cards_type_bulk(
+    data: ParkingCardBulkTypeUpdate,
+    current_user: User = Depends(require_admin),
+    card_service: CardService = Depends(get_card_service),
+    card_repo: ParkingCardRepository = Depends(get_card_repo),
+):
+    """Apply a type to many cards. One bad card never blocks the others."""
+    updated: list[str] = []
+    errors: list[dict] = []
+    seen: set[str] = set()
+    for raw in data.card_codes:
+        try:
+            code = card_service.normalize_code(raw)
+        except InvalidBarcodeFormatError:
+            errors.append({"card_code": raw, "error": "كود غير صالح"})
+            continue
+        if code in seen:
+            continue
+        seen.add(code)
+        card = await card_repo.get_by_code(code)
+        if not card:
+            errors.append({"card_code": code, "error": "الكارت غير مسجل"})
+            continue
+        try:
+            await card_service.set_card_type(card, data.card_type, current_user.id)
+            updated.append(code)
+        except CardTypeChangeNotAllowedError:
+            errors.append({"card_code": code, "error": "الكارت داخل الجراج أو عليه اشتراك"})
+    return {"updated": updated, "errors": errors}

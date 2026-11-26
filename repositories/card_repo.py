@@ -21,17 +21,17 @@ class ParkingCardRepository:
         )
         return result.scalars().first()
 
-    async def create(self, card_code: str) -> ParkingCard:
+    async def create(self, card_code: str, card_type: str = "REGULAR") -> ParkingCard:
         """Creates a single new card in the AVAILABLE status, flushing changes."""
-        card = ParkingCard(card_code=card_code, status=CardStatus.AVAILABLE)
+        card = ParkingCard(card_code=card_code, status=CardStatus.AVAILABLE, card_type=card_type)
         self.db.add(card)
         await self.db.flush()
         return card
 
-    async def bulk_create(self, card_codes: list[str]) -> list[ParkingCard]:
+    async def bulk_create(self, card_codes: list[str], card_type: str = "REGULAR") -> list[ParkingCard]:
         """Bulk creates multiple cards in the AVAILABLE status, flushing once."""
         cards = [
-            ParkingCard(card_code=code, status=CardStatus.AVAILABLE)
+            ParkingCard(card_code=code, status=CardStatus.AVAILABLE, card_type=card_type)
             for code in card_codes
         ]
         self.db.add_all(cards)
@@ -44,6 +44,7 @@ class ParkingCardRepository:
         search: str | None = None,
         page: int = 1,
         size: int = 20,
+        card_type: str | None = None,
     ) -> tuple[list[ParkingCard], int]:
         """Returns a paginated list of cards (with optional status & search filter) and the total count."""
         query = select(ParkingCard)
@@ -52,6 +53,10 @@ class ParkingCardRepository:
         if status is not None:
             query = query.where(ParkingCard.status == status)
             count_query = count_query.where(ParkingCard.status == status)
+
+        if card_type:
+            query = query.where(ParkingCard.card_type == card_type)
+            count_query = count_query.where(ParkingCard.card_type == card_type)
 
         if search:
             search_clean = f"%{search.strip().upper()}%"
@@ -75,7 +80,17 @@ class ParkingCardRepository:
         )
         counts = {status.value: count for status, count in result.all()}
         total = sum(counts.values())
+        club_total = (await self.db.execute(
+            select(func.count(ParkingCard.id)).where(ParkingCard.card_type == "CLUB")
+        )).scalar() or 0
+        club_in_use = (await self.db.execute(
+            select(func.count(ParkingCard.id)).where(
+                ParkingCard.card_type == "CLUB", ParkingCard.status == CardStatus.IN_USE
+            )
+        )).scalar() or 0
         return {
+            "club": club_total,
+            "club_in_use": club_in_use,
             "total": total,
             "available": counts.get(CardStatus.AVAILABLE.value, 0),
             "in_use": counts.get(CardStatus.IN_USE.value, 0),
