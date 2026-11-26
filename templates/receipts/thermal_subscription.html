@@ -5,50 +5,57 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>إيصال اشتراك</title>
-  <link rel="stylesheet" href="/static/print.css">
   <style>
+    /* ===== SCREEN STYLES ===== */
     body {
       width: 80mm;
+      max-width: 80mm;
+      box-sizing: border-box;
       font-family: 'Courier New', Courier, monospace;
       font-size: 13pt;
       direction: rtl;
-      margin: 0;
+      margin: 0 auto;
       padding: 4mm;
       background: #fff;
       color: #000;
     }
 
-    .sep {
-      white-space: pre;
-      margin: 3px 0;
-      text-align: center;
-    }
+    .sep { white-space: pre; margin: 3px 0; text-align: center; overflow: hidden; }
+    .lbl { font-size: 12pt; flex-shrink: 0; }
+    .val { font-weight: bold; }
+    .total-line { font-size: 17pt; font-weight: bold; }
+    .center { text-align: center; }
+    .bold { font-weight: bold; }
+    .row { display: flex; justify-content: space-between; margin: 4px 0; gap: 4px; }
 
-    .lbl {
-      font-size: 12pt;
-    }
-
-    .val {
-      font-weight: bold;
-    }
-
-    .total-line {
-      font-size: 17pt;
-      font-weight: bold;
-    }
-
-    .center {
-      text-align: center;
-    }
-
-    .bold {
-      font-weight: bold;
-    }
-
-    .row {
-      display: flex;
-      justify-content: space-between;
-      margin: 4px 0;
+    /* ===== PRINT STYLES (inline – not affected by nginx cache) ===== */
+    @media print {
+      @page {
+        size: 80mm auto;
+        margin: 0 !important;
+      }
+      body {
+        width: 72mm !important;
+        max-width: 72mm !important;
+        box-sizing: border-box !important;
+        margin: 0 auto !important;
+        padding: 0 2mm !important;
+        font-size: 10pt !important;
+      }
+      .no-print { display: none !important; }
+      .receipt-body { display: block !important; }
+      .sep { overflow: hidden; white-space: nowrap; }
+      .total-line { font-size: 14pt !important; }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 2px;
+        width: 100%;
+      }
+      .lbl { flex: 0 1 auto; white-space: nowrap; font-size: 10pt !important; }
+      .val { flex: 1 1 auto; text-align: left; word-break: break-word; font-size: 10pt !important; }
+      * { box-sizing: border-box; }
     }
   </style>
 </head>

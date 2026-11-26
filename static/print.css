@@ -1,20 +1,60 @@
 @media print {
   @page {
     size: 80mm auto;
-    margin: 2mm;
+    margin: 2mm 0mm;   /* zero side margins – body padding handles whitespace */
   }
   body {
     width: 80mm;
+    max-width: 80mm;
+    box-sizing: border-box;
     font-family: 'Courier New', Courier, monospace;
-    font-size: 13pt;
+    font-size: 11pt;   /* slightly smaller so values fit on one line */
     direction: rtl;
     margin: 0;
-    padding: 0;
+    padding: 0 3mm;    /* 3mm inner padding each side = 74mm usable */
   }
   .no-print {
     display: none !important;
   }
   .receipt-body {
     display: block !important;
+  }
+  /* Prevent any overflow */
+  * {
+    box-sizing: border-box;
+    max-width: 100%;
+    word-break: break-word;
+    overflow-wrap: break-word;
+  }
+  /* Row layout: label right, value left */
+  .row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    margin: 3px 0;
+    gap: 2px;
+    width: 100%;
+  }
+  .row .lbl {
+    flex: 0 1 auto;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .row .val {
+    flex: 1 1 auto;
+    text-align: left;
+    word-break: break-all;
+  }
+  /* Keep separator lines from overflowing */
+  .sep {
+    overflow: hidden;
+    white-space: nowrap;
+    display: block;
+    width: 100%;
+  }
+  /* Total line stays large */
+  .total-line {
+    font-size: 15pt !important;
   }
 }
