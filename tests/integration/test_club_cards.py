@@ -418,3 +418,84 @@ async def test_admin_cards_page_filters_and_shows_types(async_client, db_session
 
     html = (await async_client.get("/ui/admin/cards?status=available")).text
     assert "GYM1" in html and "REG9" in html
+
+
+# --------------------------------------------------------------------------
+# Phase 4: admin card management
+# --------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_admin_card_type_api(async_client, db_session, auth_service):
+    await _admin(db_session, auth_service, async_client)
+    await _card(db_session, "A001")
+
+    res = await async_client.patch("/api/v1/cards/A001/type", json={"card_type": "CLUB"})
+    assert res.status_code == 200, res.text
+    assert res.json()["data"]["card_type"] == "CLUB"
+
+    res = await async_client.get("/api/v1/cards/?card_type=CLUB")
+    assert [c["card_code"] for c in res.json()["data"]] == ["A001"]
+    res = await async_client.get("/api/v1/cards/?card_type=REGULAR")
+    assert res.json()["data"] == []
+
+
+@pytest.mark.asyncio
+async def test_admin_card_type_conflict_while_inside(async_client, db_session, auth_service):
+    op = await setup_operator(db_session, auth_service, async_client)
+    await setup_pricing_rule(db_session)
+    await open_operator_shift(db_session, op.id)
+    await _card(db_session, "A002")
+    assert (await async_client.post("/ui/operator/api/scan", json={"card_code": "A002"})).json()["success"]
+
+    await _admin(db_session, auth_service, async_client)
+    res = await async_client.patch("/api/v1/cards/A002/type", json={"card_type": "CLUB"})
+    assert res.status_code == 409
+    assert "مينفعش" in res.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_admin_bulk_type_partial_success(async_client, db_session, auth_service):
+    op = await setup_operator(db_session, auth_service, async_client)
+    await setup_pricing_rule(db_session)
+    await open_operator_shift(db_session, op.id)
+    await _card(db_session, "B001")
+    await _card(db_session, "B002")
+    assert (await async_client.post("/ui/operator/api/scan", json={"card_code": "B002"})).json()["success"]
+
+    await _admin(db_session, auth_service, async_client)
+    res = await async_client.post(
+        "/api/v1/cards/bulk-type",
+        json={"card_codes": ["B001", "B002", "NOPE9"], "card_type": "CLUB"},
+    )
+    body = res.json()
+    assert body["updated"] == ["B001"]
+    assert {e["card_code"] for e in body["errors"]} == {"B002", "NOPE9"}
+
+
+@pytest.mark.asyncio
+async def test_create_cards_as_club(async_client, db_session, auth_service):
+    await _admin(db_session, auth_service, async_client)
+    res = await async_client.post("/api/v1/cards/range", json={"start_number": 901, "end_number": 903, "card_type": "CLUB"})
+    assert res.status_code == 201, res.text
+    res = await async_client.post("/api/v1/cards/", json={"card_code": "SINGLE1", "card_type": "CLUB"})
+    assert res.json()["data"]["card_type"] == "CLUB"
+    res = await async_client.post("/api/v1/cards/bulk", json={"card_codes": ["BL1", "BL2"], "card_type": "REGULAR"})
+    assert res.status_code == 201
+
+    db_session.expire_all()
+    clubs = (await db_session.execute(select(ParkingCard).where(ParkingCard.card_type == "CLUB"))).scalars().all()
+    assert {c.card_code for c in clubs} == {"901", "902", "903", "SINGLE1"}
+
+
+@pytest.mark.asyncio
+async def test_admin_cards_page_filters_by_type(async_client, db_session, auth_service):
+    await _admin(db_session, auth_service, async_client)
+    await _card(db_session, "CLUBX1", "CLUB")
+    await _card(db_session, "REGX1", "REGULAR")
+
+    html = (await async_client.get("/ui/admin/cards?card_type=CLUB")).text
+    assert "CLUBX1" in html and "REGX1" not in html
+    assert "حد عربيات النادي" in html
+
+    html = (await async_client.get("/ui/admin/cards?status=available")).text
+    assert "CLUBX1" in html and "REGX1" in html
