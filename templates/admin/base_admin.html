@@ -26,6 +26,19 @@
 
   <link rel="stylesheet" href="/static/css/tailwind.min.css">
   <style>
+    /* ---- Sidebar: active item + collapsible groups ---- */
+    .nav-active { background: rgba(8, 145, 178, 0.2); color: #22d3ee; border: 2px solid #06b6d4; }
+    .nav-group-btn { background: transparent; border: 0; cursor: pointer; font: inherit; }
+    .nav-chev { transition: transform 0.2s ease; }
+    .nav-group.open .nav-chev { transform: rotate(180deg); }
+    .nav-group-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.22s ease; }
+    .nav-group.open .nav-group-body { grid-template-rows: 1fr; }
+    .nav-group-inner { overflow: hidden; min-height: 0; }
+    .nav-group.open .nav-group-inner { margin: 2px 14px 4px 0; padding: 2px 10px 2px 0; border-right: 1px solid #1f2937; }
+    .nav-group-inner > * + * { margin-top: 2px; }
+    @media (prefers-reduced-motion: reduce) {
+      .nav-group-body, .nav-chev { transition: none; }
+    }
     #sidebar.collapsed {
       width: 0 !important;
       padding: 0 !important;
@@ -126,111 +139,68 @@
           </button>
         </div>
       </div>
-      <nav class="p-3 space-y-1 text-sm font-medium flex-1 overflow-y-auto">
-        <a href="/ui/admin/dashboard"
-          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path == '/ui/admin/dashboard' %}bg-cyan-600/20 text-cyan-400 font-semibold border-2 border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
-          <svg class="w-5 h-5 shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-            <rect x="3" y="3" width="7" height="9" rx="1.5"></rect>
-            <rect x="14" y="3" width="7" height="5" rx="1.5"></rect>
-            <rect x="14" y="12" width="7" height="9" rx="1.5"></rect>
-            <rect x="3" y="16" width="7" height="5" rx="1.5"></rect>
-          </svg>
-          <span>{{ t("admin.nav.dashboard", "لوحة التحكم") }}</span>
+      {%- macro ico(name) -%}
+        {%- if name == 'dash' -%}<rect x="3" y="3" width="7" height="9" rx="1.5"></rect><rect x="14" y="3" width="7" height="5" rx="1.5"></rect><rect x="14" y="12" width="7" height="9" rx="1.5"></rect><rect x="3" y="16" width="7" height="5" rx="1.5"></rect>
+        {%- elif name == 'shifts' -%}<circle cx="12" cy="12" r="9"></circle><polyline points="12 6 12 12 16 14"></polyline>
+        {%- elif name == 'sessions' -%}<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9C2.1 11.1 2 11.5 2 12v4c0 .6.4 1 1 1h2"></path><circle cx="7" cy="17" r="2"></circle><path d="M9 17h6"></path><circle cx="17" cy="17" r="2"></circle>
+        {%- elif name == 'reports' -%}<line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line>
+        {%- elif name == 'revenue' -%}<circle cx="12" cy="12" r="9"></circle><path d="M14.8 9A2 2 0 0 0 13 8h-2a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4h-2a2 2 0 0 1-1.8-1"></path><path d="M12 6v2m0 8v2"></path>
+        {%- elif name == 'users' -%}<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+        {%- elif name == 'plans' -%}<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M9 12h6m-6 4h6"></path>
+        {%- elif name == 'card' -%}<rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line>
+        {%- elif name == 'subs' -%}<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+        {%- elif name == 'cog' -%}<circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        {%- endif -%}
+      {%- endmacro %}
+
+      {%- macro nav_link(href, label, icon, active, child=false) -%}
+        <a href="{{ href }}" {% if active %}aria-current="page"{% endif %}
+          class="nav-item flex items-center gap-3 {% if child %}px-3 py-2 text-[13px]{% else %}px-3 py-2.5{% endif %} rounded-lg transition {% if active %}nav-active font-semibold{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
+          <svg class="{% if child %}w-4 h-4{% else %}w-5 h-5{% endif %} shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">{{ ico(icon) }}</svg>
+          <span>{{ label }}</span>
         </a>
-        <a href="/ui/admin/shifts"
-          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path.startswith('/ui/admin/shifts') %}bg-cyan-600/20 text-cyan-400 font-semibold border-2 border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
-          <svg class="w-5 h-5 shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="9"></circle>
-            <polyline points="12 6 12 12 16 14"></polyline>
-          </svg>
-          <span>{{ t("admin.nav.shifts", "الشيفتات") }}</span>
-        </a>
-        <a href="/ui/admin/sessions"
-          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path.startswith('/ui/admin/sessions') %}bg-cyan-600/20 text-cyan-400 font-semibold border-2 border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
-          <svg class="w-5 h-5 shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-            <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9C2.1 11.1 2 11.5 2 12v4c0 .6.4 1 1 1h2"></path>
-            <circle cx="7" cy="17" r="2"></circle>
-            <path d="M9 17h6"></path>
-            <circle cx="17" cy="17" r="2"></circle>
-          </svg>
-          <span>{{ t("admin.nav.sessions", "دخول وخروج") }}</span>
-        </a>
-        <a href="/ui/admin/reports/revenue"
-          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path.startswith('/ui/admin/reports') and not request.url.path.startswith('/ui/admin/reports/club') %}bg-cyan-600/20 text-cyan-400 font-semibold border-2 border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
-          <svg class="w-5 h-5 shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-            <line x1="18" y1="20" x2="18" y2="10"></line>
-            <line x1="12" y1="20" x2="12" y2="4"></line>
-            <line x1="6" y1="20" x2="6" y2="14"></line>
-          </svg>
-          <span>{{ t("admin.nav.reports", "التقارير") }}</span>
-        </a>
-        <a href="/ui/admin/reports/club"
-          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path.startswith('/ui/admin/reports/club') %}bg-teal-600/20 text-teal-300 font-semibold border-2 border-teal-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
-          <svg class="w-5 h-5 shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-            <circle cx="9" cy="7" r="4"></circle>
-            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-          </svg>
-          <span>تقرير أعضاء الجيم</span>
-        </a>
-        <a href="/ui/admin/rates"
-          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path.startswith('/ui/admin/rates') %}bg-cyan-600/20 text-cyan-400 font-semibold border-2 border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
-          <svg class="w-5 h-5 shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="9"></circle>
-            <path d="M14.8 9A2 2 0 0 0 13 8h-2a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4h-2a2 2 0 0 1-1.8-1"></path>
-            <path d="M12 6v2m0 8v2"></path>
-          </svg>
-          <span>{{ t("admin.nav.rates", "التعريفات") }}</span>
-        </a>
-        <a href="/ui/admin/operators"
-          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path.startswith('/ui/admin/operators') %}bg-cyan-600/20 text-cyan-400 font-semibold border-2 border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
-          <svg class="w-5 h-5 shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-            <circle cx="9" cy="7" r="4"></circle>
-            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-          </svg>
-          <span>{{ t("admin.nav.operators", "المشغلين") }}</span>
-        </a>
-        <a href="/ui/admin/subscribers"
-          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path.startswith('/ui/admin/subscribers') %}bg-cyan-600/20 text-cyan-400 font-semibold border-2 border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
-          <svg class="w-5 h-5 shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="1.8"
-            viewBox="0 0 24 24">
-            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
-            <circle cx="9" cy="7" r="4"></circle>
-            <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
-            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-          </svg>
-          <span>{{ t("admin.nav.subscribers", "المشتركين") }}</span>
-        </a>
-        <a href="/ui/admin/plans"
-          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path.startswith('/ui/admin/plans') %}bg-cyan-600/20 text-cyan-400 font-semibold border-2 border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
-          <svg class="w-5 h-5 shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="1.8"
-            viewBox="0 0 24 24">
-            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
-            <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
-            <path d="M9 12h6m-6 4h6"></path>
-          </svg>
-          <span>{{ t("admin.nav.plans", "خطط الاشتراك") }}</span>
-        </a>
-        <a href="/ui/admin/subscriptions"
-          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path.startswith('/ui/admin/subscriptions') %}bg-cyan-600/20 text-cyan-400 font-semibold border-2 border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
-          <svg class="w-5 h-5 shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="1.8"
-            viewBox="0 0 24 24">
-            <rect x="2" y="5" width="20" height="14" rx="2"></rect>
-            <line x1="2" y1="10" x2="22" y2="10"></line>
-          </svg>
-          <span>{{ t("admin.nav.subscriptions", "الاشتراكات") }}</span>
-        </a>
-        <a href="/ui/admin/cards"
-          class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if request and request.url.path.startswith('/ui/admin/cards') %}bg-cyan-600/20 text-cyan-400 font-semibold border-2 border-cyan-500{% else %}text-gray-300 hover:bg-gray-800 hover:text-white{% endif %}">
-          <svg class="w-5 h-5 shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-            <rect x="2" y="5" width="20" height="14" rx="2"></rect>
-            <line x1="2" y1="10" x2="22" y2="10"></line>
-          </svg>
-          <span>إدارة الكروت والباركود</span>
-        </a>
+      {%- endmacro %}
+
+      {%- macro nav_group(key, label, icon, open_now) -%}
+        <div class="nav-group{% if open_now %} open{% endif %}" data-group="{{ key }}">
+          <button type="button" class="nav-group-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition {% if open_now %}text-white{% else %}text-gray-300{% endif %} hover:bg-gray-800 hover:text-white"
+            aria-expanded="{{ 'true' if open_now else 'false' }}">
+            <svg class="w-5 h-5 shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">{{ ico(icon) }}</svg>
+            <span class="flex-1 text-right">{{ label }}</span>
+            <svg class="nav-chev w-4 h-4 shrink-0 text-gray-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
+          </button>
+          <div class="nav-group-body"><div class="nav-group-inner">{{ caller() }}</div></div>
+        </div>
+      {%- endmacro %}
+
+      {%- set p = request.url.path if request else '' %}
+      {%- set on_reports = p.startswith('/ui/admin/reports') %}
+      {%- set on_club = p.startswith('/ui/admin/reports/club') %}
+      {%- set on_subs = p.startswith('/ui/admin/subscribers') or p.startswith('/ui/admin/plans') or p.startswith('/ui/admin/subscriptions') %}
+      {%- set on_mgmt = p.startswith('/ui/admin/rates') or p.startswith('/ui/admin/operators') %}
+
+      <nav class="p-3 space-y-1 text-sm font-medium flex-1 overflow-y-auto" aria-label="القائمة الرئيسية">
+        {{ nav_link('/ui/admin/dashboard', t("admin.nav.dashboard", "لوحة التحكم"), 'dash', p == '/ui/admin/dashboard') }}
+        {{ nav_link('/ui/admin/shifts', t("admin.nav.shifts", "الشيفتات"), 'shifts', p.startswith('/ui/admin/shifts')) }}
+        {{ nav_link('/ui/admin/sessions', t("admin.nav.sessions", "دخول وخروج"), 'sessions', p.startswith('/ui/admin/sessions')) }}
+
+        {% call nav_group('reports', t("admin.nav.reports", "التقارير"), 'reports', on_reports) %}
+          {{ nav_link('/ui/admin/reports/revenue', 'تقرير الإيرادات', 'revenue', on_reports and not on_club, true) }}
+          {{ nav_link('/ui/admin/reports/club', 'تقرير أعضاء الجيم', 'users', on_club, true) }}
+        {% endcall %}
+
+        {% call nav_group('subs', 'المشتركين والاشتراكات', 'subs', on_subs) %}
+          {{ nav_link('/ui/admin/subscribers', t("admin.nav.subscribers", "المشتركين"), 'users', p.startswith('/ui/admin/subscribers'), true) }}
+          {{ nav_link('/ui/admin/plans', t("admin.nav.plans", "خطط الاشتراك"), 'plans', p.startswith('/ui/admin/plans'), true) }}
+          {{ nav_link('/ui/admin/subscriptions', t("admin.nav.subscriptions", "الاشتراكات"), 'card', p.startswith('/ui/admin/subscriptions'), true) }}
+        {% endcall %}
+
+        {{ nav_link('/ui/admin/cards', 'إدارة الكروت والباركود', 'card', p.startswith('/ui/admin/cards')) }}
+
+        {% call nav_group('mgmt', 'الإدارة', 'cog', on_mgmt) %}
+          {{ nav_link('/ui/admin/rates', t("admin.nav.rates", "التعريفات"), 'revenue', p.startswith('/ui/admin/rates'), true) }}
+          {{ nav_link('/ui/admin/operators', t("admin.nav.operators", "المشغلين"), 'users', p.startswith('/ui/admin/operators'), true) }}
+        {% endcall %}
 
         <div class="pt-4 mt-4 border-t border-gray-800">
           <form method="POST" action="/ui/logout">
@@ -348,6 +318,25 @@
           closeMobileSidebar();
         });
       }
+
+      // Collapsible nav groups (state persisted; a group holding the current page is always open)
+      (function () {
+        var KEY = 'garage4u_nav_groups';
+        var saved = {};
+        try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { saved = {}; }
+        document.querySelectorAll('.nav-group').forEach(function (g) {
+          var key = g.getAttribute('data-group');
+          var btn = g.querySelector('.nav-group-btn');
+          var hasActive = !!g.querySelector('[aria-current="page"]');
+          if (!hasActive && saved[key] === true) { g.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); }
+          btn.addEventListener('click', function () {
+            var open = g.classList.toggle('open');
+            btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            saved[key] = open;
+            try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) { }
+          });
+        });
+      })();
 
       // Close on navigation link click on mobile
       if (sidebar) {

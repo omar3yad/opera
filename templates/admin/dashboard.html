@@ -2,13 +2,115 @@
 
 {% block title %}{{ t("admin.dashboard.title") }}{% endblock %}
 
+{% block head %}
+<style>
+  /* ---------- Dashboard visuals (dark surface) ---------- */
+  .dv { display: flex; flex-direction: column; gap: 18px; }
+  .dv-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+  .dv-title { font-size: 24px; font-weight: 800; color: #fff; margin: 0; }
+  .dv-sub { font-size: 13px; color: #9ca3af; margin-top: 4px; }
+  .dv-seg { display: inline-flex; padding: 3px; gap: 2px; background: #111827; border: 1px solid #374151; border-radius: 12px; }
+  .dv-seg button { border: 0; background: transparent; color: #9ca3af; font: inherit; font-size: 13px; font-weight: 700; padding: 6px 14px; border-radius: 9px; cursor: pointer; transition: background .15s, color .15s; }
+  .dv-seg button:hover { color: #fff; background: rgba(148,163,184,.12); }
+  .dv-seg button[aria-pressed="true"] { background: #0e7490; color: #fff; }
+  .dv-card { background: rgba(31,41,55,.82); border: 1px solid rgba(75,85,99,.55); border-radius: 16px; padding: 18px; min-width: 0; }
+  .dv-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .dv-card-title { font-size: 15px; font-weight: 800; color: #f3f4f6; margin: 0; }
+  .dv-card-note { font-size: 12px; color: #9ca3af; margin-top: 2px; }
+  .dv-link-btn { border: 1px solid #374151; background: #111827; color: #9ca3af; font: inherit; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+  .dv-link-btn:hover { color: #fff; border-color: #4b5563; }
+  .dv-top { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; }
+  .dv-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .dv-row2 { display: grid; grid-template-columns: 2fr 1fr; gap: 18px; }
+  .dv-row3 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .dv-row4 { display: grid; grid-template-columns: 2fr 1fr; gap: 18px; }
+  @media (max-width: 1100px) { .dv-top, .dv-row2, .dv-row3, .dv-row4 { grid-template-columns: 1fr; } }
+  @media (max-width: 520px) { .dv-tiles { grid-template-columns: 1fr; } }
+  .dv-hero-label { font-size: 13px; font-weight: 700; color: #9ca3af; }
+  .dv-hero-fig { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 2px; }
+  .dv-hero-num { font-size: 56px; line-height: 1.05; font-weight: 800; color: #fff; letter-spacing: -0.01em; }
+  .dv-hero-unit { font-size: 16px; font-weight: 700; color: #9ca3af; }
+  .dv-delta { font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; min-height: 20px; }
+  .dv-split { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(75,85,99,.45); }
+  .dv-split-item { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: #cbd5e1; }
+  .dv-split-item b { color: #fff; font-weight: 800; }
+  .dv-tile-label { font-size: 12px; font-weight: 700; color: #9ca3af; }
+  .dv-tile-val { font-size: 30px; font-weight: 800; color: #fff; margin-top: 6px; line-height: 1.1; }
+  .dv-tile-sub { font-size: 12px; color: #9ca3af; margin-top: 6px; min-height: 18px; }
+  .dv-spark { margin-top: 8px; height: 34px; }
+  .dv-tile-meter { height: 6px; border-radius: 99px; background: rgba(51,140,237,.2); margin-top: 10px; overflow: hidden; }
+  .dv-tile-meter > div { height: 100%; border-radius: 99px; background: #338ced; }
+  .dv-statgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .dv-stat { background: rgba(17,24,39,.7); border: 1px solid rgba(75,85,99,.4); border-radius: 12px; padding: 10px 12px; }
+  .dv-stat span { display: block; font-size: 11.5px; color: #9ca3af; font-weight: 700; }
+  .dv-stat b { display: block; font-size: 20px; color: #fff; margin-top: 2px; }
+  .dv-list-title { font-size: 12px; font-weight: 800; color: #9ca3af; margin: 4px 0 8px; }
+  .dv-exp { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(75,85,99,.35); font-size: 13px; }
+  .dv-exp:last-child { border-bottom: 0; }
+  .dv-exp-name { color: #f3f4f6; font-weight: 700; }
+  .dv-exp-plate { color: #9ca3af; font-size: 12px; }
+  .dv-pill { display: inline-flex; align-items: center; border-radius: 99px; padding: 2px 10px; font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+  .dv-pill-warn { background: rgba(251,179,21,.15); color: #fbbf24; }
+  .dv-pill-crit { background: rgba(220,60,61,.18); color: #fca5a5; }
+  .dv-pill-in { background: rgba(10,172,35,.16); color: #4ade80; }
+  .dv-pill-t { color: #fff; }
+  .dv-table { width: 100%; border-collapse: collapse; text-align: right; font-size: 13px; }
+  .dv-table th { color: #9ca3af; font-size: 11.5px; font-weight: 800; padding: 8px 10px; border-bottom: 1px solid rgba(75,85,99,.6); background: rgba(17,24,39,.5); }
+  .dv-table td { padding: 9px 10px; border-bottom: 1px solid rgba(75,85,99,.3); color: #e5e7eb; }
+  .dv-table tbody tr:hover { background: rgba(75,85,99,.2); }
+  .dv-num { font-variant-numeric: tabular-nums; }
+  .dv-frame-busy { opacity: .6; transition: opacity .15s; }
+  .dv-empty { color: #9ca3af; font-size: 13px; padding: 18px 4px; text-align: center; }
+
+  /* chart parts */
+  .viz-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 8px; font-size: 12.5px; color: #cbd5e1; }
+  .viz-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+  .viz-swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex-shrink: 0; }
+  .viz-empty { color: #9ca3af; font-size: 13px; text-align: center; padding: 18px 0; margin: 0; }
+  .viz-plot { width: 100%; }
+  .viz-tip { position: fixed; z-index: 100; pointer-events: none; background: #111827; border: 1px solid #374151; border-radius: 10px; padding: 9px 11px; min-width: 160px; box-shadow: 0 8px 24px rgba(0,0,0,.45); direction: rtl; font-size: 12.5px; color: #cbd5e1; }
+  .viz-tip-title { font-weight: 800; color: #f9fafb; margin-bottom: 6px; }
+  .viz-tip-row { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+  .viz-tip-key { width: 12px; height: 3px; border-radius: 2px; flex-shrink: 0; }
+  .viz-tip-name { color: #9ca3af; flex: 1; }
+  .viz-tip-val { color: #fff; font-weight: 800; }
+  .viz-tip-foot { margin-top: 6px; padding-top: 6px; border-top: 1px solid #374151; color: #e5e7eb; font-weight: 700; }
+  .viz-table-wrap { max-height: 280px; overflow: auto; }
+  .viz-table { width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: right; }
+  .viz-table th { position: sticky; top: 0; background: #111827; color: #9ca3af; padding: 6px 8px; font-weight: 800; }
+  .viz-table td { padding: 5px 8px; border-bottom: 1px solid rgba(75,85,99,.3); color: #e5e7eb; }
+  .viz-seg { display: flex; gap: 2px; height: 28px; margin: 6px 0 12px; }
+  .viz-seg-block { display: flex; align-items: center; justify-content: flex-start; padding: 0 8px; border-radius: 4px; font-size: 12px; font-weight: 800; min-width: 4px; outline: none; }
+  .viz-seg-block:focus-visible { box-shadow: 0 0 0 2px #fff; }
+  .viz-seg-legend-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #cbd5e1; padding: 3px 0; }
+  .viz-seg-legend-name { flex: 1; }
+  .viz-seg-legend-val { color: #fff; font-weight: 800; }
+  .viz-meter { margin-bottom: 16px; }
+  .viz-meter-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .viz-meter-name { font-size: 13.5px; font-weight: 800; color: #f3f4f6; }
+  .viz-meter-fig { font-size: 15px; font-weight: 800; color: #fff; }
+  .viz-meter-track { height: 10px; border-radius: 99px; overflow: hidden; }
+  .viz-meter-fill { height: 100%; border-radius: 99px; transition: width .3s ease; }
+  .viz-meter-foot { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12px; color: #9ca3af; }
+  .viz-meter-status { display: inline-flex; align-items: center; gap: 6px; }
+  .viz-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  @media (prefers-reduced-motion: reduce) { .viz-meter-fill, .dv-frame-busy { transition: none; } }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="space-y-6">
-  <!-- Title -->
-  <div class="flex items-center justify-between">
+<div class="dv">
+
+  <!-- Title + range filter -->
+  <div class="dv-head">
     <div>
-      <h1 class="text-2xl font-bold text-white">{{ t("admin.dashboard.title") }}</h1>
-      <p class="text-sm text-gray-400 mt-1">مرحباً {{ user.full_name }}</p>
+      <h1 class="dv-title">{{ t("admin.dashboard.title") }}</h1>
+      <p class="dv-sub">مرحباً {{ user.full_name }} — نظرة سريعة على حركة الجراج وإيراداته</p>
+    </div>
+    <div class="dv-seg" role="group" aria-label="الفترة الزمنية للرسوم البيانية" id="range-filter">
+      {% for d, lbl in [(7, 'آخر ٧ أيام'), (14, 'آخر ١٤ يوم'), (30, 'آخر ٣٠ يوم')] %}
+      <button type="button" data-days="{{ d }}" aria-pressed="{{ 'true' if range_days == d else 'false' }}">{{ lbl }}</button>
+      {% endfor %}
     </div>
   </div>
 
@@ -45,46 +147,148 @@
   </div>
   {% endif %}
 
-  <!-- KPI Cards (2x2 grid) -->
-  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-    <!-- Card 1: Active Sessions -->
-    <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl p-5 shadow">
-      <p class="text-xs text-gray-400 font-medium">{{ t("admin.dashboard.active_vehicles") }}</p>
-      <p id="stat-active-sessions" class="text-2xl font-bold text-indigo-400 mt-2">
-        {{ stats.active_sessions | to_arabic_indic }}
-      </p>
-      {% if club_status %}
-      <p class="text-xs mt-2 {% if club_status.active >= club_status.limit %}text-rose-300{% else %}text-teal-300{% endif %}">
-        عربيات الجيم: <b class="font-mono">{{ club_status.active | to_arabic_indic }} / {{ club_status.limit | to_arabic_indic }}</b>
-      </p>
-      {% endif %}
-    </div>
 
-    <!-- Card 2: Occupancy Rate -->
-    <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl p-5 shadow">
-      <p class="text-xs text-gray-400 font-medium">{{ t("admin.dashboard.occupancy") }}</p>
-      <p id="stat-occupancy" class="text-2xl font-bold text-cyan-400 mt-2">
-        {{ stats.occupancy_pct | to_arabic_indic }}٪
-      </p>
-    </div>
+  <div id="dv-body">
+    <!-- Hero + tiles (today) -->
+    <div class="dv-top">
+      <section class="dv-card" aria-labelledby="hero-label">
+        <div class="dv-hero-label" id="hero-label">إيراد اليوم (تذاكر + اشتراكات + غرامات)</div>
+        <div class="dv-hero-fig">
+          <span class="dv-hero-num" id="hero-revenue">—</span>
+          <span class="dv-hero-unit">ج.م</span>
+        </div>
+        <div class="dv-delta" id="hero-delta"></div>
+        <div class="dv-spark" id="hero-spark" style="margin-top:12px;height:44px"></div>
+        <div class="dv-split" id="hero-split"></div>
+      </section>
 
-    <!-- Card 3: Revenue Today -->
-    <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl p-5 shadow">
-      <p class="text-xs text-gray-400 font-medium">{{ t("admin.dashboard.revenue_today") }}</p>
-      <div class="flex items-baseline gap-1.5 mt-2">
-        <span id="stat-revenue-today" class="text-2xl font-bold text-emerald-400">
-          {{ stats.revenue_today_piastres | format_egp }}
-        </span>
-        <span class="text-xs font-normal text-gray-400">ج.م</span>
+      <div class="dv-tiles">
+        <section class="dv-card">
+          <div class="dv-tile-label">{{ t("admin.dashboard.active_vehicles") }}</div>
+          <div class="dv-tile-val" id="stat-active-sessions">{{ stats.active_sessions | to_arabic_indic }}</div>
+          <div class="dv-tile-sub" id="tile-active-sub"></div>
+          <div class="dv-tile-meter"><div id="tile-active-bar" style="width:0%"></div></div>
+        </section>
+        <section class="dv-card">
+          <div class="dv-tile-label">دخول اليوم</div>
+          <div class="dv-tile-val" id="tile-entries">—</div>
+          <div class="dv-tile-sub dv-delta" id="tile-entries-delta"></div>
+          <div class="dv-spark" id="tile-entries-spark"></div>
+        </section>
+        <section class="dv-card">
+          <div class="dv-tile-label">متوسط مدة الوقوف اليوم</div>
+          <div class="dv-tile-val" id="tile-stay">—</div>
+          <div class="dv-tile-sub">للعربيات اللي خرجت اليوم</div>
+        </section>
+        <section class="dv-card">
+          <div class="dv-tile-label">{{ t("admin.dashboard.open_shifts") }}</div>
+          <div class="dv-tile-val" id="stat-open-shifts">{{ stats.open_shifts | to_arabic_indic }}</div>
+          <div class="dv-tile-sub">ورديات اليوم: {{ today_shifts | length | to_arabic_indic }}</div>
+        </section>
       </div>
     </div>
 
-    <!-- Card 4: Open Shifts -->
-    <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl p-5 shadow">
-      <p class="text-xs text-gray-400 font-medium">{{ t("admin.dashboard.open_shifts") }}</p>
-      <p id="stat-open-shifts" class="text-2xl font-bold text-amber-400 mt-2">
-        {{ stats.open_shifts | to_arabic_indic }}
-      </p>
+    <div style="height:18px"></div>
+
+    <!-- Revenue + occupancy -->
+    <div class="dv-row2">
+      <section class="dv-card" id="card-revenue">
+        <div class="dv-card-head">
+          <div>
+            <h2 class="dv-card-title">الإيراد اليومي</h2>
+            <div class="dv-card-note" id="revenue-note"></div>
+          </div>
+          <button type="button" class="dv-link-btn" data-table-toggle aria-pressed="false">عرض كجدول</button>
+        </div>
+        <div data-chart-body></div>
+      </section>
+
+      <section class="dv-card" id="card-occupancy">
+        <div class="dv-card-head">
+          <div>
+            <h2 class="dv-card-title">الإشغال الحالي</h2>
+            <div class="dv-card-note">لحظي — بيتحدث كل دقيقة</div>
+          </div>
+        </div>
+        <div id="meters"></div>
+        <div style="margin-top:6px;padding-top:14px;border-top:1px solid rgba(75,85,99,.45)" id="card-mix">
+          <div class="dv-card-head" style="margin-bottom:2px">
+            <div>
+              <h3 class="dv-card-title" style="font-size:14px">أنواع العربيات الداخلة</h3>
+              <div class="dv-card-note" id="mix-note"></div>
+            </div>
+            <button type="button" class="dv-link-btn" data-table-toggle aria-pressed="false">عرض كجدول</button>
+          </div>
+          <div data-chart-body></div>
+        </div>
+      </section>
+    </div>
+
+    <div style="height:18px"></div>
+
+    <!-- Traffic + peak hours -->
+    <div class="dv-row3">
+      <section class="dv-card" id="card-traffic">
+        <div class="dv-card-head">
+          <div>
+            <h2 class="dv-card-title">حركة الدخول والخروج</h2>
+            <div class="dv-card-note">عدد العربيات يومياً</div>
+          </div>
+          <button type="button" class="dv-link-btn" data-table-toggle aria-pressed="false">عرض كجدول</button>
+        </div>
+        <div data-chart-body></div>
+      </section>
+      <section class="dv-card" id="card-hourly">
+        <div class="dv-card-head">
+          <div>
+            <h2 class="dv-card-title">ساعات الذروة</h2>
+            <div class="dv-card-note" id="hourly-note"></div>
+          </div>
+          <button type="button" class="dv-link-btn" data-table-toggle aria-pressed="false">عرض كجدول</button>
+        </div>
+        <div data-chart-body></div>
+      </section>
+    </div>
+
+    <div style="height:18px"></div>
+
+    <!-- Recent activity + subscriptions -->
+    <div class="dv-row4">
+      <section class="dv-card">
+        <div class="dv-card-head">
+          <div>
+            <h2 class="dv-card-title">آخر الحركات</h2>
+            <div class="dv-card-note">آخر ٨ عمليات دخول أو خروج</div>
+          </div>
+          <a href="/ui/admin/sessions" class="dv-link-btn" style="text-decoration:none">كل الجلسات</a>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="dv-table">
+            <thead><tr><th>الكارت</th><th>النوع</th><th>رقم اللوحة</th><th>الدخول</th><th>الخروج</th><th>المبلغ</th></tr></thead>
+            <tbody id="recent-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="dv-card">
+        <div class="dv-card-head">
+          <div>
+            <h2 class="dv-card-title">الاشتراكات</h2>
+            <div class="dv-card-note">نظرة سريعة وأقرب تواريخ الانتهاء</div>
+          </div>
+          <a href="/ui/admin/subscriptions" class="dv-link-btn" style="text-decoration:none">عرض الكل</a>
+        </div>
+        {% if sub_stats %}
+        <div class="dv-statgrid">
+          <div class="dv-stat"><span>إجمالي المشتركين</span><b>{{ sub_stats.total_subscribers | to_arabic_indic }}</b></div>
+          <div class="dv-stat"><span>اشتراكات نشطة</span><b style="color:#4ade80">{{ sub_stats.active_subscriptions | to_arabic_indic }}</b></div>
+          <div class="dv-stat"><span>تنتهي قريباً</span><b style="color:#fbbf24">{{ sub_stats.expiring_soon_count | to_arabic_indic }}</b></div>
+          <div class="dv-stat"><span>منتهية ولم تتجدد</span><b style="color:#f87171">{{ sub_stats.expired_unrenewed_count | to_arabic_indic }}</b></div>
+        </div>
+        {% endif %}
+        <div class="dv-list-title">تنتهي خلال ٧ أيام</div>
+        <div id="expiring-list"></div>
+      </section>
     </div>
   </div>
 
@@ -192,36 +396,12 @@
     </div>
   </div>
 
-  <!-- Subscriptions Section (if available) -->
-  {% if sub_stats %}
-  <div class="pt-2">
-    <h3 class="text-sm font-bold text-gray-400 uppercase tracking-wider mb-3">إحصائيات الاشتراكات</h3>
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="bg-gray-800/60 border border-gray-700/50 rounded-xl p-4">
-        <p class="text-xs text-gray-400 font-medium">إجمالي المشتركين</p>
-        <p class="text-xl font-bold text-white mt-1">{{ sub_stats.total_subscribers | to_arabic_indic }}</p>
-      </div>
-      <div class="bg-gray-800/60 border border-gray-700/50 rounded-xl p-4">
-        <p class="text-xs text-gray-400 font-medium">الاشتراكات النشطة</p>
-        <p class="text-xl font-bold text-green-400 mt-1">{{ sub_stats.active_subscriptions | to_arabic_indic }}</p>
-      </div>
-      <div class="bg-gray-800/60 border border-gray-700/50 rounded-xl p-4">
-        <p class="text-xs text-gray-400 font-medium">تنتهي قريباً</p>
-        <p class="text-xl font-bold text-amber-400 mt-1">{{ sub_stats.expiring_soon_count | to_arabic_indic }}</p>
-      </div>
-      <div class="bg-gray-800/60 border border-gray-700/50 rounded-xl p-4">
-        <p class="text-xs text-gray-400 font-medium">اشتراكات منتهية</p>
-        <p class="text-xl font-bold text-red-400 mt-1">{{ sub_stats.expired_unrenewed_count | to_arabic_indic }}</p>
-      </div>
-    </div>
-  </div>
-  {% endif %}
 </div>
+
+<script type="application/json" id="dash-data">{{ overview_json | safe }}</script>
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/admin_dashboard.js?v=20261028_v1"></script>
-<script>
-  startAutoRefresh('/api/v1/admin/stats/live', '/api/v1/admin/stats/gates', 30000);
-</script>
+<script src="/static/js/admin_charts.js?v=20261129_2"></script>
+<script src="/static/js/admin_dashboard_page.js?v=20261129_1"></script>
 {% endblock %}

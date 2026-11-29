@@ -52,6 +52,7 @@ from services.exceptions import (
     SessionNotActiveError,
 )
 from repositories.club_report_repo import ClubReportRepository
+from services.dashboard_service import build_overview
 from utils.csv_export import (
     generate_club_per_day_csv,
     generate_club_per_card_csv,
@@ -599,6 +600,20 @@ async def export_club_report_csv(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+# ---------------------------------------------------------------------------
+# Dashboard chart data
+# ---------------------------------------------------------------------------
+
+
+@router.get("/dashboard/overview")
+async def get_dashboard_overview(
+    days: int = Query(14, ge=1, le=90),
+    db: AsyncSession = Depends(get_db),
+):
+    """Aggregates behind the admin dashboard charts (money in piastres)."""
+    return {"data": await build_overview(db, days)}
 
 
 # ---------------------------------------------------------------------------

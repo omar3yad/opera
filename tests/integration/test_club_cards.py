@@ -605,7 +605,7 @@ async def test_admin_dashboard_and_session_detail_show_club(async_client, db_ses
     admin = await _admin(db_session, auth_service, async_client)
     await _mixed_sessions(db_session, admin.id)
     html = (await async_client.get("/ui/admin/dashboard")).text
-    assert "عربيات الجيم" in html
+    assert '"club_active"' in html and '"club_limit"' in html   # gym occupancy feeds the dashboard meter
     sid = (await db_session.execute(select(ParkingSession.id).where(ParkingSession.card_code == "K1"))).scalar_one()
     assert "عضو جيم" in (await async_client.get(f"/ui/admin/sessions/{sid}")).text
 
@@ -728,4 +728,67 @@ async def test_shift_summary_counts_club_without_changing_money(db_session, asyn
 async def test_admin_dashboard_shows_club_tile(db_session, async_client, auth_service):
     await _admin(db_session, auth_service, async_client)
     html = (await async_client.get("/ui/admin/dashboard")).text
-    assert "عربيات الجيم" in html
+    assert '"club_limit"' in html and '"CLUB"' in html
+
+
+# --------------------------------------------------------------------------
+# Admin dashboard (charts) + grouped sidebar
+# --------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_dashboard_overview_api_numbers(db_session, async_client, auth_service):
+    await _mixed_day(db_session, auth_service, async_client)
+    await _admin(db_session, auth_service, async_client)
+
+    res = await async_client.get("/api/v1/admin/dashboard/overview?days=7")
+    assert res.status_code == 200, res.text
+    d = res.json()["data"]
+    assert d["range"]["days"] == 7 and len(d["daily"]) >= 8
+    today = d["daily"][-1]
+    assert today["entries"] == 6 and today["exits"] == 5
+    assert today["tickets"] > 0 and today["lost"] == 0
+    assert d["today"]["revenue"] == today["tickets"] + today["subs"] + today["lost"]
+    assert d["mix"] == {"REGULAR": 2, "SUBSCRIBER": 1, "CLUB": 3}
+    assert sum(d["hourly"]) == 6
+    assert d["live"]["club_active"] == 1 and d["live"]["active"] == 1
+    assert len(d["recent"]) <= 8 and {r["type"] for r in d["recent"]} == {"REGULAR", "SUBSCRIBER", "CLUB"}
+
+    assert (await async_client.get("/api/v1/admin/dashboard/overview?days=500")).status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_dashboard_page_embeds_data_safely(db_session, async_client, auth_service):
+    await _admin(db_session, auth_service, async_client)
+    await _card(db_session, "XSS1")
+    # a plate containing a script-closing tag must never break out of the JSON <script>
+    s = ParkingSession(
+        card_id=1, card_code="XSS1", gate_number=1, shift_id=1, operator_id=1,
+        entry_time=datetime.utcnow(), plate_number="</script><b>x", session_type="REGULAR",
+    )
+    from models.shift import Shift
+    db_session.add(Shift(operator_id=1, gate_number=1, started_at=datetime.utcnow(), opening_cash_egp=0))
+    await db_session.commit()
+    db_session.add(s)
+    await db_session.commit()
+
+    res = await async_client.get("/ui/admin/dashboard?days=30")
+    assert res.status_code == 200
+    html = res.text
+    assert 'id="dash-data"' in html and "admin_charts.js" in html
+    assert "</script><b>x" not in html          # escaped inside the JSON payload
+    assert '"days": 30' in html or '"days":30' in html
+
+
+@pytest.mark.asyncio
+async def test_sidebar_groups_open_on_active_child(db_session, async_client, auth_service):
+    await _admin(db_session, auth_service, async_client)
+    html = (await async_client.get("/ui/admin/subscriptions")).text
+    # the subscriptions group is rendered open and marks the current page
+    i = html.index('data-group="subs"')
+    assert "open" in html[i - 40:i]
+    assert 'aria-current="page"' in html
+    html = (await async_client.get("/ui/admin/dashboard")).text
+    i = html.index('data-group="subs"')
+    assert "open" not in html[i - 40:i]
+    for label in ("المشتركين", "خطط الاشتراك", "الاشتراكات", "تقرير أعضاء الجيم", "تقرير الإيرادات"):
+        assert label in html

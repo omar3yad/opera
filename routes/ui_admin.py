@@ -90,6 +90,7 @@ async def require_admin_ui(
 @router.get("/dashboard")
 async def admin_dashboard(
     request: Request,
+    days: int = Query(14),
     current_user: User = Depends(require_admin_ui),
     db: AsyncSession = Depends(get_db),
 ):
@@ -138,12 +139,20 @@ async def admin_dashboard(
     except Exception:
         pass
 
+    from services.dashboard_service import build_overview
+    days = days if days in (7, 14, 30) else 14
+    overview = await build_overview(db, days)
+    # "<" is escaped so user-controlled text (names, plates) can never close the <script> tag.
+    overview_json = json.dumps(overview, ensure_ascii=False).replace("<", "\\u003c")
+
     templates = request.app.state.templates
     return templates.TemplateResponse(
         "admin/dashboard.html",
         {
             "request": request,
             "user": current_user,
+            "overview_json": overview_json,
+            "range_days": days,
             "stats": stats,
             "gates": gates,
             "today_shifts": today_shifts,
