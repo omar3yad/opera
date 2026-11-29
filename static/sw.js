@@ -1,5 +1,5 @@
 // garage4u Service Worker - PWA Support
-const CACHE_NAME = 'garage4u-v2';
+const CACHE_NAME = 'garage4u-opera-v1';
 const STATIC_ASSETS = [
   '/',
   '/ui/login',

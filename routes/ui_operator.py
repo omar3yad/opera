@@ -1,8 +1,9 @@
 import asyncio
 import logging
+from contextlib import nullcontext
 from datetime import datetime
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, JSONResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,7 +16,8 @@ from dependencies import require_operator
 from models.user import User, UserRole
 from models.pricing_rule import PricingRule
 from models.parking_card import ParkingCard, CardStatus
-from models.parking_session import ParkingSession, SessionStatus
+from models.parking_session import ParkingSession, PlateCaptureStatus, SessionStatus
+from models.camera import CameraDirection
 from repositories.session_repo import ParkingSessionRepository
 from repositories.rate_repo import PricingRuleRepository
 from repositories.subscription_plan_repo import SubscriptionPlanRepository
@@ -28,6 +30,8 @@ from services.club_service import ClubService
 from services.shift_service import ShiftService
 from services.audit_service import AuditService
 from services.plate_service import PlateService
+from services.plate_capture_service import PlateCaptureService, capture_payload
+from services.camera_service import CameraService
 from services.subscription_service import SubscriptionService
 from services.pricing_helpers import format_duration, format_egp
 from schemas.receipt import ReceiptData
@@ -49,6 +53,10 @@ from services.exceptions import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/ui/operator", tags=["ui-operator"])
+
+# Long-poll safety net: re-read the DB at least this often in case a result
+# notification was lost (e.g. event-bus listener reconnecting).
+_PLATE_RECHECK_INTERVAL_S = 1.0
 
 # Load translations for routing rendering errors
 translations = load_translations()
@@ -284,6 +292,10 @@ async def dashboard_page(
         pass
     available_spaces = max(total_capacity - active_count, 0)
     club_status = await ClubService(session_repo.db, get_settings()).status()
+    camera_active = False
+    if current_user.gate_number == 1:
+        camera_active = (await CameraService(session_repo.db, get_settings()).capture_plan(
+            1, CameraDirection.ENTRY)) is not None
 
     templates = request.app.state.templates
     return templates.TemplateResponse(
@@ -292,6 +304,7 @@ async def dashboard_page(
             "request": request,
             "user": current_user,
             "club_status": club_status,
+            "camera_active": camera_active,
             "shift": shift,
             "sessions": sessions,
             "session_total": total,
@@ -308,8 +321,8 @@ async def entry_scan_page(
     request: Request,
     current_user: User = Depends(require_operator),
 ):
-    # Exit operators (gate_number == 2) cannot access entry
-    if current_user.gate_number == 2:
+    # Exit operators (gates 2 and 3) cannot access entry
+    if current_user.gate_number != 1:
         return RedirectResponse("/ui/operator/exit", status_code=303)
 
     templates = request.app.state.templates
@@ -331,7 +344,7 @@ async def process_entry(
     db: AsyncSession = Depends(get_db),
 ):
     # Exit operators cannot process entry
-    if current_user.gate_number == 2:
+    if current_user.gate_number != 1:
         return RedirectResponse("/ui/operator/exit", status_code=303)
 
     templates = request.app.state.templates
@@ -522,8 +535,10 @@ async def exit_confirm_session(
         return RedirectResponse("/ui/operator/entry", status_code=303)
 
     try:
+        gate_val = int(current_user.gate_number or 2)
         res = await session_service.close_session(session_id, current_user.id)
         session = res.session if hasattr(res, "session") else res[0] if isinstance(res, tuple) else res
+        await _start_exit_capture(request, session_service.db, int(session.id), str(session.card_code), gate_val)
     except SessionNotActiveError:
         return RedirectResponse("/ui/operator/exit?error=SESSION_NOT_ACTIVE", status_code=303)
     except NoPricingRuleError as e:
@@ -796,6 +811,45 @@ async def print_receipt_page(
 # ===========================================================================
 
 
+async def _start_plate_capture(request: Request, db: AsyncSession, settings, session: ParkingSession) -> dict | None:
+    """Ask the garage edge PC for a plate snapshot. The entry is already saved;
+    any failure here only degrades to "no plate", it never blocks the gate.
+    Returns None (and does nothing) while the admin keeps the camera off."""
+    hub = getattr(request.app.state, "edge_hub", None)
+    if hub is None:
+        return None
+    try:
+        plan = await CameraService(db, settings).capture_plan(session.gate_number, CameraDirection.ENTRY)
+        if plan is None:
+            return None
+        capture_status = await PlateCaptureService(db, settings, plan.timeout_s).start(session, hub, run_ocr=plan.run_ocr)
+    except Exception:
+        logger.exception("Plate capture could not start for session %s", session.id)
+        return None
+    return {
+        "status": capture_status.value,
+        "poll_url": f"/ui/operator/api/sessions/{session.id}/plate",
+        "timeout_ms": int(plan.timeout_s * 1000),
+    }
+
+
+async def _start_exit_capture(request: Request, db: AsyncSession, session_id: int, card_code: str, gate: int) -> None:
+    """Exit snapshot for the admin record. Never raises."""
+    hub = getattr(request.app.state, "edge_hub", None)
+    if hub is None:
+        return
+    try:
+        settings = get_settings()
+        plan = await CameraService(db, settings).capture_plan(gate, CameraDirection.EXIT)
+        if plan is None:
+            return
+        await PlateCaptureService(None, settings, plan.timeout_s).start_exit_capture(
+            session_id, hub, gate_id=gate, card_code=card_code
+        )
+    except Exception as exc:
+        logger.error("Could not trigger exit camera snapshot: %s", exc)
+
+
 def _can_view_session(user: User, session: ParkingSession) -> bool:
     return user.role == UserRole.ADMIN or session.operator_id == user.id
 
@@ -903,6 +957,7 @@ async def api_operator_scan(
                 "is_club": session.session_type == "CLUB",
                 "club": await ClubService(db, settings).status(),
                 "subscription": sub_info,
+                "plate_capture": await _start_plate_capture(request, db, settings, session),
                 "message": "تم تسجيل الدخول بنجاح",
             })
         except Exception as e:
@@ -922,6 +977,7 @@ async def api_operator_scan(
             
             # Extract current_user info before close_session commits and expires ORM attributes
             operator_id_val = int(current_user.id)
+            gate_id_val = int(current_user.gate_number or 2)
 
             # 2. Close session automatically
             res = await session_service.close_session(session.id, operator_id_val)
@@ -938,6 +994,9 @@ async def api_operator_scan(
             amount_piastres = int(closed_session.amount_charged or 0)
             entry_time_val = closed_session.entry_time
             duration_mins = int(closed_session.duration_minutes or 0)
+
+            # Exit snapshot (no OCR, admin only). No-op while cameras are off.
+            await _start_exit_capture(request, db, closed_session_id, card_code_val, gate_id_val)
 
             total_egp = str(amount_piastres // 100) if amount_piastres % 100 == 0 else f"{amount_piastres / 100:.2f}"
             try:
@@ -1014,8 +1073,10 @@ async def api_operator_exit_confirm(
         return JSONResponse({"success": False, "error": "معرف الجلسة غير صحيح."}, status_code=400)
 
     try:
+        gate_val = int(current_user.gate_number or 2)
         res = await session_service.close_session(session_id, current_user.id)
         session = res.session if hasattr(res, "session") else res[0] if isinstance(res, tuple) else res
+        await _start_exit_capture(request, session_service.db, int(session.id), str(session.card_code), gate_val)
         return JSONResponse({
             "success": True,
             "session_id": session.id,
@@ -1066,6 +1127,63 @@ async def api_club_status(
 
 
 
+
+
+@router.get("/api/sessions/{session_id}/plate")
+async def api_plate_capture_status(
+    request: Request,
+    session_id: int,
+    wait: int = 0,
+    current_user: User = Depends(require_operator),
+    db: AsyncSession = Depends(get_db),
+    settings=Depends(get_settings),
+):
+    """Plate capture state. With ?wait=1 this long-polls (up to
+    PLATE_POLL_MAX_WAIT_S) until the capture leaves PENDING."""
+    hub = getattr(request.app.state, "edge_hub", None)
+    service = PlateCaptureService(db, settings, await CameraService(db, settings).timeout_s())
+    loop = asyncio.get_running_loop()
+    wait_until = loop.time() + (settings.PLATE_POLL_MAX_WAIT_S if wait and hub else 0.0)
+
+    waiter = hub.result_waiter(session_id) if hub else nullcontext(asyncio.Event())
+    async with waiter as result_event:
+        while True:
+            # Clear before reading so a result arriving mid-read still wakes us.
+            result_event.clear()
+            session = await service.get_fresh(session_id)
+            if session is None or not _can_view_session(current_user, session):
+                return JSONResponse({"success": False, "error": "الجلسة غير موجودة."}, status_code=404)
+            if session.plate_capture_status != PlateCaptureStatus.PENDING.value:
+                break
+            # +0.25s lets the next loop observe the deadline and mark TIMEOUT.
+            budget = min(wait_until - loop.time(), service.remaining_s(session) + 0.25)
+            if budget <= 0:
+                break
+            try:
+                await asyncio.wait_for(result_event.wait(), min(budget, _PLATE_RECHECK_INTERVAL_S))
+            except asyncio.TimeoutError:
+                pass
+
+    image_url = f"/ui/operator/api/sessions/{session.id}/plate-image"
+    return JSONResponse({"success": True, "session_id": session.id, **capture_payload(session, image_url)})
+
+
+@router.get("/api/sessions/{session_id}/plate-image")
+async def api_plate_image(
+    session_id: int,
+    current_user: User = Depends(require_operator),
+    db: AsyncSession = Depends(get_db),
+    session_repo: ParkingSessionRepository = Depends(get_session_repo),
+    settings=Depends(get_settings),
+):
+    session = await session_repo.get_by_id(session_id)
+    if session is None or not _can_view_session(current_user, session):
+        raise HTTPException(status_code=404, detail="Not found")
+    path = PlateCaptureService(db, settings).resolve_image(session.plate_image_path)
+    if path is None:
+        raise HTTPException(status_code=404, detail="Not found")
+    media_type = "image/jpeg" if path.endswith((".jpg", ".jpeg")) else "image/webp"
+    return FileResponse(path, media_type=media_type, headers={"Cache-Control": "private, max-age=86400"})
 
 
 @router.post("/api/sessions/{session_id}/plate-override")

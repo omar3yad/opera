@@ -403,5 +403,6 @@
 
 {% block scripts %}
 <script src="/static/js/admin_charts.js?v=20261129_2"></script>
-<script src="/static/js/admin_dashboard_page.js?v=20261129_1"></script>
+<script>window.PGMS_CLUB_ENABLED = {{ 'true' if club_enabled else 'false' }};</script>
+<script src="/static/js/admin_dashboard_page.js?v=20261129_opera1"></script>
 {% endblock %}

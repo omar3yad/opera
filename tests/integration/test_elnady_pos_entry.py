@@ -1,4 +1,5 @@
-"""Elnady: camera-free entry (POS) / exit (desktop) flow."""
+"""Entry / exit flow while cameras are off (the default). In Opera the
+camera panel appears only after the admin enables the gate camera."""
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -58,9 +59,10 @@ async def test_entry_pos_dashboard_has_no_camera(async_client, db_session, auth_
     assert 'id="card-code-input"' in html
     assert 'id="pe-expired-box"' in html
     assert 'data-gate="1"' in html
-    assert "كاميرا" not in html
-    assert "LPR" not in html
-    assert "جراج النادي" in html
+    # cameras are off by default: no camera panel on the entry screen
+    assert 'id="pe-camera"' not in html
+    assert 'id="recent-sessions-tbody"' in html
+    assert "جراج الأوبرا" in html
 
 
 @pytest.mark.asyncio
@@ -74,7 +76,7 @@ async def test_entry_scan_creates_session_without_capture(async_client, db_sessi
     data = res.json()
     assert res.status_code == 200, data
     assert data["success"] is True and data["type"] == "entry"
-    assert "plate_capture" not in data
+    assert data.get("plate_capture") is None
 
     # Optional plate typed on the POS is saved on the session
     res = await async_client.post(

@@ -149,6 +149,7 @@
         {%- elif name == 'plans' -%}<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M9 12h6m-6 4h6"></path>
         {%- elif name == 'card' -%}<rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line>
         {%- elif name == 'subs' -%}<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+        {%- elif name == 'camera' -%}<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle>
         {%- elif name == 'cog' -%}<circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
         {%- endif -%}
       {%- endmacro %}
@@ -177,7 +178,7 @@
       {%- set on_reports = p.startswith('/ui/admin/reports') %}
       {%- set on_club = p.startswith('/ui/admin/reports/club') %}
       {%- set on_subs = p.startswith('/ui/admin/subscribers') or p.startswith('/ui/admin/plans') or p.startswith('/ui/admin/subscriptions') %}
-      {%- set on_mgmt = p.startswith('/ui/admin/rates') or p.startswith('/ui/admin/operators') %}
+      {%- set on_mgmt = p.startswith('/ui/admin/rates') or p.startswith('/ui/admin/operators') or p.startswith('/ui/admin/cameras') %}
 
       <nav class="p-3 space-y-1 text-sm font-medium flex-1 overflow-y-auto" aria-label="القائمة الرئيسية">
         {{ nav_link('/ui/admin/dashboard', t("admin.nav.dashboard", "لوحة التحكم"), 'dash', p == '/ui/admin/dashboard') }}
@@ -186,7 +187,7 @@
 
         {% call nav_group('reports', t("admin.nav.reports", "التقارير"), 'reports', on_reports) %}
           {{ nav_link('/ui/admin/reports/revenue', 'تقرير الإيرادات', 'revenue', on_reports and not on_club, true) }}
-          {{ nav_link('/ui/admin/reports/club', 'تقرير أعضاء الجيم', 'users', on_club, true) }}
+          {% if club_enabled %}{{ nav_link('/ui/admin/reports/club', 'تقرير أعضاء الجيم', 'users', on_club, true) }}{% endif %}
         {% endcall %}
 
         {% call nav_group('subs', 'المشتركين والاشتراكات', 'subs', on_subs) %}
@@ -200,6 +201,7 @@
         {% call nav_group('mgmt', 'الإدارة', 'cog', on_mgmt) %}
           {{ nav_link('/ui/admin/rates', t("admin.nav.rates", "التعريفات"), 'revenue', p.startswith('/ui/admin/rates'), true) }}
           {{ nav_link('/ui/admin/operators', t("admin.nav.operators", "المشغلين"), 'users', p.startswith('/ui/admin/operators'), true) }}
+          {{ nav_link('/ui/admin/cameras', 'الكاميرات', 'camera', p.startswith('/ui/admin/cameras'), true) }}
         {% endcall %}
 
         <div class="pt-4 mt-4 border-t border-gray-800">

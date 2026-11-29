@@ -75,7 +75,44 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.critical("Startup subscription lifecycle failed: %s", e)
 
+    # 3. Edge camera broker. Always started so the admin can see camera status;
+    #    nothing is captured until cameras are enabled from /ui/admin/cameras.
+    from database import AsyncSessionLocal as _SessionLocal
+    from services.event_bus import create_event_bus
+    from services.edge_hub import EdgeHub
+    from services.camera_service import CameraService
+
+    try:
+        async with _SessionLocal() as session:
+            await CameraService(session, settings).ensure_defaults()
+    except Exception as e:
+        logger.error("Camera defaults check failed: %s", e)
+
+    bus = create_event_bus(settings.DATABASE_URL, engine)
+    hub = EdgeHub(bus, presence_ttl_s=settings.EDGE_PRESENCE_TTL_S)
+
+    async def _presence_hook(conn, gates, online):
+        async with _SessionLocal() as session:
+            svc = CameraService(session, settings)
+            if online:
+                await svc.mark_presence(gates, conn.conn_id, conn.node_id, conn.version)
+            else:
+                await svc.clear_presence(gates, conn.conn_id)
+
+    async def _config_provider():
+        async with _SessionLocal() as session:
+            return await CameraService(session, settings).agent_config()
+
+    hub.presence_hook = _presence_hook
+    hub.config_provider = _config_provider
+    app.state.edge_hub = hub
+    await bus.start()
+    await hub.start()
+
     yield
+
+    await hub.stop()
+    await bus.stop()
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -172,6 +209,8 @@ from routes.subscriptions_api import router as subscriptions_api_router
 from routes.admin_api import router as admin_api_router
 from routes.ui_admin import router as ui_admin_router
 from routes.ui_subscriptions import router as ui_subscriptions_router
+from routes.edge_ws import router as edge_ws_router
+from routes.ui_cameras import router as ui_cameras_router
 
 # Include routers
 app.include_router(auth_router)
@@ -186,6 +225,8 @@ app.include_router(subscriptions_api_router)
 app.include_router(admin_api_router)
 app.include_router(ui_admin_router)
 app.include_router(ui_subscriptions_router)
+app.include_router(edge_ws_router)
+app.include_router(ui_cameras_router)
 
 @app.get("/")
 async def root_redirect():

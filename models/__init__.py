@@ -7,6 +7,7 @@ from models.audit_log import AuditLog
 from models.subscription_plan import SubscriptionPlan
 from models.subscriber import Subscriber
 from models.subscription import SubscriptionStatus, Subscription
+from models.camera import CameraSystem, GateCamera
 
 __all__ = [
     "User",
@@ -23,4 +24,6 @@ __all__ = [
     "Subscriber",
     "SubscriptionStatus",
     "Subscription",
+    "CameraSystem",
+    "GateCamera",
 ]

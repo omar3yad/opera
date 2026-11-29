@@ -28,6 +28,16 @@
   var lastReceiptUrl = null;
   var autoResetTimer = null;
   var ENTRY_RESET_MS = 8000;
+  // Edge camera capture (only active while the admin enables the gate camera)
+  var captureToken = 0;
+  var CAPTURE_CLIENT_SLACK_MS = 1500;
+  var CAPTURE_POLL_RETRY_MS = 600;
+
+  function esc(v) {
+    return String(v === null || v === undefined ? "" : v)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
   var pendingRegularCardCode = null;
 
   function stopAutoReset() {
@@ -489,7 +499,121 @@
       if (subBox) subBox.classList.add("hidden");
     }
 
+    // While a plate result is on its way, the reset waits for it.
+    if (!startPlateCapture(data)) scheduleEntryReset();
+  }
+
+  // ---------------------------------------------------------------------
+  // Edge camera plate capture (long-poll; XHR only for legacy browsers)
+  // ---------------------------------------------------------------------
+  var CAPTURE_MESSAGES = {
+    PENDING: "جاري تصوير العربية وقراءة اللوحة…",
+    SUCCESS: "تمت قراءة اللوحة",
+    NO_PLATE: "اتصورت العربية بس اللوحة ما اتقرتش، اكتبها بإيدك",
+    FAILED: "الكاميرا ما ردتش، كمّل عادي",
+    TIMEOUT: "الكاميرا اتأخرت، كمّل عادي",
+    OFFLINE: "جهاز الكاميرات مش متصل، كمّل عادي"
+  };
+  var CAPTURE_BADGE = { PENDING: "", SUCCESS: "ok", NO_PLATE: "warn", FAILED: "err", TIMEOUT: "warn", OFFLINE: "err" };
+  var CAPTURE_BADGE_TEXT = { PENDING: "بتصوّر…", SUCCESS: "تم", NO_PLATE: "بدون لوحة", FAILED: "خطأ", TIMEOUT: "تأخير", OFFLINE: "غير متصلة" };
+
+  function startPlateCapture(data) {
+    captureToken++;
+    var cap = data && data.plate_capture;
+    if (!cap || !cap.status || !document.getElementById("pe-camera")) return false;
+    renderCapture(cap, data);
+    if (cap.status !== "PENDING" || !cap.poll_url) return false;
+    var deadline = new Date().getTime() + (cap.timeout_ms || 4000) + CAPTURE_CLIENT_SLACK_MS;
+    pollPlateCapture(captureToken, cap.poll_url, deadline, data);
+    return true;
+  }
+
+  function pollPlateCapture(token, url, deadline, entryData) {
+    if (token !== captureToken) return;
+    if (new Date().getTime() > deadline) {
+      finishCapture(token, { status: "TIMEOUT" }, entryData);
+      return;
+    }
+    var xhr = new XMLHttpRequest();
+    xhr.open("GET", url + "?wait=1", true);
+    xhr.setRequestHeader("Accept", "application/json");
+    xhr.timeout = 12000;
+    function retry() {
+      if (token !== captureToken) return;
+      setTimeout(function () { pollPlateCapture(token, url, deadline, entryData); }, CAPTURE_POLL_RETRY_MS);
+    }
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState !== 4 || token !== captureToken) return;
+      if (xhr.status === 0) return;
+      var res = null;
+      try { res = JSON.parse(xhr.responseText); } catch (e) { res = null; }
+      if (xhr.status >= 200 && xhr.status < 300 && res && res.status) {
+        if (res.status === "PENDING") pollPlateCapture(token, url, deadline, entryData);
+        else finishCapture(token, res, entryData);
+      } else if (xhr.status === 404 || xhr.status === 401 || xhr.status === 403) {
+        finishCapture(token, { status: "FAILED" }, entryData);
+      } else {
+        retry();
+      }
+    };
+    xhr.onerror = retry;
+    xhr.ontimeout = retry;
+    xhr.send(null);
+  }
+
+  function finishCapture(token, res, entryData) {
+    if (token !== captureToken) return;
+    renderCapture(res, entryData);
+    if (res.status !== "SUCCESS") playSound("error");
     scheduleEntryReset();
+    refreshRecentSessions();
+  }
+
+  function renderCapture(res, entryData) {
+    var state = res.status;
+    var img = document.getElementById("entry-capture-img");
+    var idle = document.getElementById("camera-standby-view");
+    var badge = document.getElementById("pe-cam-badge");
+    var msg = document.getElementById("pe-cam-msg");
+    var plateText = document.getElementById("entry-plate-text");
+    var plateInput = document.getElementById("plate-manual-input");
+
+    if (img && res.image_url) {
+      img.onload = function () {
+        img.classList.remove("hidden");
+        if (idle) idle.classList.add("hidden");
+      };
+      img.src = res.image_url;
+    }
+    if (badge) {
+      badge.className = "pe-cam-badge " + (CAPTURE_BADGE[state] || "");
+      badge.textContent = CAPTURE_BADGE_TEXT[state] || state;
+    }
+    var text = CAPTURE_MESSAGES[state] || "";
+    if (state === "SUCCESS" && res.plate_number) {
+      if (plateText) plateText.textContent = res.plate_number;
+      // Never overwrite a plate the operator already typed.
+      if (plateInput && !plateInput.value) plateInput.value = res.plate_number;
+      if (typeof res.confidence === "number") {
+        var conf = Math.round(res.confidence * 100);
+        text += " · دقة " + conf + "%" + (conf < 50 ? " (راجعها)" : "");
+      }
+    } else if (state !== "PENDING") {
+      var fallback = (entryData && (entryData.plate_number || (entryData.subscription && entryData.subscription.plate_number))) || "";
+      if (plateText) plateText.textContent = fallback || "—";
+    }
+    if (msg) msg.textContent = text;
+  }
+
+  function resetCameraPanel() {
+    var img = document.getElementById("entry-capture-img");
+    if (img) { img.classList.add("hidden"); img.removeAttribute("src"); }
+    var idle = document.getElementById("camera-standby-view");
+    if (idle) idle.classList.remove("hidden");
+    var badge = document.getElementById("pe-cam-badge");
+    if (badge) { badge.className = "pe-cam-badge"; badge.textContent = "جاهزة"; }
+    setText("entry-plate-text", "—");
+    setText("pe-cam-msg", "");
   }
 
   function scheduleEntryReset() {
@@ -507,6 +631,8 @@
     currentExitSessionId = null;
     currentEntrySessionId = null;
     lastReceiptUrl = null;
+    captureToken++;
+    resetCameraPanel();
     if (autoResetTimer) {
       clearTimeout(autoResetTimer);
       autoResetTimer = null;
@@ -607,11 +733,11 @@
               : '<span class="text-emerald-400 font-bold bg-emerald-950/80 px-2.5 py-0.5 rounded-full border border-emerald-500/40 text-[11px]">داخل الجراج</span>';
 
             var plateDisplay = s.plate_number
-              ? '<span class="font-bold text-cyan-300 font-digital text-xs sm:text-sm">' + s.plate_number + '</span>'
+              ? '<span class="font-bold text-cyan-300 font-digital text-xs sm:text-sm">' + esc(s.plate_number) + '</span>'
               : '<span class="text-slate-500 font-bold">—</span>';
 
             html += '<tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition">' +
-              '<td class="py-2 px-3 font-digital text-slate-200 font-bold text-sm">' + (s.card_code || "—") + '</td>' +
+              '<td class="py-2 px-3 font-digital text-slate-200 font-bold text-sm">' + esc(s.card_code || "—") + '</td>' +
               '<td class="py-2 px-3">' + typeBadge(s.session_type) + '</td>' +
               '<td class="py-2 px-3 text-slate-300 font-digital text-xs">' + (s.entry_time || "—") + '</td>' +
               '<td class="py-2 px-3 font-digital">' + plateDisplay + '</td>' +
@@ -623,7 +749,7 @@
               : '<span class="text-emerald-400 font-bold bg-emerald-950/80 px-2.5 py-0.5 rounded-full border border-emerald-500/40 text-xs">داخل الجراج</span>';
 
             html += '<tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition">' +
-              '<td class="py-2 px-3 font-digital text-slate-200 font-bold text-sm">' + (s.card_code || "—") + '</td>' +
+              '<td class="py-2 px-3 font-digital text-slate-200 font-bold text-sm">' + esc(s.card_code || "—") + '</td>' +
               '<td class="py-2 px-3">' + typeBadge(s.session_type) + '</td>' +
               '<td class="py-2 px-3 text-slate-300 font-digital text-xs">' + (s.entry_time || "—") + '</td>' +
               '<td class="py-2 px-3 text-slate-300 font-digital text-xs">' + exitStatus + '</td>' +

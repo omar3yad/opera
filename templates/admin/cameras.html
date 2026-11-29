@@ -1,0 +1,305 @@
+{% extends "admin/base_admin.html" %}
+
+{% block title %}الكاميرات{% endblock %}
+
+{% block head %}
+<style>
+  .cm { display: flex; flex-direction: column; gap: 18px; }
+  .cm-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+  .cm-title { font-size: 24px; font-weight: 800; color: #fff; margin: 0; }
+  .cm-sub { font-size: 13px; color: #9ca3af; margin-top: 4px; }
+  .cm-card { background: #0b1220; border: 1px solid #1f2937; border-radius: 14px; padding: 16px; }
+  .cm-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .cm-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .cm-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .cm-h2 { font-size: 16px; font-weight: 800; color: #f3f4f6; margin: 0; }
+  .cm-muted { color: #9ca3af; font-size: 13px; }
+  .cm-small { font-size: 12px; color: #6b7280; }
+  .cm-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; direction: ltr; unicode-bidi: embed; }
+
+  .cm-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid; white-space: nowrap; }
+  .cm-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .st-ONLINE { color: #6ee7b7; background: #022c22; border-color: #065f46; }
+  .st-ONLINE .cm-dot { animation: cm-pulse 1.6s ease-in-out infinite; }
+  .st-OFFLINE { color: #fda4af; background: #3f0a14; border-color: #9f1239; }
+  .st-DISABLED, .st-SYSTEM_OFF { color: #cbd5e1; background: #111827; border-color: #374151; }
+  .st-NOT_CONFIGURED, .st-NO_TOKEN { color: #fcd34d; background: #3a2405; border-color: #92400e; }
+  .dir-ENTRY { color: #6ee7b7; background: #052e22; border-color: #065f46; }
+  .dir-EXIT { color: #93c5fd; background: #0b1a33; border-color: #1e40af; }
+  @keyframes cm-pulse { 0%,100% { opacity: 1 } 50% { opacity: .35 } }
+
+  /* switch */
+  .cm-switch { position: relative; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+  .cm-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .cm-track { width: 46px; height: 26px; border-radius: 999px; background: #374151; position: relative; transition: background .18s; flex-shrink: 0; }
+  .cm-track::after { content: ""; position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .18s; }
+  .cm-switch input:checked + .cm-track { background: #059669; }
+  .cm-switch input:checked + .cm-track::after { transform: translateX(-20px); }
+  .cm-switch input:focus-visible + .cm-track { outline: 2px solid #22d3ee; outline-offset: 2px; }
+  .cm-switch input:disabled + .cm-track { opacity: .45; cursor: not-allowed; }
+  .cm-switch-lg .cm-track { width: 58px; height: 32px; }
+  .cm-switch-lg .cm-track::after { width: 26px; height: 26px; }
+  .cm-switch-lg input:checked + .cm-track::after { transform: translateX(-26px); }
+
+  .cm-master { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .cm-master.on { border-color: #065f46; background: linear-gradient(180deg, #04261d 0%, #0b1220 100%); }
+  .cm-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .cm-kpi { background: #0f172a; border: 1px solid #1f2937; border-radius: 12px; padding: 10px 12px; }
+  .cm-kpi b { display: block; font-size: 20px; color: #fff; margin-top: 2px; }
+  .cm-kpi span { font-size: 12px; color: #9ca3af; }
+
+  .cm-cam-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .cm-cam-name { font-size: 17px; font-weight: 800; color: #fff; margin: 0 0 6px; }
+  .cm-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .cm-stat { background: #0f172a; border-radius: 10px; padding: 8px 10px; text-align: center; }
+  .cm-stat b { display: block; font-size: 18px; color: #f9fafb; }
+  .cm-stat span { font-size: 11px; color: #9ca3af; }
+
+  .cm-shot { margin-top: 12px; border-radius: 12px; border: 1px dashed #334155; background: #030712; min-height: 170px;
+    display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
+  .cm-shot img { width: 100%; max-height: 260px; object-fit: contain; display: block; }
+  .cm-shot-empty { color: #6b7280; font-size: 13px; text-align: center; padding: 16px; }
+  .cm-test-line { margin-top: 8px; font-size: 13px; font-weight: 700; min-height: 18px; }
+  .cm-ok { color: #6ee7b7; } .cm-warn { color: #fcd34d; } .cm-err { color: #fda4af; }
+
+  .cm-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 10px; padding: 8px 14px;
+    font-size: 13px; font-weight: 700; border: 1px solid transparent; cursor: pointer; transition: background .15s, opacity .15s; }
+  .cm-btn[disabled] { opacity: .5; cursor: not-allowed; }
+  .cm-btn-primary { background: #0891b2; color: #fff; } .cm-btn-primary:hover:not([disabled]) { background: #06b6d4; }
+  .cm-btn-ghost { background: #111827; color: #e5e7eb; border-color: #374151; } .cm-btn-ghost:hover:not([disabled]) { background: #1f2937; }
+  .cm-btn-save { background: #059669; color: #fff; } .cm-btn-save:hover:not([disabled]) { background: #10b981; }
+  .cm-spin { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: cm-rot .8s linear infinite; display: none; }
+  .busy .cm-spin { display: inline-block; }
+  @keyframes cm-rot { to { transform: rotate(360deg) } }
+
+  .cm-form { display: none; margin-top: 14px; padding-top: 14px; border-top: 1px solid #1f2937; }
+  .cm-form.open { display: block; }
+  .cm-field { margin-bottom: 10px; }
+  .cm-field label { display: block; font-size: 12px; color: #cbd5e1; font-weight: 600; margin-bottom: 4px; }
+  .cm-input { width: 100%; background: #030712; border: 1px solid #374151; border-radius: 8px; padding: 8px 10px; color: #fff; font-size: 13px; }
+  .cm-input:focus { outline: none; border-color: #06b6d4; }
+  .cm-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .cm-hint { font-size: 11px; color: #6b7280; margin-top: 3px; }
+
+  .cm-toast { position: fixed; bottom: 20px; left: 20px; z-index: 60; padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 700;
+    box-shadow: 0 10px 30px rgba(0,0,0,.4); display: none; }
+  .cm-toast.show { display: block; }
+  .cm-toast.ok { background: #064e3b; color: #d1fae5; border: 1px solid #10b981; }
+  .cm-toast.err { background: #4c0519; color: #ffe4e6; border: 1px solid #f43f5e; }
+
+  .cm-guide summary { cursor: pointer; font-weight: 800; color: #e5e7eb; font-size: 14px; }
+  .cm-guide ol { margin: 10px 0 0; padding-right: 18px; color: #cbd5e1; font-size: 13px; line-height: 1.9; list-style: decimal; }
+  .cm-guide code { background: #111827; border: 1px solid #1f2937; border-radius: 6px; padding: 1px 6px; font-size: 12px; direction: ltr; unicode-bidi: embed; }
+  .cm-banner { border-radius: 12px; padding: 12px 14px; font-size: 13px; font-weight: 600; }
+  .cm-banner-warn { background: #3a2405; border: 1px solid #92400e; color: #fde68a; }
+  @media (max-width: 520px) { .cm-2 { grid-template-columns: 1fr; } .cm-stats { grid-template-columns: 1fr 1fr 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set sys = ov.system %}
+<div class="cm" id="cm-root">
+  <div class="cm-head">
+    <div>
+      <h1 class="cm-title">الكاميرات وقراءة اللوحات</h1>
+      <div class="cm-sub">تشغيل وإيقاف كاميرات البوابات، وضبط الروابط، ومتابعة حالة جهاز الجراج.</div>
+    </div>
+    <span class="cm-small" id="cm-refreshed">تحديث تلقائي كل 10 ثوانٍ</span>
+  </div>
+
+  {% if not ov.token_configured %}
+  <div class="cm-banner cm-banner-warn">
+    مفتاح الربط <span class="cm-mono">EDGE_API_TOKEN</span> لسه مش مضبوط على السيرفر، فجهاز الجراج مش هيقدر يتصل.
+    الإعدادات بتتحفظ عادي، والكاميرات هتشتغل أول ما المفتاح يتضبط.
+  </div>
+  {% endif %}
+
+  <!-- Master switch -->
+  <div class="cm-card cm-master {% if sys.master_enabled %}on{% endif %}" id="cm-master-card">
+    <div>
+      <h2 class="cm-h2">نظام الكاميرات</h2>
+      <div class="cm-muted" id="cm-master-text" style="margin-top:4px">
+        {% if sys.master_enabled %}شغال: البوابات المفعّلة بتصوّر العربيات تلقائياً.{% else %}متوقف: مفيش أي تصوير، والبوابات شغالة عادي بالكروت.{% endif %}
+      </div>
+    </div>
+    <label class="cm-switch cm-switch-lg" title="تشغيل/إيقاف كل الكاميرات">
+      <span class="cm-muted" style="font-weight:700">{{ 'مُفعّل' if sys.master_enabled else 'متوقف' }}</span>
+      <input type="checkbox" id="cm-master" {% if sys.master_enabled %}checked{% endif %} onchange="cmSetMaster(this)">
+      <span class="cm-track"></span>
+    </label>
+  </div>
+
+  <!-- KPIs -->
+  <div class="cm-kpis">
+    <div class="cm-kpi"><span>جهاز الجراج</span>
+      <b id="kpi-agent" class="{{ 'cm-ok' if ov.agent else 'cm-err' }}">{{ 'متصل' if ov.agent else 'غير متصل' }}</b>
+      <span id="kpi-agent-sub" class="cm-small">{% if ov.agent %}{{ ov.agent.node_id }} · v{{ ov.agent.version }}{% else %}—{% endif %}</span>
+    </div>
+    <div class="cm-kpi"><span>كاميرات تعمل الآن</span>
+      <b id="kpi-active">{{ ov.active_count }} / {{ ov.cameras|length }}</b>
+    </div>
+    <div class="cm-kpi"><span>مهلة الالتقاط</span>
+      <b>{{ '%.1f'|format(sys.capture_timeout_s) }} ث</b>
+    </div>
+    <div class="cm-kpi"><span>آخر اتصال للجهاز</span>
+      <b id="kpi-seen" style="font-size:15px">{{ fmt(ov.agent.last_seen_at) if ov.agent else '—' }}</b>
+    </div>
+  </div>
+
+  <!-- Cameras -->
+  <div class="cm-grid">
+    {% for v in ov.cameras %}
+    {% set c = v.cam %}
+    <div class="cm-card" id="cam-{{ c.gate_number }}" data-gate="{{ c.gate_number }}">
+      <div class="cm-cam-top">
+        <div>
+          <h3 class="cm-cam-name" data-role="name">{{ c.name }}</h3>
+          <div class="cm-row">
+            <span class="cm-pill dir-{{ c.direction }}">{{ 'دخول' if c.direction == 'ENTRY' else 'خروج' }} · بوابة {{ c.gate_number }}</span>
+            <span class="cm-pill st-{{ v.state }}" data-role="state"><span class="cm-dot"></span><span>{{ v.state_label }}</span></span>
+          </div>
+        </div>
+        <label class="cm-switch" title="تشغيل/إيقاف الكاميرا">
+          <input type="checkbox" data-role="enabled" {% if c.enabled %}checked{% endif %} onchange="cmToggleCam({{ c.gate_number }}, this)">
+          <span class="cm-track"></span>
+        </label>
+      </div>
+
+      <div class="cm-small" style="margin-top:8px">
+        {% if c.direction == 'ENTRY' %}
+          {{ 'تصوير + قراءة اللوحة تلقائياً عند الدخول' if c.run_ocr else 'تصوير فقط عند الدخول (بدون قراءة اللوحة)' }}
+        {% else %}
+          صورة للعربية عند الخروج (للأدمن فقط)
+        {% endif %}
+        · <span class="cm-mono">{{ c.snapshot_url or 'بدون رابط' }}</span>
+      </div>
+
+      <div class="cm-stats" data-role="stats">
+        <div class="cm-stat"><b data-k="total">{{ v.stats.total }}</b><span>{{ 'دخول اليوم' if c.direction == 'ENTRY' else 'خروج اليوم' }}</span></div>
+        <div class="cm-stat"><b data-k="success">{{ v.stats.success }}</b><span>{{ 'لوحات مقروءة' if c.direction == 'ENTRY' else 'صور محفوظة' }}</span></div>
+        <div class="cm-stat"><b data-k="rate">{{ (v.stats.rate ~ '%') if v.stats.rate is not none else '—' }}</b><span>نسبة النجاح</span></div>
+      </div>
+
+      <div class="cm-shot" data-role="shot">
+        {% if c.last_test_image_path and c.last_test_at %}
+        <img src="/ui/admin/cameras/{{ c.gate_number }}/test-image?v={{ c.last_test_at.timestamp()|int }}" alt="صورة اختبار الكاميرا">
+        {% else %}
+        <div class="cm-shot-empty">لا توجد صورة اختبار بعد.<br>اضغط «اختبار الالتقاط» لعرض لقطة من الكاميرا.</div>
+        {% endif %}
+      </div>
+      <div class="cm-test-line" data-role="test-line">
+        {% if c.last_test_status == 'SUCCESS' %}<span class="cm-ok">آخر اختبار ناجح{% if c.last_test_plate %} · اللوحة: {{ c.last_test_plate }}{% endif %}{% if c.last_test_ms %} · {{ c.last_test_ms|int }}ms{% endif %}</span>
+        {% elif c.last_test_status == 'NO_PLATE' %}<span class="cm-warn">الصورة اتلقطت بس اللوحة ما اتقرتش</span>
+        {% elif c.last_test_status in ('ERROR', 'TIMEOUT') %}<span class="cm-err">فشل آخر اختبار: {{ c.last_test_error or '—' }}</span>
+        {% endif %}
+      </div>
+
+      <div class="cm-row" style="margin-top:10px">
+        <button type="button" class="cm-btn cm-btn-primary" data-role="test-btn" onclick="cmTest({{ c.gate_number }}, this)"
+          {% if not ov.token_configured or not c.snapshot_url %}disabled{% endif %}>
+          <span class="cm-spin"></span><span>اختبار الالتقاط</span>
+        </button>
+        <button type="button" class="cm-btn cm-btn-ghost" onclick="cmToggleForm({{ c.gate_number }})">الإعدادات</button>
+        <span class="cm-small" style="margin-inline-start:auto" data-role="last">
+          {% if v.stats.last %}آخر التقاط: {{ fmt(v.stats.last) }}{% endif %}
+        </span>
+      </div>
+
+      <form class="cm-form" data-role="form" onsubmit="cmSave(event, {{ c.gate_number }})" autocomplete="off">
+        <div class="cm-field">
+          <label>اسم الكاميرا</label>
+          <input class="cm-input" name="name" value="{{ c.name }}" maxlength="80" required>
+        </div>
+        <div class="cm-field">
+          <label>رابط صورة الكاميرا (Snapshot URL)</label>
+          <input class="cm-input cm-mono" name="snapshot_url" value="{{ c.snapshot_url or '' }}" maxlength="500"
+            placeholder="http://192.168.1.100/ISAPI/Streaming/channels/101/picture">
+          <div class="cm-hint">الرابط على شبكة الجراج الداخلية. جهاز الجراج هو اللي بيفتحه، مش السيرفر.</div>
+        </div>
+        <div class="cm-2">
+          <div class="cm-field">
+            <label>نوع المصادقة</label>
+            <select class="cm-input" name="auth_mode">
+              <option value="digest" {% if c.auth_mode == 'digest' %}selected{% endif %}>Digest (Hikvision/Dahua)</option>
+              <option value="basic" {% if c.auth_mode == 'basic' %}selected{% endif %}>Basic</option>
+              <option value="none" {% if c.auth_mode == 'none' %}selected{% endif %}>بدون</option>
+            </select>
+          </div>
+          <div class="cm-field">
+            <label>اسم المستخدم</label>
+            <input class="cm-input cm-mono" name="username" value="{{ c.username or '' }}" maxlength="80">
+          </div>
+        </div>
+        <div class="cm-field">
+          <label>كلمة السر</label>
+          <input class="cm-input cm-mono" type="password" name="password" maxlength="200" autocomplete="new-password"
+            placeholder="{{ '•••••••• (محفوظة، سيبها فاضية عشان متتغيرش)' if c.password else 'بدون كلمة سر' }}">
+          {% if c.password %}
+          <label class="cm-hint" style="display:flex;gap:6px;align-items:center;margin-top:6px">
+            <input type="checkbox" name="clear_password"> مسح كلمة السر المحفوظة
+          </label>
+          {% endif %}
+        </div>
+        {% if c.direction == 'ENTRY' %}
+        <div class="cm-field">
+          <label class="cm-switch">
+            <input type="checkbox" name="run_ocr" {% if c.run_ocr %}checked{% endif %}>
+            <span class="cm-track"></span>
+            <span class="cm-muted">قراءة رقم اللوحة تلقائياً (OCR)</span>
+          </label>
+        </div>
+        {% endif %}
+        <div class="cm-field">
+          <label>ملاحظات</label>
+          <input class="cm-input" name="notes" value="{{ c.notes or '' }}" maxlength="1000" placeholder="مثال: الكاميرا فوق البوابة ناحية الشارع">
+        </div>
+        <div class="cm-row">
+          <button type="submit" class="cm-btn cm-btn-save"><span class="cm-spin"></span><span>حفظ</span></button>
+          <button type="button" class="cm-btn cm-btn-ghost" onclick="cmToggleForm({{ c.gate_number }})">إلغاء</button>
+        </div>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- General settings -->
+  <div class="cm-card">
+    <h2 class="cm-h2">إعدادات عامة</h2>
+    <form class="cm-2" style="margin-top:12px;align-items:end" onsubmit="cmSaveSystem(event)">
+      <div class="cm-field">
+        <label>مهلة الالتقاط (بالثواني)</label>
+        <input class="cm-input" type="number" name="capture_timeout_s" min="1" max="15" step="0.5" value="{{ sys.capture_timeout_s }}">
+        <div class="cm-hint">لو الكاميرا ما ردتش في الوقت ده، العامل بيكمل عادي ويكتب اللوحة بإيده.</div>
+      </div>
+      <div class="cm-field">
+        <label class="cm-switch">
+          <input type="checkbox" name="save_exit_snapshot" {% if sys.save_exit_snapshot %}checked{% endif %}>
+          <span class="cm-track"></span>
+          <span class="cm-muted">حفظ صورة العربية عند الخروج</span>
+        </label>
+      </div>
+      <div><button type="submit" class="cm-btn cm-btn-save"><span class="cm-spin"></span><span>حفظ الإعدادات</span></button></div>
+    </form>
+  </div>
+
+  <!-- Setup guide -->
+  <div class="cm-card cm-guide">
+    <details>
+      <summary>طريقة ربط جهاز الجراج (مرة واحدة)</summary>
+      <ol>
+        <li>على السيرفر، ضيف في <code>.env</code> سطر <code>EDGE_API_TOKEN=</code> ومعاه مفتاح عشوائي (32 حرف أو أكتر)، وبعدها أعد تشغيل الخدمة.</li>
+        <li>على كمبيوتر الجراج: انسخ فولدر <code>edge_agent/</code> وثبّت <code>pip install -r edge_agent/requirements.txt</code>.</li>
+        <li>اعمل <code>edge_agent/.env</code> فيه <code>EDGE_SERVER_URL=wss://{{ request.url.hostname }}/ws/edge</code> و<code>EDGE_API_TOKEN</code> بنفس المفتاح.</li>
+        <li>شغّل <code>python -m edge_agent.agent</code> كخدمة. روابط الكاميرات وبيانات دخولها بتوصل للجهاز من الصفحة دي على طول.</li>
+        <li>اضبط رابط كل كاميرا، واضغط «اختبار الالتقاط»، ولما الصورة تظهر شغّل الكاميرا وبعدها شغّل نظام الكاميرات.</li>
+      </ol>
+    </details>
+  </div>
+</div>
+
+<div id="cm-toast" class="cm-toast" role="status" aria-live="polite"></div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/admin_cameras.js?v=1"></script>
+{% endblock %}

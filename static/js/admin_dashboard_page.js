@@ -43,7 +43,7 @@
     if (bar) bar.style.width = (l.capacity ? Math.min(100, (l.active / l.capacity) * 100) : 0) + '%';
     var m = $('meters'); V.clear(m);
     V.meter(m, { name: 'الجراج كله', value: l.active, limit: l.capacity, accent: C.blue });
-    V.meter(m, { name: 'عربيات الجيم', value: l.club_active, limit: l.club_limit, accent: C.aqua });
+    if (window.PGMS_CLUB_ENABLED) V.meter(m, { name: 'عربيات الجيم', value: l.club_active, limit: l.club_limit, accent: C.aqua });
   }
 
   // ----------------------------------------------------------------- charts

@@ -71,8 +71,9 @@
           <label class="block text-xs font-medium text-gray-300 mb-1">نوع العامل والصلاحية *</label>
           <select id="user-gate"
             class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
-            <option value="1">عامل دخول (تسجيل دخول السيارات فقط)</option>
-            <option value="2">عامل خروج (تسجيل خروج وحساب التكلفة)</option>
+            <option value="1">عامل دخول (بوابة 1 - تسجيل دخول السيارات فقط)</option>
+            <option value="2">عامل خروج 1 (بوابة 2 - تسجيل خروج وحساب التكلفة)</option>
+            <option value="3">عامل خروج 2 (بوابة 3 - تسجيل خروج وحساب التكلفة)</option>
           </select>
         </div>
       </div>
@@ -128,11 +129,11 @@
                 <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
                 عامل دخول
               </span>
-              {% elif u.gate_number == 2 %}
+              {% elif u.gate_number in (2, 3) %}
               <span
                 class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-950/80 text-blue-300 border border-blue-500/40 shadow-sm">
                 <span class="w-2 h-2 rounded-full bg-blue-400"></span>
-                عامل خروج
+                عامل خروج · بوابة {{ u.gate_number | to_arabic_indic }}
               </span>
               {% else %}
               <span class="text-gray-400">بوابة {{ u.gate_number | to_arabic_indic }}</span>
@@ -236,7 +237,8 @@
         <select id="edit-gate"
           class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
           <option value="1">عامل دخول (بوابة 1 - تسجيل دخول السيارات فقط)</option>
-          <option value="2">عامل خروج (بوابة 2 - تسجيل خروج وحساب التكلفة)</option>
+          <option value="2">عامل خروج 1 (بوابة 2 - تسجيل خروج وحساب التكلفة)</option>
+          <option value="3">عامل خروج 2 (بوابة 3 - تسجيل خروج وحساب التكلفة)</option>
         </select>
       </div>
 

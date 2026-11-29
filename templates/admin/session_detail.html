@@ -254,7 +254,7 @@
   </div>
 
   <!-- Car Photo & Vehicle Documentation Section (Admin View) -->
-  {% if session.plate_number %}
+  {% if session.plate_image_path or session.exit_image_path or session.plate_number %}
   <div class="bg-gray-800/80 border border-gray-700/60 rounded-2xl p-5 sm:p-6 shadow-xl space-y-6">
 
     <!-- 1. Authentic Full-Width Egyptian License Plate -->
@@ -277,7 +277,14 @@
 
         <!-- Center: LPR Confidence Badge -->
         <div class="flex items-center">
+          {% if session.plate_confidence %}
+          <span
+            class="bg-blue-950/70 text-blue-100 text-[11px] sm:text-xs font-bold px-3 py-0.5 rounded-full border border-blue-300/30 shadow-sm">
+            دقة التعرف LPR: {{ (session.plate_confidence * 100) | round | int }}%
+          </span>
+          {% else %}
           <span class="text-xs text-blue-100/90 font-medium">لوحة المركبة</span>
+          {% endif %}
         </div>
 
         <!-- Left side: EGYPT & Bolt -->
@@ -309,7 +316,183 @@
       </div>
     </div>
 
-  </div>
+    <!-- 2. Two Halves: Right (Entry Photo) and Left (Exit Photo) -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+
+      <!-- Right Half: Entry Car Photo (كاميرا التعرف على اللوحات LPR) -->
+      <div
+        class="bg-gray-900/90 border border-gray-700/80 rounded-2xl p-4 sm:p-5 flex flex-col justify-between shadow-xl space-y-4">
+        <!-- Header -->
+        <div class="flex flex-wrap items-center justify-between border-b border-gray-800 pb-3 gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <svg class="w-5 h-5 text-cyan-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2"
+              viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round"
+                d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z">
+              </path>
+              <path stroke-linecap="round" stroke-linejoin="round"
+                d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0zM18.75 10.5h.008v.008h-.008V10.5z"></path>
+            </svg>
+            <h3 class="text-sm sm:text-base font-bold text-white">صورة السيارة عند الدخول (كاميرا LPR)</h3>
+            <!-- <span class="text-xs bg-slate-800 text-cyan-300 border border-slate-700 px-2.5 py-0.5 rounded-full font-bold">بوابة {{ session.gate_number | to_arabic_indic }}</span> -->
+          </div>
+          {% if session.plate_image_path %}
+          <a href="/ui/admin/sessions/{{ session.id }}/plate-image" target="_blank"
+            class="text-xs text-cyan-300 hover:text-white bg-slate-950 border border-slate-700 hover:border-cyan-500/50 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5 font-bold shadow-sm">
+            <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round"
+                d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607zM10.5 7.5v6m3-3h-6"></path>
+            </svg>
+            <span>عرض الصورة بالحجم الكامل</span>
+          </a>
+          {% endif %}
+        </div>
+
+        <!-- Entry Image Frame -->
+        {% if session.plate_image_path %}
+        <div
+          class="relative bg-slate-950 rounded-xl border border-slate-700/80 overflow-hidden shadow-2xl flex items-center justify-center group min-h-[260px]">
+          <img src="/ui/admin/sessions/{{ session.id }}/plate-image"
+            alt="صورة السيارة عند الدخول للجلسة {{ session.id }}"
+            class="w-full h-auto max-h-[360px] object-contain rounded-lg transition duration-300 group-hover:scale-[1.01]"
+            loading="lazy">
+        </div>
+        {% else %}
+        <div
+          class="flex flex-col items-center justify-center py-16 px-4 bg-slate-950/60 rounded-xl border-2 border-dashed border-gray-800 text-center min-h-[260px]">
+          <svg class="w-12 h-12 text-gray-600 mb-2" fill="none" stroke="currentColor" stroke-width="1.5"
+            viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round"
+              d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z">
+            </path>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z">
+            </path>
+          </svg>
+          <span class="text-sm font-semibold text-gray-400">لا توجد صورة دخول مسجلة لهذه الجلسة</span>
+        </div>
+        {% endif %}
+
+        <!-- Entry Metadata Grid -->
+        <div class="grid grid-cols-2 gap-2.5 text-xs pt-1">
+          <div class="bg-slate-950/70 rounded-xl p-3 border border-gray-800/90">
+            <span class="text-gray-400 block text-[11px] mb-1">وقت الدخول</span>
+            <span class="font-mono text-gray-200 font-semibold">{{ session.entry_time | format_datetime }}</span>
+          </div>
+          <div class="bg-slate-950/70 rounded-xl p-3 border border-gray-800/90">
+            <span class="text-gray-400 block text-[11px] mb-1">عامل الدخول</span>
+            <span class="text-white font-bold truncate block">{{ operator.full_name if operator else "—" }}</span>
+          </div>
+          <div class="bg-slate-950/70 rounded-xl p-3 border border-gray-800/90">
+            <span class="text-gray-400 block text-[11px] mb-1">كود الكرت</span>
+            <span class="font-mono text-indigo-300 font-bold">#{{ session.card_code }}</span>
+          </div>
+          <div class="bg-slate-950/70 rounded-xl p-3 border border-gray-800/90">
+            <span class="text-gray-400 block text-[11px] mb-1">حالة التقاط اللوحة</span>
+            <span
+              class="font-bold {% if session.plate_capture_status == 'SUCCESS' %}text-emerald-400{% else %}text-amber-400{% endif %}">
+              {{ session.plate_capture_status or "—" }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Left Half: Exit Car Photo (بوابة الخروج) -->
+      <div
+        class="bg-gray-900/90 border border-gray-700/80 rounded-2xl p-4 sm:p-5 flex flex-col justify-between shadow-xl space-y-4">
+        <!-- Header -->
+        <div class="flex flex-wrap items-center justify-between border-b border-gray-800 pb-3 gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <svg class="w-5 h-5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2"
+              viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round"
+                d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z">
+              </path>
+              <path stroke-linecap="round" stroke-linejoin="round"
+                d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0zM18.75 10.5h.008v.008h-.008V10.5z"></path>
+            </svg>
+            <h3 class="text-sm sm:text-base font-bold text-white">صورة السيارة عند الخروج</h3>
+            <span
+              class="text-xs bg-slate-800 text-emerald-300 border border-slate-700 px-2.5 py-0.5 rounded-full font-bold">بوابة
+              الخروج</span>
+          </div>
+          {% if session.exit_image_path %}
+          <a href="/ui/admin/sessions/{{ session.id }}/exit-image" target="_blank"
+            class="text-xs text-cyan-300 hover:text-white bg-slate-950 border border-slate-700 hover:border-cyan-500/50 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5 font-bold shadow-sm">
+            <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round"
+                d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607zM10.5 7.5v6m3-3h-6"></path>
+            </svg>
+            <span>عرض الصورة بالحجم الكامل</span>
+          </a>
+          {% endif %}
+        </div>
+
+        <!-- Exit Image Frame -->
+        {% if session.exit_image_path %}
+        <div
+          class="relative bg-slate-950 rounded-xl border border-slate-700/80 overflow-hidden shadow-2xl flex items-center justify-center group min-h-[260px]">
+          <img src="/ui/admin/sessions/{{ session.id }}/exit-image"
+            alt="صورة السيارة عند الخروج للجلسة {{ session.id }}"
+            class="w-full h-auto max-h-[360px] object-contain rounded-lg transition duration-300 group-hover:scale-[1.01]"
+            loading="lazy">
+        </div>
+        {% else %}
+        <div
+          class="flex flex-col items-center justify-center py-14 px-4 bg-slate-950/60 rounded-xl border-2 border-dashed border-gray-800 text-center min-h-[260px]">
+          {% if session.status.value == 'ACTIVE' or session.status == 'ACTIVE' %}
+          <div
+            class="w-12 h-12 rounded-full bg-cyan-950/80 border border-cyan-500/40 flex items-center justify-center mb-2.5 shadow-inner">
+            <svg class="w-6 h-6 text-cyan-400 animate-pulse" fill="none" stroke="currentColor" stroke-width="2"
+              viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round"
+                d="M8 17a2 2 0 100-4 2 2 0 000 4zm8 0a2 2 0 100-4 2 2 0 000 4z"></path>
+              <path stroke-linecap="round" stroke-linejoin="round"
+                d="M3 11l2-6h14l2 6v6a1 1 0 01-1 1h-1a1 1 0 01-1-1v-1H5v1a1 1 0 01-1 1H3a1 1 0 01-1-1v-6z"></path>
+            </svg>
+          </div>
+          <h4 class="text-sm font-bold text-cyan-300 mb-1">السيارة لا تزال متواجدة داخل الجراج</h4>
+          <p class="text-xs text-gray-400">سيتم التقاط صورة الخروج وحفظها آلياً عند المرور من بوابة الخروج</p>
+          {% else %}
+          <svg class="w-12 h-12 text-gray-600 mb-2" fill="none" stroke="currentColor" stroke-width="1.5"
+            viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round"
+              d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z">
+            </path>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z">
+            </path>
+          </svg>
+          <h4 class="text-sm font-bold text-gray-300 mb-1">لا توجد صورة خروج مسجلة</h4>
+          <p class="text-xs text-gray-500">لم يتم التقاط صورة عند الخروج لهذه الجلسة</p>
+          {% endif %}
+        </div>
+        {% endif %}
+
+        <!-- Exit Metadata Grid -->
+        <div class="grid grid-cols-2 gap-2.5 text-xs pt-1">
+          <div class="bg-slate-950/70 rounded-xl p-3 border border-gray-800/90">
+            <span class="text-gray-400 block text-[11px] mb-1">وقت الخروج</span>
+            <span class="font-mono text-gray-200 font-semibold">{{ session.exit_time | format_datetime if
+              session.exit_time else "—" }}</span>
+          </div>
+          <div class="bg-slate-950/70 rounded-xl p-3 border border-gray-800/90">
+            <span class="text-gray-400 block text-[11px] mb-1">عامل الخروج</span>
+            <span class="text-white font-bold truncate block">{{ exit_operator.full_name if exit_operator else "—"
+              }}</span>
+          </div>
+          <div class="bg-slate-950/70 rounded-xl p-3 border border-gray-800/90">
+            <span class="text-gray-400 block text-[11px] mb-1">حالة الخروج</span>
+            <span class="font-bold {% if session.exit_image_path %}text-emerald-400{% else %}text-gray-300{% endif %}">
+              {{ "تم حفظ لقطة الخروج" if session.exit_image_path else ("في انتظار الخروج" if (session.status.value ==
+              'ACTIVE' or session.status == 'ACTIVE') else "لم تسجل لقطة") }}
+            </span>
+          </div>
+          <div class="bg-slate-950/70 rounded-xl p-3 border border-gray-800/90">
+            <span class="text-gray-400 block text-[11px] mb-1">مدة الوقوف</span>
+            <span class="font-bold text-indigo-300">{{ session.duration_minutes | format_duration if
+              session.duration_minutes is not none else "—" }}</span>
+          </div>
+        </div>
+      </div>
       {% endif %}
 
     </div>

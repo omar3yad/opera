@@ -326,7 +326,35 @@
         animation: pe-spin 0.8s linear infinite; }
     .pe-spinner.hidden { display: none; }
     /* .pe-alert / .pe-standby set display:flex after Tailwind loads; keep .hidden authoritative */
-    .pe-wrap .hidden, #exit-gym-note.hidden { display: none !important; }
+    .pe-wrap .hidden, .pe-side .hidden, #exit-gym-note.hidden { display: none !important; }
+
+    /* ---------- Gate 1 on a desktop PC: entry flow + camera/recent column ---------- */
+    .pe-desk { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 1500px; margin: 0 auto; }
+    .pe-desk .pe-wrap { max-width: none; margin: 0; }
+    .pe-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    @media (min-width: 1024px) {
+        .pe-desk { flex-direction: row; align-items: flex-start; }
+        .pe-desk .pe-wrap { flex: 1 1 56%; }
+        .pe-side { flex: 1 1 44%; }
+        .pe-input { font-size: 30px; padding: 14px 16px; }
+    }
+    .pe-cam-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .pe-cam-title { font-weight: 800; font-size: 15px; color: #e2e8f0; display: flex; align-items: center; gap: 8px; }
+    .pe-cam-badge { font-size: 12px; font-weight: 800; border-radius: 999px; padding: 2px 10px; border: 1px solid #334155; color: #cbd5e1; background: #0f172a; }
+    .pe-cam-badge.ok { color: #6ee7b7; border-color: #065f46; background: #022c22; }
+    .pe-cam-badge.warn { color: #fcd34d; border-color: #92400e; background: #3a2405; }
+    .pe-cam-badge.err { color: #fda4af; border-color: #9f1239; background: #3f0a14; }
+    .pe-cam-frame { position: relative; border-radius: 12px; background: #030712; border: 1px solid #1e293b; aspect-ratio: 16 / 9;
+        display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    .pe-cam-frame img { width: 100%; height: 100%; object-fit: contain; }
+    .pe-cam-idle { color: #64748b; font-weight: 700; font-size: 15px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .pe-cam-plate { margin-top: 10px; display: flex; align-items: center; justify-content: space-between; background: #030712;
+        border-radius: 12px; padding: 10px 14px; color: #94a3b8; font-weight: 700; font-size: 14px; }
+    .pe-cam-plate b { font-size: 24px; color: #fff; letter-spacing: .04em; }
+    .pe-cam-msg { margin-top: 8px; font-size: 13px; font-weight: 700; color: #94a3b8; min-height: 18px; }
+    .pe-recent { max-height: 420px; overflow-y: auto; }
+    .pe-recent table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .pe-recent th { text-align: right; color: #94a3b8; font-weight: 700; padding: 6px 12px; border-bottom: 1px solid #1e293b; position: sticky; top: 0; background: rgba(15, 23, 42, 0.98); }
     @keyframes pe-spin { to { transform: rotate(360deg); } }
 
     /* Small POS screens: compact top bar, stack scan button under the input */
@@ -453,7 +481,7 @@
         {% else %}
         <div class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-black bg-[#031525] text-cyan-300 border border-cyan-500/60 shadow-sm" style="background-color: #031525; color: #67e8f9;">
             <span class="w-2 h-2 rounded-full bg-cyan-400 inline-block ml-1.5"></span>
-            <span>بوابة الخروج والمحاسبة</span>
+            <span>بوابة الخروج {{ (user.gate_number - 1) if user.gate_number and user.gate_number > 1 else '' }} والمحاسبة</span>
         </div>
         {% endif %}
 
@@ -544,6 +572,7 @@
         <!-- ================================================================= -->
         <!-- GATE 1: ENTRY OPERATOR — POS TERMINAL (touch, single column)       -->
         <!-- ================================================================= -->
+        <div class="pe-desk">
         <div class="pe-wrap">
 
             <!-- 1. Scanner -->
@@ -562,12 +591,14 @@
                         <span id="scan-spinner" class="hidden pe-spinner"></span>
                     </button>
                 </form>
+                {% if club_enabled %}
                 <div id="pe-clubline" class="pe-clubline{% if club_status and club_status.active >= club_status.limit %} pe-full{% endif %}">
                     <span>عربيات الجيم جوه:</span>
                     <b id="pe-club-active" class="font-digital">{{ club_status.active if club_status else 0 }}</b>
                     <span>/</span>
                     <b id="pe-club-limit" class="font-digital">{{ club_status.limit if club_status else 0 }}</b>
                 </div>
+                {% endif %}
             </div>
 
             <!-- 2. Error -->
@@ -631,6 +662,45 @@
                 <div id="pe-plate-saved" class="hidden pe-ok">تم حفظ رقم العربية</div>
                 <button type="button" onclick="resetCustomerDisplay()" class="pe-btn pe-btn-next">الكارت اللي بعده</button>
             </div>
+        </div>
+
+        <!-- Side column: gate camera (only while the admin has it enabled) + recent entries -->
+        <div class="pe-side">
+            {% if camera_active %}
+            <div class="pe-card" id="pe-camera" data-active="1">
+                <div class="pe-cam-head">
+                    <span class="pe-cam-title"><span class="pe-dot pe-dot-live"></span>كاميرا البوابة</span>
+                    <span id="pe-cam-badge" class="pe-cam-badge">جاهزة</span>
+                </div>
+                <div class="pe-cam-frame">
+                    <img id="entry-capture-img" class="hidden" alt="صورة العربية عند الدخول">
+                    <div id="camera-standby-view" class="pe-cam-idle">
+                        <svg width="42" height="42" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+                        <span>الصورة هتظهر هنا بعد مسح الكارت</span>
+                    </div>
+                </div>
+                <div class="pe-cam-plate">
+                    <span>اللوحة المقروءة</span>
+                    <b id="entry-plate-text" class="font-digital">—</b>
+                </div>
+                <div id="pe-cam-msg" class="pe-cam-msg"></div>
+            </div>
+            {% endif %}
+
+            <div class="pe-card">
+                <div class="pe-scan-head" style="margin-bottom:6px">
+                    <span>آخر الداخلين في الوردية</span>
+                </div>
+                <div class="pe-recent">
+                    <table>
+                        <thead><tr><th>الكارت</th><th>النوع</th><th>الدخول</th><th>اللوحة</th><th>الحالة</th></tr></thead>
+                        <tbody id="recent-sessions-tbody">
+                            <tr><td colspan="5" class="py-4 text-center text-xs text-slate-400">جاري التحميل…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
         </div>
 
         {% else %}
@@ -947,7 +1017,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/dashboard.js?v=20261129_gym1"></script>
+<script src="/static/js/dashboard.js?v=20261129_opera1"></script>
 <script>
     if (typeof startClock === 'function') {
         startClock();

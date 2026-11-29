@@ -4,6 +4,14 @@ from datetime import date, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
+
+@pytest.fixture(autouse=True)
+def _club_ui_enabled(monkeypatch):
+    """Gym/club UI is hidden by default in Opera (CLUB_ENABLED=False); these
+    tests cover the feature itself, so switch its UI on."""
+    from main import templates
+    monkeypatch.setitem(templates.env.globals, "club_enabled", True)
+
 from config import get_settings
 from models.parking_card import ParkingCard, CardStatus
 from models.parking_session import ParkingSession, SessionStatus
@@ -308,7 +316,7 @@ async def test_entry_dashboard_shows_club_counter(async_client, db_session, auth
     await _setup_entry(db_session, auth_service, async_client)
     html = (await async_client.get("/ui/operator/dashboard")).text
     assert 'id="pe-club-active"' in html and 'id="entry-club-pill"' in html
-    assert "عربيات الجيم" in html and "نادي" not in html.replace("جراج النادي", "")
+    assert "عربيات الجيم" in html and "نادي" not in html.replace("جراج الأوبرا", "")
 
 
 @pytest.mark.asyncio
