@@ -790,13 +790,13 @@ async def test_dashboard_page_embeds_data_safely(db_session, async_client, auth_
 @pytest.mark.asyncio
 async def test_sidebar_groups_open_on_active_child(db_session, async_client, auth_service):
     await _admin(db_session, auth_service, async_client)
-    html = (await async_client.get("/ui/admin/subscriptions")).text
-    # the subscriptions group is rendered open and marks the current page
-    i = html.index('data-group="subs"')
+    html = (await async_client.get("/ui/admin/reports/subscriptions")).text
+    # the reports group is rendered open and marks the current page
+    i = html.index('data-group="reports"')
     assert "open" in html[i - 40:i]
     assert 'aria-current="page"' in html
     html = (await async_client.get("/ui/admin/dashboard")).text
-    i = html.index('data-group="subs"')
+    i = html.index('data-group="reports"')
     assert "open" not in html[i - 40:i]
-    for label in ("المشتركين", "خطط الاشتراك", "الاشتراكات", "تقرير أعضاء الجيم", "تقرير الإيرادات"):
+    for label in ("المشتركين", "أسعار الاشتراكات", "تقرير الاشتراكات", "تقرير أعضاء الجيم", "تقرير الإيرادات"):
         assert label in html

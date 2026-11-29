@@ -22,7 +22,7 @@ from services.subscriber_service import SubscriberService
 from services.subscription_service import SubscriptionService
 from services.card_service import CardService
 from services.excel_import_service import ExcelImportService
-from utils.time import parse_month_param
+from utils.time import cairo_now, parse_month_param
 
 
 def _empty_to_none(v: str | None) -> str | None:
@@ -111,10 +111,20 @@ async def admin_subscribers_page(
     plans_map = {p.id: p for p in all_plans}
     active_plans = [p for p in all_plans if p.is_active]
 
+    tab = (status or "").lower() or ("expiring" if parsed_expiring_days is not None else "")
+    tab_counts = await subscriber_repo.status_counts(
+        search=search, plan_id=parsed_plan_id, card_code=card_code, today=cairo_now().date()
+    )
+    users_res = await db.execute(
+        select(User).where(User.is_active == True).order_by(User.full_name)
+    )
+    operators = list(users_res.scalars().all())
+
     # Populate plan_label on active_subscription for template
     for sub in subscribers:
         if getattr(sub, "active_subscription", None) and sub.active_subscription.plan_id in plans_map:
             sub.active_subscription.plan_label = plans_map[sub.active_subscription.plan_id].label
+            sub.active_subscription.plan_price = plans_map[sub.active_subscription.plan_id].price_piastres
 
     total_pages = (total + size - 1) // size if total > 0 else 1
 
@@ -133,6 +143,9 @@ async def admin_subscribers_page(
             "search": search or "",
             "card_code": card_code or "",
             "status": status or "",
+            "tab": tab,
+            "tab_counts": tab_counts,
+            "operators": operators,
             "plan_id": parsed_plan_id,
             "expiring_days": parsed_expiring_days,
         },
@@ -422,6 +435,13 @@ async def admin_subscriber_renew_page(
 
 
 @router.get("/subscriptions")
+async def admin_subscriptions_legacy_redirect(request: Request):
+    """Old "الاشتراكات" page moved to Reports; keep bookmarks working."""
+    query = request.url.query
+    return RedirectResponse("/ui/admin/reports/subscriptions" + (f"?{query}" if query else ""), status_code=307)
+
+
+@router.get("/reports/subscriptions")
 async def admin_subscriptions_page(
     request: Request,
     status: _OptStr = Query(None),

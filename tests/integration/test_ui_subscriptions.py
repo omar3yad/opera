@@ -281,7 +281,7 @@ async def test_admin_subscriptions_log_page(async_client: AsyncClient, db_sessio
     db_session.add(subscription)
     await db_session.commit()
 
-    response = await async_client.get("/ui/admin/subscriptions")
+    response = await async_client.get("/ui/admin/reports/subscriptions")
     assert response.status_code == 200
     assert "Log Subscriber" in response.text
     assert "Log Plan" in response.text
@@ -295,7 +295,7 @@ async def test_admin_subscribers_and_subscriptions_empty_query_params(async_clie
     resp1 = await async_client.get("/ui/admin/subscribers?page=1&size=20&search=&status=&plan_id=&expiring_days=&card_code=")
     assert resp1.status_code == 200
 
-    resp2 = await async_client.get("/ui/admin/subscriptions?page=1&size=20&status=&plan_id=&card_code=")
+    resp2 = await async_client.get("/ui/admin/reports/subscriptions?page=1&size=20&status=&plan_id=&card_code=")
     assert resp2.status_code == 200
 
     resp3 = await async_client.get("/api/v1/subscriptions/subscribers?page=1&size=20&search=&status=&plan_id=&expiring_days=")
@@ -354,16 +354,16 @@ async def test_card_code_filter_and_display_in_tables(async_client: AsyncClient,
     db_session.add_all([s1, s2])
     await db_session.commit()
 
-    # 1. Test /ui/admin/subscriptions
+    # 1. Test /ui/admin/reports/subscriptions (moved from /ui/admin/subscriptions)
     # Displays card code
-    resp_subs = await async_client.get("/ui/admin/subscriptions")
+    resp_subs = await async_client.get("/ui/admin/reports/subscriptions")
     assert resp_subs.status_code == 200
     assert "CARD-SPECIAL-777" in resp_subs.text
     assert "CARD-OTHER-888" in resp_subs.text
     assert "كود الكارت" in resp_subs.text
 
     # Filter subscriptions by card_code
-    resp_subs_filtered = await async_client.get("/ui/admin/subscriptions?card_code=SPECIAL-777")
+    resp_subs_filtered = await async_client.get("/ui/admin/reports/subscriptions?card_code=SPECIAL-777")
     assert resp_subs_filtered.status_code == 200
     assert "User Alpha" in resp_subs_filtered.text
     assert "CARD-SPECIAL-777" in resp_subs_filtered.text

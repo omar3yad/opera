@@ -1,9 +1,52 @@
-from sqlalchemy import select, func, or_
+from datetime import date, timedelta
+
+from sqlalchemy import and_, exists, select, func, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.subscriber import Subscriber
-from models.subscription import Subscription
+from models.subscription import Subscription, SubscriptionStatus
 from models.parking_card import ParkingCard
+
+# Tabs on the subscribers page. Evaluated in SQL so pagination and totals are right.
+STATUS_TABS = ("active", "expiring", "expired", "cancelled", "no_subscription")
+EXPIRING_DAYS_DEFAULT = 7
+
+
+def status_condition(status: str | None, today: date, expiring_days: int | None = None):
+    """SQL condition on Subscriber for a status tab (None = no condition).
+
+    - active:          has a running subscription (ACTIVE/PENDING, not past its end date)
+    - expiring:        ACTIVE ending within N days and not already renewed (no PENDING)
+    - expired:         nothing running; latest subscription expired (or ACTIVE but lapsed)
+    - cancelled:       nothing running; latest subscription cancelled
+    - no_subscription: never subscribed
+    """
+    S = Subscription
+    mine = S.subscriber_id == Subscriber.id
+    running = exists().where(mine, S.status.in_([SubscriptionStatus.ACTIVE, SubscriptionStatus.PENDING]),
+                             S.end_date >= today)
+    latest_status = (
+        select(S.status).where(mine).order_by(S.end_date.desc(), S.id.desc()).limit(1)
+        .correlate(Subscriber).scalar_subquery()
+    )
+    key = (status or "").lower()
+    if expiring_days is not None and not key:
+        key = "expiring"
+    if key == "active":
+        return running
+    if key == "expiring":
+        days = expiring_days if expiring_days is not None else EXPIRING_DAYS_DEFAULT
+        ending = exists().where(mine, S.status == SubscriptionStatus.ACTIVE,
+                                S.end_date >= today, S.end_date <= today + timedelta(days=days))
+        renewed = exists().where(mine, S.status == SubscriptionStatus.PENDING)
+        return and_(ending, ~renewed)
+    if key == "expired":
+        return and_(~running, latest_status.in_([SubscriptionStatus.EXPIRED, SubscriptionStatus.ACTIVE]))
+    if key == "cancelled":
+        return and_(~running, latest_status == SubscriptionStatus.CANCELLED)
+    if key == "no_subscription":
+        return ~exists().where(mine)
+    return None
 
 
 class SubscriberRepository:
@@ -69,8 +112,44 @@ class SubscriberRepository:
         card_code: str | None = None,
         page: int = 1,
         size: int = 20,
+        status: str | None = None,
+        today: date | None = None,
+        expiring_days: int | None = None,
     ) -> tuple[list[Subscriber], int]:
-        """Returns paginated subscribers with optional search, card_code, plan_id filter and total count."""
+        """Returns paginated subscribers with optional search, card_code, plan_id,
+        status-tab filter and total count."""
+        query, count_query = self._base_queries(search, plan_id, card_code)
+        cond = status_condition(status, today or date.today(), expiring_days)
+        if cond is not None:
+            query = query.where(cond)
+            count_query = count_query.where(cond)
+
+        count_result = await self.db.execute(count_query)
+        total_count = count_result.scalar_one()
+
+        offset_val = (page - 1) * size
+        query = query.order_by(Subscriber.created_at.desc(), Subscriber.id.desc()).offset(offset_val).limit(size)
+        result = await self.db.execute(query)
+        subscribers = list(result.scalars().all())
+
+        return subscribers, total_count
+
+    async def status_counts(
+        self,
+        search: str | None = None,
+        plan_id: int | None = None,
+        card_code: str | None = None,
+        today: date | None = None,
+    ) -> dict[str, int]:
+        """Number of subscribers in each tab (same search/plan/card filters)."""
+        today = today or date.today()
+        _, base = self._base_queries(search, plan_id, card_code)
+        counts = {"all": (await self.db.execute(base)).scalar_one()}
+        for key in STATUS_TABS:
+            counts[key] = (await self.db.execute(base.where(status_condition(key, today)))).scalar_one()
+        return counts
+
+    def _base_queries(self, search, plan_id, card_code):
         query = select(Subscriber)
         count_query = select(func.count()).select_from(Subscriber)
 
@@ -110,16 +189,8 @@ class SubscriberRepository:
             query = query.where(Subscriber.id.in_(plan_subquery))
             count_query = count_query.where(Subscriber.id.in_(plan_subquery))
 
-        count_result = await self.db.execute(count_query)
-        total_count = count_result.scalar_one()
-
-        offset_val = (page - 1) * size
-        query = query.order_by(Subscriber.created_at.desc()).offset(offset_val).limit(size)
-        result = await self.db.execute(query)
-        subscribers = list(result.scalars().all())
-
-        return subscribers, total_count
+        return query, count_query
 
 
-__all__ = ["SubscriberRepository"]
+__all__ = ["SubscriberRepository", "STATUS_TABS", "status_condition"]
 

@@ -177,8 +177,8 @@
       {%- set p = request.url.path if request else '' %}
       {%- set on_reports = p.startswith('/ui/admin/reports') %}
       {%- set on_club = p.startswith('/ui/admin/reports/club') %}
-      {%- set on_subs = p.startswith('/ui/admin/subscribers') or p.startswith('/ui/admin/plans') or p.startswith('/ui/admin/subscriptions') %}
-      {%- set on_mgmt = p.startswith('/ui/admin/rates') or p.startswith('/ui/admin/operators') or p.startswith('/ui/admin/cameras') %}
+      {%- set on_sub_report = p.startswith('/ui/admin/reports/subscriptions') %}
+      {%- set on_mgmt = p.startswith('/ui/admin/rates') or p.startswith('/ui/admin/operators') or p.startswith('/ui/admin/cameras') or p.startswith('/ui/admin/plans') %}
 
       <nav class="p-3 space-y-1 text-sm font-medium flex-1 overflow-y-auto" aria-label="القائمة الرئيسية">
         {{ nav_link('/ui/admin/dashboard', t("admin.nav.dashboard", "لوحة التحكم"), 'dash', p == '/ui/admin/dashboard') }}
@@ -186,20 +186,18 @@
         {{ nav_link('/ui/admin/sessions', t("admin.nav.sessions", "دخول وخروج"), 'sessions', p.startswith('/ui/admin/sessions')) }}
 
         {% call nav_group('reports', t("admin.nav.reports", "التقارير"), 'reports', on_reports) %}
-          {{ nav_link('/ui/admin/reports/revenue', 'تقرير الإيرادات', 'revenue', on_reports and not on_club, true) }}
+          {{ nav_link('/ui/admin/reports/revenue', 'تقرير الإيرادات', 'revenue', on_reports and not on_club and not on_sub_report, true) }}
+          {{ nav_link('/ui/admin/reports/subscriptions', 'تقرير الاشتراكات', 'card', on_sub_report, true) }}
           {% if club_enabled %}{{ nav_link('/ui/admin/reports/club', 'تقرير أعضاء الجيم', 'users', on_club, true) }}{% endif %}
         {% endcall %}
 
-        {% call nav_group('subs', 'المشتركين والاشتراكات', 'subs', on_subs) %}
-          {{ nav_link('/ui/admin/subscribers', t("admin.nav.subscribers", "المشتركين"), 'users', p.startswith('/ui/admin/subscribers'), true) }}
-          {{ nav_link('/ui/admin/plans', t("admin.nav.plans", "خطط الاشتراك"), 'plans', p.startswith('/ui/admin/plans'), true) }}
-          {{ nav_link('/ui/admin/subscriptions', t("admin.nav.subscriptions", "الاشتراكات"), 'card', p.startswith('/ui/admin/subscriptions'), true) }}
-        {% endcall %}
+        {{ nav_link('/ui/admin/subscribers', t("admin.nav.subscribers", "المشتركين"), 'subs', p.startswith('/ui/admin/subscribers')) }}
 
         {{ nav_link('/ui/admin/cards', 'إدارة الكروت والباركود', 'card', p.startswith('/ui/admin/cards')) }}
 
         {% call nav_group('mgmt', 'الإدارة', 'cog', on_mgmt) %}
-          {{ nav_link('/ui/admin/rates', t("admin.nav.rates", "التعريفات"), 'revenue', p.startswith('/ui/admin/rates'), true) }}
+          {{ nav_link('/ui/admin/rates', 'أسعار الانتظار', 'revenue', p.startswith('/ui/admin/rates'), true) }}
+          {{ nav_link('/ui/admin/plans', 'أسعار الاشتراكات', 'plans', p.startswith('/ui/admin/plans'), true) }}
           {{ nav_link('/ui/admin/operators', t("admin.nav.operators", "المشغلين"), 'users', p.startswith('/ui/admin/operators'), true) }}
           {{ nav_link('/ui/admin/cameras', 'الكاميرات', 'camera', p.startswith('/ui/admin/cameras'), true) }}
         {% endcall %}

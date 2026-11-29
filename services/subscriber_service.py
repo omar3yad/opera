@@ -134,17 +134,21 @@ class SubscriberService:
         size: int = 20,
     ) -> tuple[list[Subscriber], int]:
         """Returns paginated subscribers with attached active subscriptions and post-filters."""
+        today = cairo_now().date()
         subscribers, total_count = await self.subscriber_repo.get_filtered(
             search=search,
             plan_id=plan_id,
             card_code=card_code,
             page=page,
             size=size,
+            status=status_filter,
+            today=today,
+            expiring_days=expiring_days,
         )
 
         # Attach active or most recent subscription for each subscriber in current page
+        # Status filtering happens in SQL (repository) so totals and pages are right.
         enriched_list = []
-        today = cairo_now().date()
         for subscriber in subscribers:
             active_sub = await subscription_repo.get_active_for_subscriber(subscriber.id)
             if not active_sub:
@@ -154,33 +158,6 @@ class SubscriberService:
 
             subscriber.active_subscription = current_sub  # type: ignore[attr-defined]
             subscriber.card_code = None  # type: ignore[attr-defined]
-
-            # Filter by status if provided
-            if status_filter:
-                filter_lower = status_filter.lower()
-                current_status = current_sub.status.value if current_sub else "no_subscription"
-                if filter_lower == "active" and current_status != "ACTIVE":
-                    continue
-                elif filter_lower == "expired" and current_status != "EXPIRED":
-                    continue
-                elif filter_lower == "cancelled" and current_status != "CANCELLED":
-                    continue
-                elif filter_lower == "no_subscription" and current_sub is not None:
-                    continue
-                elif filter_lower == "expiring":
-                    if not current_sub or current_status != "ACTIVE":
-                        continue
-                    threshold = today + timedelta(days=7)
-                    if current_sub.end_date > threshold or current_sub.end_date < today:
-                        continue
-
-            # Filter by expiring soon if provided
-            if expiring_days is not None:
-                if not current_sub or current_sub.status.value != "ACTIVE":
-                    continue
-                threshold = today + timedelta(days=expiring_days)
-                if current_sub.end_date > threshold or current_sub.end_date < today:
-                    continue
 
             enriched_list.append(subscriber)
 
