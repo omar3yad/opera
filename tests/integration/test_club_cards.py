@@ -1,4 +1,4 @@
-"""Club-member (عضو نادي) cards: free entry/exit, capacity limit, guards."""
+"""Club-member (عضو جيم) cards: free entry/exit, capacity limit, guards."""
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -122,7 +122,7 @@ async def test_club_capacity_limit(async_client, db_session, auth_service, club_
     res = await async_client.post("/ui/operator/api/scan", json={"card_code": "C103"})
     data = res.json()
     assert data["success"] is False
-    assert "الأقصى لعربيات النادي" in data["error"]
+    assert "الأقصى لعربيات الجيم" in data["error"]
 
     # nothing was created for the refused card, and it is still free
     db_session.expire_all()
@@ -184,7 +184,7 @@ async def test_subscription_on_club_card_is_refused(async_client, db_session, au
         },
     )
     assert res.status_code == 409, res.text
-    assert "كارت نادي" in res.json()["detail"]
+    assert "كارت جيم" in res.json()["detail"]
 
     from models.subscription import Subscription
     assert (await db_session.execute(select(Subscription))).scalars().all() == []
@@ -300,7 +300,7 @@ async def test_scan_exit_json_club_is_free(async_client, db_session, auth_servic
     data = (await async_client.post("/ui/operator/api/scan", json={"card_code": "C502"})).json()
     assert data["success"] is True
     assert data["is_club"] is True and data["total_egp"] == "0"
-    assert data["rate_label"] == "عضو نادي (مجاني)"
+    assert data["rate_label"] == "عضو جيم (مجاني)"
 
 
 @pytest.mark.asyncio
@@ -308,6 +308,7 @@ async def test_entry_dashboard_shows_club_counter(async_client, db_session, auth
     await _setup_entry(db_session, auth_service, async_client)
     html = (await async_client.get("/ui/operator/dashboard")).text
     assert 'id="pe-club-active"' in html and 'id="entry-club-pill"' in html
+    assert "عربيات الجيم" in html and "نادي" not in html.replace("جراج النادي", "")
 
 
 @pytest.mark.asyncio
@@ -349,7 +350,7 @@ async def test_club_receipt_is_free(async_client, db_session, auth_service):
     data = (await async_client.post("/ui/operator/api/scan", json={"card_code": "C505"})).json()
     res = await async_client.get(data["receipt_url"])
     assert res.status_code == 200
-    assert "عضو نادي" in res.text
+    assert "عضو جيم" in res.text
 
 
 # --------------------------------------------------------------------------
@@ -412,7 +413,7 @@ async def test_admin_cards_page_filters_and_shows_types(async_client, db_session
 
     html = (await async_client.get("/ui/admin/cards?card_type=CLUB")).text
     assert "GYM1" in html and "REG9" not in html
-    assert "كروت النادي" in html
+    assert "كروت الجيم" in html
     # status badge now renders (was never shown before: uppercase vs lowercase enum value)
     assert "متاح" in html
 
@@ -495,7 +496,7 @@ async def test_admin_cards_page_filters_by_type(async_client, db_session, auth_s
 
     html = (await async_client.get("/ui/admin/cards?card_type=CLUB")).text
     assert "CLUBX1" in html and "REGX1" not in html
-    assert "حد عربيات النادي" in html
+    assert "حد عربيات الجيم" in html
 
     html = (await async_client.get("/ui/admin/cards?status=available")).text
     assert "CLUBX1" in html and "REGX1" in html
@@ -581,7 +582,7 @@ async def test_club_report_lists_cars_inside(async_client, db_session, auth_serv
     assert (await async_client.post("/ui/operator/api/scan", json={"card_code": "K7"})).json()["success"]
     await _admin(db_session, auth_service, async_client)
     html = (await async_client.get("/ui/admin/reports/club")).text
-    assert "K7" in html and "عربيات النادي داخل الجراج الآن" in html
+    assert "K7" in html and "عربيات الجيم داخل الجراج الآن" in html
 
 
 @pytest.mark.asyncio
@@ -604,9 +605,9 @@ async def test_admin_dashboard_and_session_detail_show_club(async_client, db_ses
     admin = await _admin(db_session, auth_service, async_client)
     await _mixed_sessions(db_session, admin.id)
     html = (await async_client.get("/ui/admin/dashboard")).text
-    assert "عربيات النادي" in html
+    assert "عربيات الجيم" in html
     sid = (await db_session.execute(select(ParkingSession.id).where(ParkingSession.card_code == "K1"))).scalar_one()
-    assert "عضو نادي" in (await async_client.get(f"/ui/admin/sessions/{sid}")).text
+    assert "عضو جيم" in (await async_client.get(f"/ui/admin/sessions/{sid}")).text
 
 
 # --------------------------------------------------------------------------
@@ -680,7 +681,7 @@ async def test_club_report_page_and_csv(db_session, async_client, auth_service):
     res = await async_client.get("/ui/admin/reports/club")
     assert res.status_code == 200
     html = res.text
-    assert "تقرير أعضاء النادي" in html
+    assert "تقرير أعضاء الجيم" in html
     assert "K3" in html            # still inside
     assert "UNUSED" in html        # per-card table lists zero-visit cards
 
@@ -727,4 +728,4 @@ async def test_shift_summary_counts_club_without_changing_money(db_session, asyn
 async def test_admin_dashboard_shows_club_tile(db_session, async_client, auth_service):
     await _admin(db_session, auth_service, async_client)
     html = (await async_client.get("/ui/admin/dashboard")).text
-    assert "عربيات النادي" in html
+    assert "عربيات الجيم" in html

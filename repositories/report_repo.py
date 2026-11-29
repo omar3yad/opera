@@ -363,7 +363,7 @@ class ReportRepository:
             },
             {
                 "service_type": "club",
-                "label": "أعضاء النادي (مجاني)",
+                "label": "أعضاء الجيم (مجاني)",
                 "session_count": c_cnt,
                 "total_piastres": 0,
                 "percentage": 0.0,

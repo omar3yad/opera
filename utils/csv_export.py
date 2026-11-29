@@ -31,7 +31,7 @@ def _piastres_to_egp_str(piastres: int | None) -> str:
 SESSION_TYPE_LABELS: dict[str, str] = {
     "REGULAR": "انتظار",
     "SUBSCRIBER": "مشترك",
-    "CLUB": "عضو نادي",
+    "CLUB": "عضو جيم",
 }
 
 

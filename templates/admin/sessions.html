@@ -88,7 +88,7 @@
           <option value="">الكل</option>
           <option value="REGULAR" {% if filters.session_type=='REGULAR' %}selected{% endif %}>انتظار</option>
           <option value="SUBSCRIBER" {% if filters.session_type=='SUBSCRIBER' %}selected{% endif %}>مشترك</option>
-          <option value="CLUB" {% if filters.session_type=='CLUB' %}selected{% endif %}>عضو نادي</option>
+          <option value="CLUB" {% if filters.session_type=='CLUB' %}selected{% endif %}>عضو جيم</option>
         </select>
       </div>
 
@@ -167,7 +167,7 @@
               s.exit_operator_id else "—" }}</td>
             <td class="p-3">
               <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold {% if s.session_type == 'CLUB' %}bg-teal-900/60 text-teal-300 border border-teal-700/50{% elif s.session_type == 'SUBSCRIBER' %}bg-purple-900/60 text-purple-300 border border-purple-700/50{% else %}bg-gray-700 text-gray-300{% endif %}">
-                {{ {'CLUB': 'عضو نادي', 'SUBSCRIBER': 'مشترك'}.get(s.session_type, 'انتظار') }}
+                {{ {'CLUB': 'عضو جيم', 'SUBSCRIBER': 'مشترك'}.get(s.session_type, 'انتظار') }}
               </span>
             </td>
             <td class="p-3">

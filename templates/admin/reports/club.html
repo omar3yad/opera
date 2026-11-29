@@ -1,14 +1,14 @@
 {% extends "admin/base_admin.html" %}
 
-{% block title %}تقرير أعضاء النادي{% endblock %}
+{% block title %}تقرير أعضاء الجيم{% endblock %}
 
 {% block content %}
 <div class="space-y-6">
   <!-- Title -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div>
-      <h1 class="text-2xl font-bold text-white">تقرير أعضاء النادي</h1>
-      <p class="text-sm text-gray-400 mt-1">دخول وخروج أعضاء النادي (مجاني) — الحد الأقصى جوه الجراج {{ club_status.limit | to_arabic_indic }} عربية</p>
+      <h1 class="text-2xl font-bold text-white">تقرير أعضاء الجيم</h1>
+      <p class="text-sm text-gray-400 mt-1">دخول وخروج أعضاء الجيم (مجاني) — الحد الأقصى جوه الجراج {{ club_status.limit | to_arabic_indic }} عربية</p>
     </div>
   </div>
 
@@ -50,7 +50,7 @@
       <p class="text-2xl font-bold text-indigo-300 mt-2">{{ kpis.avg_minutes | format_duration }}</p>
     </div>
     <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl p-5 shadow">
-      <p class="text-xs text-gray-400 font-medium">كروت نادي مفقودة</p>
+      <p class="text-xs text-gray-400 font-medium">كروت جيم مفقودة</p>
       <p class="text-2xl font-bold text-amber-300 mt-2">{{ kpis.lost | to_arabic_indic }}</p>
     </div>
   </div>
@@ -58,7 +58,7 @@
   <!-- Currently inside -->
   <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl shadow overflow-hidden">
     <div class="p-4 border-b border-gray-700">
-      <h2 class="text-base font-bold text-white">عربيات النادي داخل الجراج الآن</h2>
+      <h2 class="text-base font-bold text-white">عربيات الجيم داخل الجراج الآن</h2>
     </div>
     <div class="overflow-x-auto">
       <table class="w-full text-right text-sm">
@@ -81,7 +81,7 @@
             <td class="p-3 text-gray-300">{{ r.minutes_so_far | format_duration }}</td>
           </tr>
           {% else %}
-          <tr><td colspan="5" class="p-4 text-center text-gray-400">مفيش عربيات نادي جوه الجراج دلوقتي</td></tr>
+          <tr><td colspan="5" class="p-4 text-center text-gray-400">مفيش عربيات جيم جوه الجراج دلوقتي</td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -145,7 +145,7 @@
             <td class="p-3 text-gray-400 text-xs">{{ r.last_entry | format_datetime if r.last_entry else "—" }}</td>
           </tr>
           {% else %}
-          <tr><td colspan="4" class="p-4 text-center text-gray-400">لسه مفيش كروت نادي. حوّل كروت من "إدارة الكروت".</td></tr>
+          <tr><td colspan="4" class="p-4 text-center text-gray-400">لسه مفيش كروت جيم. حوّل كروت من "إدارة الكروت".</td></tr>
           {% endfor %}
         </tbody>
       </table>

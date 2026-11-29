@@ -363,12 +363,19 @@
         priceEl.textContent = String(p).replace(/\.00$/, "");
       }
     }
+    var gymNote = document.getElementById("exit-gym-note");
+    if (gymNote) {
+      if (data.is_club) gymNote.classList.remove("hidden");
+      else gymNote.classList.add("hidden");
+    }
+    if (priceEl) priceEl.style.color = data.is_club ? "#5eead4" : "";
+
     if (cardCodeEl) cardCodeEl.textContent = data.card_code || "—";
     if (entryTimeEl) entryTimeEl.textContent = data.entry_time || "—";
     if (durationEl) durationEl.textContent = data.duration_display || "—";
     if (rateLabelEl) {
       rateLabelEl.textContent = data.is_club
-        ? "عضو نادي (مجاني)"
+        ? "عضو جيم (مجاني)"
         : data.is_subscribed
         ? "اشتراك معتمد (مجاني)"
         : (data.rate_label || "عادي") + " (" + (data.rate_per_hour || "") + ")";
@@ -376,7 +383,7 @@
 
     if (badgeText) {
       badgeText.textContent = data.is_club
-        ? "عضو نادي — خروج مجاني"
+        ? "عضو جيم — خروج مجاني"
         : data.is_subscribed
         ? "مشترك معتمد — خروج مجاني"
         : "تم تأكيد الخروج بنجاح — المبلغ المستحق";
@@ -401,7 +408,7 @@
     }
   }
 
-  var TYPE_LABELS = { REGULAR: "انتظار", SUBSCRIBER: "مشترك", CLUB: "نادي" };
+  var TYPE_LABELS = { REGULAR: "انتظار", SUBSCRIBER: "مشترك", CLUB: "جيم" };
 
   function typeBadge(t) {
     var key = TYPE_LABELS[t] ? t : "REGULAR";
@@ -467,7 +474,7 @@
     var clubBox = document.getElementById("entry-club-pill");
     if (clubBox) clubBox.classList.add("hidden");
     if (data.is_club) {
-      setText("pe-result-title", "دخول عضو نادي");
+      setText("pe-result-title", "دخول عضو جيم");
       if (subBox) subBox.classList.add("hidden");
       if (clubBox) clubBox.classList.remove("hidden");
       renderClubStatus(data.club);

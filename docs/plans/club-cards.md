@@ -1,4 +1,5 @@
 # Plan: Club-member cards (عضو نادي) for pgms-elnady
+> Terminology note (2026-11-29): the user-facing Arabic name is now "عضو جيم" (gym member), not "عضو نادي". Code identifiers stay `CLUB`.
 
 Status: NOT STARTED. Written 2026-11-26 for an implementing agent.
 Repo: `/srv/pgms-elnady/app` (FastAPI + SQLAlchemy async + Jinja, PostgreSQL in prod, SQLite in tests).

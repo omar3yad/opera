@@ -1,4 +1,4 @@
-"""Read-only reporting queries for club-member (عضو نادي) sessions.
+"""Read-only reporting queries for club-member (عضو جيم) sessions.
 
 Written with the SQLAlchemy ORM so they run on both PostgreSQL and SQLite.
 Per-day grouping is done in Python on the Cairo local date (timestamps are

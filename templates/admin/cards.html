@@ -150,7 +150,7 @@
 
     <label class="flex items-center gap-2 mb-4 text-sm text-teal-300 font-semibold cursor-pointer">
       <input type="checkbox" id="new-cards-club" class="w-4 h-4 accent-teal-500">
-      <span>الكروت دي كروت نادي (دخول مجاني)</span>
+      <span>الكروت دي كروت جيم (دخول مجاني)</span>
     </label>
 
     <!-- Form 1: Range Creation -->
@@ -275,19 +275,19 @@
   <!-- Club cards summary + bulk type -->
   <div class="bg-teal-950/40 border border-teal-700/50 rounded-2xl p-4 sm:p-5 space-y-3">
     <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-      <span class="font-bold text-teal-300">كروت النادي</span>
+      <span class="font-bold text-teal-300">كروت الجيم</span>
       <span class="text-gray-300">عدد الكروت: <b class="text-white font-mono">{{ counts.club }}</b></span>
       <span class="text-gray-300">داخل الجراج الآن: <b class="text-teal-300 font-mono">{{ club_status.active }} / {{ club_status.limit }}</b></span>
-      <span class="text-xs text-gray-400">حد عربيات النادي جوه الجراج: {{ club_status.limit }} (بيتغير من إعدادات السيرفر)</span>
+      <span class="text-xs text-gray-400">حد عربيات الجيم جوه الجراج: {{ club_status.limit }} (بيتغير من إعدادات السيرفر)</span>
     </div>
     <details class="group">
-      <summary class="cursor-pointer text-sm text-teal-300 hover:text-teal-200 font-semibold select-none">تحويل مجموعة كروت (نادي / عادي)</summary>
+      <summary class="cursor-pointer text-sm text-teal-300 hover:text-teal-200 font-semibold select-none">تحويل مجموعة كروت (جيم / عادي)</summary>
       <div class="mt-3 grid grid-cols-1 md:grid-cols-3 gap-3 items-start">
         <textarea id="bt-codes" rows="4" placeholder="أكواد الكروت (كل كود في سطر)"
           class="md:col-span-2 w-full bg-gray-900 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-teal-500"></textarea>
         <div class="flex flex-col gap-2">
           <select id="bt-type" class="bg-gray-900 border border-gray-700 text-gray-200 text-sm rounded-xl px-3 py-2">
-            <option value="CLUB">تحويل إلى كروت نادي</option>
+            <option value="CLUB">تحويل إلى كروت جيم</option>
             <option value="REGULAR">تحويل إلى كروت عادية</option>
           </select>
           <button type="button" id="bt-apply"
@@ -310,7 +310,7 @@
         <a href="/ui/admin/cards?card_type=REGULAR{% if selected_status %}&status={{ selected_status }}{% endif %}{% if search %}&search={{ search }}{% endif %}"
           class="px-3 py-1.5 rounded-lg transition font-medium whitespace-nowrap {% if selected_card_type == 'REGULAR' %}bg-slate-600 text-white font-bold{% else %}text-gray-400 hover:text-white{% endif %}">كروت انتظار</a>
         <a href="/ui/admin/cards?card_type=CLUB{% if selected_status %}&status={{ selected_status }}{% endif %}{% if search %}&search={{ search }}{% endif %}"
-          class="px-3 py-1.5 rounded-lg transition font-medium whitespace-nowrap {% if selected_card_type == 'CLUB' %}bg-teal-600 text-white font-bold{% else %}text-teal-300 hover:text-white{% endif %}">كروت النادي ({{ counts.club }})</a>
+          class="px-3 py-1.5 rounded-lg transition font-medium whitespace-nowrap {% if selected_card_type == 'CLUB' %}bg-teal-600 text-white font-bold{% else %}text-teal-300 hover:text-white{% endif %}">كروت الجيم ({{ counts.club }})</a>
       </div>
 
       <!-- Status Tabs / Filter Links -->
@@ -391,13 +391,13 @@
             </td>
             <td class="p-3.5 whitespace-nowrap">
               {% if c.card_type == 'CLUB' %}
-              <span class="inline-flex items-center bg-teal-950/80 text-teal-300 border border-teal-600/50 px-2.5 py-1 rounded-full text-xs font-semibold">نادي</span>
+              <span class="inline-flex items-center bg-teal-950/80 text-teal-300 border border-teal-600/50 px-2.5 py-1 rounded-full text-xs font-semibold">جيم</span>
               <button type="button" data-card="{{ c.card_code }}" data-to="REGULAR"
                 class="type-toggle text-[11px] text-gray-400 hover:text-white underline mr-1">تحويل لعادي</button>
               {% else %}
               <span class="inline-flex items-center bg-gray-900 text-gray-300 border border-gray-700 px-2.5 py-1 rounded-full text-xs font-semibold">عادي</span>
               <button type="button" data-card="{{ c.card_code }}" data-to="CLUB"
-                class="type-toggle text-[11px] text-teal-400 hover:text-teal-200 underline mr-1">تحويل لنادي</button>
+                class="type-toggle text-[11px] text-teal-400 hover:text-teal-200 underline mr-1">تحويل لجيم</button>
               {% endif %}
             </td>
             <td class="p-3.5">
@@ -706,7 +706,7 @@
       btn.addEventListener('click', async () => {
         const code = btn.getAttribute('data-card');
         const to = btn.getAttribute('data-to');
-        const label = to === 'CLUB' ? 'كارت نادي (دخول مجاني)' : 'كارت عادي';
+        const label = to === 'CLUB' ? 'كارت جيم (دخول مجاني)' : 'كارت عادي';
         if (!confirm(`تحويل الكارت ${code} إلى ${label}؟`)) return;
         try {
           const res = await fetch(`/api/v1/cards/${encodeURIComponent(code)}/type`, {

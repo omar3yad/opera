@@ -1,4 +1,4 @@
-"""Club-member (عضو نادي) capacity helpers.
+"""Club-member (عضو جيم) capacity helpers.
 
 The active club count always comes from the database: the app runs several
 gunicorn workers, so nothing in memory is shared between them.

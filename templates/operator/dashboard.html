@@ -326,7 +326,7 @@
         animation: pe-spin 0.8s linear infinite; }
     .pe-spinner.hidden { display: none; }
     /* .pe-alert / .pe-standby set display:flex after Tailwind loads; keep .hidden authoritative */
-    .pe-wrap .hidden { display: none !important; }
+    .pe-wrap .hidden, #exit-gym-note.hidden { display: none !important; }
     @keyframes pe-spin { to { transform: rotate(360deg); } }
 
     /* Small POS screens: compact top bar, stack scan button under the input */
@@ -563,7 +563,7 @@
                     </button>
                 </form>
                 <div id="pe-clubline" class="pe-clubline{% if club_status and club_status.active >= club_status.limit %} pe-full{% endif %}">
-                    <span>عربيات النادي جوه:</span>
+                    <span>عربيات الجيم جوه:</span>
                     <b id="pe-club-active" class="font-digital">{{ club_status.active if club_status else 0 }}</b>
                     <span>/</span>
                     <b id="pe-club-limit" class="font-digital">{{ club_status.limit if club_status else 0 }}</b>
@@ -618,7 +618,7 @@
                     <div class="pe-muted"><span id="pe-sub-plan">—</span> · ينتهي <span id="pe-sub-end" class="font-digital">—</span></div>
                 </div>
                 <div id="entry-club-pill" class="hidden pe-club">
-                    <div><b>عضو نادي</b> <span class="pe-badge-club">مجاني</span></div>
+                    <div><b>عضو جيم</b> <span class="pe-badge-club">مجاني</span></div>
                 </div>
                 <label class="pe-label" for="plate-manual-input">رقم العربية (اختياري)</label>
                 <div class="pe-row">
@@ -696,6 +696,10 @@
                                     <span class="text-[11px] text-slate-400 font-bold font-digital">EGP CASH</span>
                                 </div>
                                 <span id="exit-huge-price" class="giant-clean-price">0</span>
+                            </div>
+                            <div id="exit-gym-note" class="hidden"
+                                style="margin-top:10px; background:#042f2e; border:2px solid #14b8a6; border-radius:12px; padding:8px 18px; color:#99f6e4; font-size:18px; font-weight:900;">
+                                عضو جيم — الخروج مجاني، مفيش حساب
                             </div>
                         </div>
 
@@ -883,7 +887,7 @@
                         {% for s in sessions %}
                         <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition">
                             <td class="py-2 px-3 font-digital text-slate-200 font-bold text-sm">{{ s.card_code }}</td>
-                            <td class="py-2 px-3"><span class="pe-type pe-type-{{ s.session_type or 'REGULAR' }}">{{ {'CLUB': 'نادي', 'SUBSCRIBER': 'مشترك'}.get(s.session_type, 'انتظار') }}</span></td>
+                            <td class="py-2 px-3"><span class="pe-type pe-type-{{ s.session_type or 'REGULAR' }}">{{ {'CLUB': 'جيم', 'SUBSCRIBER': 'مشترك'}.get(s.session_type, 'انتظار') }}</span></td>
                             <td class="py-2 px-3 text-slate-300 font-digital text-xs">{{ s.entry_time | format_datetime
                                 }}</td>
                             {% if user.gate_number == 1 %}
@@ -943,7 +947,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/dashboard.js?v=20261126_club1"></script>
+<script src="/static/js/dashboard.js?v=20261129_gym1"></script>
 <script>
     if (typeof startClock === 'function') {
         startClock();

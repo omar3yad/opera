@@ -55,7 +55,7 @@
       </p>
       {% if club_status %}
       <p class="text-xs mt-2 {% if club_status.active >= club_status.limit %}text-rose-300{% else %}text-teal-300{% endif %}">
-        عربيات النادي: <b class="font-mono">{{ club_status.active | to_arabic_indic }} / {{ club_status.limit | to_arabic_indic }}</b>
+        عربيات الجيم: <b class="font-mono">{{ club_status.active | to_arabic_indic }} / {{ club_status.limit | to_arabic_indic }}</b>
       </p>
       {% endif %}
     </div>

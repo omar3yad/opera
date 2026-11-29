@@ -347,7 +347,7 @@ class SubscriptionService:
                 )
                 card = card_res.scalars().first()
             if card is not None and card.card_type == "CLUB":
-                errors.append(f"الاشتراك #{sub_id}: الكارت {card.card_code} كارت نادي ولا يمكن تجديد اشتراك عليه")
+                errors.append(f"الاشتراك #{sub_id}: الكارت {card.card_code} كارت جيم ولا يمكن تجديد اشتراك عليه")
                 continue
 
             amount_piastres = plan.price_piastres
