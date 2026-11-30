@@ -79,6 +79,7 @@ class SubscriberService:
                 "plate_number": subscriber.plate_number,
             },
         )
+        await self.db.commit()  # persist the audit row
         return subscriber
 
     async def update_subscriber(

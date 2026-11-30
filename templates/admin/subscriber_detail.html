@@ -6,7 +6,7 @@
     {% if _created %}
     <div role="status" style="background:#052e16;border:1px solid #15803d;color:#bbf7d0;border-radius:12px;padding:12px 16px;font-weight:700;font-size:14px;display:flex;align-items:center;gap:10px">
         <span style="font-size:18px">✓</span>
-        <span>{% if _created == '1' %}تم تسجيل الاشتراك وتفعيل الكارت بنجاح.{% else %}تم حفظ العميل. تقدر تعمله اشتراك في أي وقت من زرار «اشتراك جديد».{% endif %}</span>
+        <span>{% if _created == '1' %}تم تسجيل الاشتراك وتفعيل الكارت بنجاح.{% elif _created == 'renewed' %}تم تجديد الاشتراك بنجاح.{% else %}تم حفظ العميل. تقدر تعمله اشتراك في أي وقت من زرار «اشتراك جديد».{% endif %}</span>
     </div>
     {% endif %}
     <!-- Breadcrumb & Header -->

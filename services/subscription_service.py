@@ -202,26 +202,82 @@ class SubscriptionService:
                     "amount_paid_piastres": subscription.amount_paid_piastres,
                 },
             )
+            if commit:
+                await self.db.commit()  # persist the audit row written after the main commit
 
         return subscription
 
+    async def _custom_plan(self, admin_id: int, price_piastres: int, duration_days: int = 30) -> SubscriptionPlan:
+        res = await self.db.execute(
+            select(SubscriptionPlan).where(SubscriptionPlan.label.ilike("%اشتراك مخصص%")).limit(1)
+        )
+        plan = res.scalars().first()
+        if plan is None:
+            plan = SubscriptionPlan(label="اشتراك مخصص (سعر حر)", duration_days=duration_days,
+                                    price_piastres=price_piastres, is_active=True, created_by=admin_id)
+            self.db.add(plan)
+            await self.db.flush()
+        return plan
+
+    async def renewal_blocker(self, old_sub: Subscription) -> str | None:
+        """Why this subscription can't be renewed from, or None. Shared by single and bulk renewal."""
+        latest = await self.subscription_repo.get_latest_for_subscriber(old_sub.subscriber_id)
+        if latest is not None and latest.id != old_sub.id:
+            if latest.status == SubscriptionStatus.PENDING:
+                return f"المشترك متجدد بالفعل لحد {latest.end_date:%Y/%m/%d}"
+            return "فيه اشتراك أحدث للمشترك ده، التجديد بيكون من آخر اشتراك"
+        if old_sub.card_id:
+            other = await self._card_holder(old_sub.card_id, exclude_subscriber_id=old_sub.subscriber_id)
+            if other is not None:
+                return f"الكارت بتاع الاشتراك ده بقى مع المشترك «{other}»، اختار كارت تاني"
+        return None
+
+    async def _card_holder(self, card_id: int, exclude_subscriber_id: int | None = None) -> str | None:
+        """Name of another subscriber holding this card in a running/future subscription."""
+        q = (
+            select(Subscriber.full_name)
+            .join(Subscription, Subscription.subscriber_id == Subscriber.id)
+            .where(Subscription.card_id == card_id,
+                   Subscription.status.in_([SubscriptionStatus.ACTIVE, SubscriptionStatus.PENDING]))
+        )
+        if exclude_subscriber_id is not None:
+            q = q.where(Subscription.subscriber_id != exclude_subscriber_id)
+        return (await self.db.execute(q.limit(1))).scalar()
+
+    async def _card_has_open_session(self, card_id: int) -> bool:
+        res = await self.db.execute(
+            select(ParkingSession.id).where(ParkingSession.card_id == card_id,
+                                            ParkingSession.exit_time.is_(None)).limit(1)
+        )
+        return res.scalar() is not None
+
     async def renew_subscription(
-        self, subscription_id: int, data: SubscriptionRenew, admin_id: int
+        self, subscription_id: int, data: SubscriptionRenew, admin_id: int, commit: bool = True
     ) -> Subscription:
-        """Renews an existing subscription (active or expired), creating a new continuation record."""
+        """Renews the subscriber's latest subscription (ACTIVE, EXPIRED, or an
+        already-paid PENDING one), optionally with another plan or card."""
         old_sub = await self.subscription_repo.get_by_id(subscription_id)
         if old_sub is None:
-            raise SubscriptionNotFoundError("Subscription not found")
-        if old_sub.status not in (SubscriptionStatus.ACTIVE, SubscriptionStatus.EXPIRED):
-            raise SubscriptionNotActiveError("Only ACTIVE or EXPIRED subscriptions can be renewed")
+            raise SubscriptionNotFoundError("الاشتراك غير موجود")
+        if old_sub.status not in (SubscriptionStatus.ACTIVE, SubscriptionStatus.EXPIRED, SubscriptionStatus.PENDING):
+            raise SubscriptionNotActiveError("الاشتراك ده ملغي، اعمل اشتراك جديد بدل التجديد")
+        latest = await self.subscription_repo.get_latest_for_subscriber(old_sub.subscriber_id)
+        if latest is not None and latest.id != old_sub.id:
+            raise SubscriptionNotActiveError(
+                f"المشترك متجدد بالفعل لحد {latest.end_date:%Y/%m/%d}" if latest.status == SubscriptionStatus.PENDING
+                else "فيه اشتراك أحدث للمشترك ده، التجديد بيكون من آخر اشتراك")
 
-        plan_id = data.plan_id if data.plan_id is not None else old_sub.plan_id
-        plan = await self.plan_repo.get_by_id(plan_id)
-        if plan is None:
-            raise PlanNotFoundError("Subscription plan not found")
-        if not plan.is_active:
-            raise PlanNotActiveError("Subscription plan is not active")
+        # Plan
+        if data.use_custom_plan:
+            plan = await self._custom_plan(admin_id, data.amount_paid_piastres)
+        else:
+            plan = await self.plan_repo.get_by_id(data.plan_id if data.plan_id is not None else old_sub.plan_id)
+            if plan is None:
+                raise PlanNotFoundError("الباقة غير موجودة")
+            if not plan.is_active:
+                raise PlanNotActiveError(f"باقة «{plan.label}» متوقفة، اختار باقة تانية")
 
+        # Period
         today = cairo_now().date()
         if data.start_date:
             new_start = data.start_date
@@ -229,38 +285,61 @@ class SubscriptionService:
             new_start = old_sub.end_date + timedelta(days=1)
         else:
             new_start = today
-
         if data.end_date:
             new_end = data.end_date
         else:
             import calendar
-            last_day_num = calendar.monthrange(new_start.year, new_start.month)[1]
-            new_end = date(new_start.year, new_start.month, last_day_num)
-
+            new_end = date(new_start.year, new_start.month, calendar.monthrange(new_start.year, new_start.month)[1])
+        if new_end < new_start:
+            raise InvalidSubscriptionPeriodError("تاريخ النهاية لازم يكون بعد تاريخ البداية")
+        if new_start > today and new_start <= old_sub.end_date:
+            raise InvalidSubscriptionPeriodError(
+                f"التجديد لازم يبدأ بعد نهاية الاشتراك الحالي ({old_sub.end_date:%Y/%m/%d}) أو من النهارده")
+        if old_sub.status == SubscriptionStatus.PENDING and new_start <= old_sub.end_date:
+            raise InvalidSubscriptionPeriodError(
+                f"فيه فترة مدفوعة لحد {old_sub.end_date:%Y/%m/%d}، التجديد لازم يبدأ بعدها")
         new_status = SubscriptionStatus.ACTIVE if new_start <= today else SubscriptionStatus.PENDING
 
-        # Ensure card is assigned and available
-        card = None
+        # Card: the same one by default, or a replacement
+        old_card = None
         if old_sub.card_id:
-            card_res = await self.db.execute(
-                select(ParkingCard).where(ParkingCard.id == old_sub.card_id).limit(1)
-            )
-            card = card_res.scalars().first()
-            if card and card.card_type == "CLUB":
+            old_card = (await self.db.execute(
+                select(ParkingCard).where(ParkingCard.id == old_sub.card_id).limit(1))).scalars().first()
+        card = old_card
+        if data.card_code and (old_card is None or data.card_code.strip() != old_card.card_code):
+            code = data.card_code.strip()
+            card = (await self.db.execute(
+                select(ParkingCard).where(ParkingCard.card_code == code).limit(1))).scalars().first()
+            if card is None:
+                raise CardNotFoundError(f"الكارت رقم '{code}' غير موجود بالنظام")
+            taken_by = await self._card_holder(card.id, exclude_subscriber_id=old_sub.subscriber_id)
+            if taken_by is not None:
+                raise CardNotAvailableError(f"الكارت رقم '{card.card_code}' مع المشترك «{taken_by}»")
+            if card.card_type == "CLUB":
                 raise ClubCardNotAllowedError()
-            if card and card.status not in (CardStatus.AVAILABLE, CardStatus.IN_USE):
-                raise CardNotAvailableError(f"الكارت رقم '{card.card_code}' غير متاح حالياً")
+            if card.status != CardStatus.AVAILABLE:
+                raise CardNotAvailableError(f"الكارت رقم '{card.card_code}' غير متاح أو مستخدم بالفعل")
+        if card is None:
+            raise CardNotFoundError("مفيش كارت للاشتراك ده، اختار كارت")
+        if card.card_type == "CLUB":
+            raise ClubCardNotAllowedError()
+        if card.status in (CardStatus.LOST, CardStatus.DAMAGED):
+            raise CardNotAvailableError(f"الكارت رقم '{card.card_code}' مسجل {'مفقود' if card.status == CardStatus.LOST else 'تالف'}، اختار كارت تاني")
+        holder = await self._card_holder(card.id, exclude_subscriber_id=old_sub.subscriber_id)
+        if holder is not None:
+            raise CardNotAvailableError(f"الكارت رقم '{card.card_code}' مع المشترك «{holder}»")
+        card_changed = old_card is not None and card.id != old_card.id
 
         new_sub = await self.subscription_repo.create(
             subscriber_id=old_sub.subscriber_id,
             plan_id=plan.id,
-            card_id=old_sub.card_id,
+            card_id=card.id,
             plate_number=old_sub.plate_number,
             start_date=new_start,
             end_date=new_end,
             status=new_status,
             amount_paid_piastres=data.amount_paid_piastres,
-            plan_price_snapshot=plan.price_piastres,
+            plan_price_snapshot=data.amount_paid_piastres if data.use_custom_plan else plan.price_piastres,
             paid_at=datetime.utcnow(),
             collected_by=data.collected_by if data.collected_by is not None else admin_id,
             renewal_count=old_sub.renewal_count + 1,
@@ -271,15 +350,20 @@ class SubscriptionService:
         if new_status == SubscriptionStatus.ACTIVE:
             if old_sub.status == SubscriptionStatus.ACTIVE:
                 await self.subscription_repo.update_fields(
-                    old_sub,
-                    status=SubscriptionStatus.EXPIRED,
-                    ended_at=datetime.utcnow(),
-                )
-            if card and self.card_service:
+                    old_sub, status=SubscriptionStatus.EXPIRED, ended_at=datetime.utcnow())
+            if self.card_service:
                 await self.card_service.set_status(card, CardStatus.IN_USE)
+            # The replaced card goes back to the pool unless a car is inside with it.
+            if card_changed and old_card.status == CardStatus.IN_USE \
+                    and not await self._card_has_open_session(old_card.id):
+                if self.card_service:
+                    await self.card_service.set_status(old_card, CardStatus.AVAILABLE)
 
-        await self.db.commit()
-        await self.db.refresh(new_sub)
+        if commit:
+            await self.db.commit()
+            await self.db.refresh(new_sub)
+        else:
+            await self.db.flush()
 
         if self.audit_service:
             await self.audit_service.log(
@@ -287,9 +371,13 @@ class SubscriptionService:
                 action="SUBSCRIPTION_RENEWED",
                 entity_type="subscription",
                 entity_id=new_sub.id,
-                before={"old_id": old_sub.id},
-                after={"old_id": old_sub.id, "new_id": new_sub.id},
+                before={"old_id": old_sub.id, "card_id": old_sub.card_id, "plan_id": old_sub.plan_id},
+                after={"old_id": old_sub.id, "new_id": new_sub.id, "card_id": card.id, "plan_id": plan.id,
+                       "start": new_start.isoformat(), "end": new_end.isoformat(),
+                       "amount_paid_piastres": new_sub.amount_paid_piastres},
             )
+            if commit:
+                await self.db.commit()  # persist the audit row written after the main commit
         return new_sub
 
     async def bulk_renew_subscriptions(
@@ -337,6 +425,10 @@ class SubscriptionService:
             )
             if already_renewed.scalar():
                 errors.append(f"الاشتراك #{sub_id} (المشترك: {old_sub.plate_number}) تم تجديده بالفعل باشتراك لاحق")
+                continue
+            blocker = await self.renewal_blocker(old_sub)
+            if blocker:
+                errors.append(f"الاشتراك #{sub_id} (المشترك: {old_sub.plate_number}): {blocker}")
                 continue
 
             plan = await self.plan_repo.get_by_id(old_sub.plan_id)

@@ -2,7 +2,7 @@
 {# One page for a new subscriber + first subscription (mode "new"), or a new
    subscription for an existing subscriber without a running one ("existing"). #}
 
-{% block title %}{% if mode == 'new' %}مشترك جديد{% else %}اشتراك جديد — {{ subscriber.full_name }}{% endif %}{% endblock %}
+{% block title %}{% if mode == 'new' %}مشترك جديد{% elif mode == 'renew' %}تجديد اشتراك — {{ subscriber.full_name }}{% else %}اشتراك جديد — {{ subscriber.full_name }}{% endif %}{% endblock %}
 
 {% block head %}
 <style>
@@ -94,6 +94,20 @@
     .sf-mbar .sf-btn { padding: 12px; font-size: 15px; }
     .sf { padding-bottom: 84px; }
   }
+  .sf-cur { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+  @media (max-width: 640px) { .sf-cur { grid-template-columns: 1fr 1fr; } }
+  .sf-cur div { background: #030712; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  .sf-cur span { display: block; font-size: 11.5px; color: var(--muted); }
+  .sf-cur b { display: block; color: #f1f5f9; font-size: 14px; margin-top: 2px; }
+  .sf-chip { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 800; border: 1px solid; }
+  .sf-chip.ok { color: #6ee7b7; background: #022c22; border-color: #065f46; }
+  .sf-chip.warn { color: #fde68a; background: #3a2405; border-color: #92400e; }
+  .sf-chip.bad { color: #fecaca; background: #450a0a; border-color: #b91c1c; }
+  .sf-chip.info { color: #c7d2fe; background: #1e1b4b; border-color: #4338ca; }
+  .sf-same { display: flex; align-items: center; gap: 12px; background: #030712; border: 1.5px solid #065f46; border-radius: 12px; padding: 12px 14px; }
+  .sf-same b { font-size: 22px; color: #fff; }
+  .sf-same span { color: #6ee7b7; font-weight: 700; font-size: 13px; }
+  .sf-same button { margin-inline-start: auto; }
   .sf-spin { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: sf-rot .8s linear infinite; display: none; }
   .busy .sf-spin { display: inline-block; }
   @keyframes sf-rot { to { transform: rotate(360deg); } }
@@ -101,20 +115,25 @@
 {% endblock %}
 
 {% block admin_content %}
-{% set first_plan_id = (prefill.plan_id if prefill.plan_id and (plans | selectattr('id', 'equalto', prefill.plan_id) | list) else (plans[0].id if plans else None)) %}
+{% set first_plan_id = None if prefill.custom else (prefill.plan_id if prefill.plan_id and (plans | selectattr('id', 'equalto', prefill.plan_id) | list) else (plans[0].id if plans else None)) %}
 <div class="sf" id="sf"
      data-mode="{{ mode }}"
      data-today="{{ today_iso }}"
      data-subscriber-id="{{ subscriber.id if subscriber else '' }}"
+     data-subscription-id="{{ subscription.id if mode == 'renew' else '' }}"
+     data-renew-start="{{ renew_start_iso if mode == 'renew' else today_iso }}"
+     data-current-card="{{ current_card.card_code if mode == 'renew' and current_card else '' }}"
+     data-card-problem="{{ '1' if mode == 'renew' and card_problem else '' }}"
      data-prefill-amount="{{ prefill.amount if prefill.amount is not none and prefill.amount is defined else '' }}">
 
   <div class="sf-crumbs">
     <a href="/ui/admin/subscribers">المشتركين</a><span>/</span>
     {% if mode == 'existing' %}<a href="/ui/admin/subscribers/{{ subscriber.id }}">{{ subscriber.full_name }}</a><span>/</span><span>اشتراك جديد</span>
+    {% elif mode == 'renew' %}<a href="/ui/admin/subscribers/{{ subscriber.id }}">{{ subscriber.full_name }}</a><span>/</span><span>تجديد</span>
     {% else %}<span>مشترك جديد</span>{% endif %}
   </div>
-  <h1 class="sf-title">{% if mode == 'new' %}مشترك جديد{% else %}اشتراك جديد لـ {{ subscriber.full_name }}{% endif %}</h1>
-  <p class="sf-sub">{% if mode == 'new' %}اكتب بيانات العميل، وامسح الكارت، واختار الباقة. كل حاجة بتتحفظ مرة واحدة لما تدوس تأكيد.{% else %}امسح الكارت واختار الباقة والمدة.{% endif %}</p>
+  <h1 class="sf-title">{% if mode == 'new' %}مشترك جديد{% elif mode == 'renew' %}تجديد اشتراك {{ subscriber.full_name }}{% else %}اشتراك جديد لـ {{ subscriber.full_name }}{% endif %}</h1>
+  <p class="sf-sub">{% if mode == 'new' %}اكتب بيانات العميل، وامسح الكارت، واختار الباقة. كل حاجة بتتحفظ مرة واحدة لما تدوس تأكيد.{% elif mode == 'renew' %}اختار الباقة والمدة واستلم المبلغ. الكارت بيفضل زي ما هو إلا لو غيرته.{% else %}امسح الكارت واختار الباقة والمدة.{% endif %}</p>
 
   <div id="sf-error" class="sf-alert sf-alert-bad sf-hidden" role="alert" style="margin-top:14px"></div>
 
@@ -129,7 +148,7 @@
       <!-- 1. Customer -->
       <section class="sf-sec" id="sec-who">
         <div class="sf-sec-h"><span class="sf-num">1</span>
-          <div><h2 class="sf-sec-t">العميل</h2><p class="sf-sec-d">{% if mode == 'new' %}الاسم ورقم العربية{% else %}مشترك مسجل{% endif %}</p></div>
+          <div><h2 class="sf-sec-t">العميل</h2><p class="sf-sec-d">{% if mode == 'new' %}الاسم ورقم العربية{% elif mode == 'renew' %}الاشتراك الحالي{% else %}مشترك مسجل{% endif %}</p></div>
         </div>
         {% if mode == 'new' %}
         <div class="sf-row">
@@ -168,6 +187,20 @@
           </div>
           <a href="/ui/admin/subscribers/{{ subscriber.id }}">ملف المشترك ←</a>
         </div>
+        {% if mode == 'renew' %}
+        <div class="sf-cur">
+          <div><span>الباقة الحالية</span><b>{{ current_plan.label if current_plan else '—' }}</b></div>
+          <div><span>الكارت</span><b class="sf-mono">{{ current_card.card_code if current_card else '—' }}</b></div>
+          <div><span>الفترة</span><b class="sf-mono" style="font-size:12.5px">{{ subscription.start_date.strftime('%d/%m') }} ← {{ subscription.end_date.strftime('%d/%m/%Y') }}</b></div>
+          <div><span>الحالة</span><b>
+            {% if subscription.status.value == 'PENDING' %}<span class="sf-chip info">مدفوع مقدماً</span>
+            {% elif days_left < 0 %}<span class="sf-chip bad">خلص من {{ -days_left }} يوم</span>
+            {% elif days_left == 0 %}<span class="sf-chip warn">بيخلص النهارده</span>
+            {% elif days_left <= 7 %}<span class="sf-chip warn">فاضل {{ days_left }} يوم</span>
+            {% else %}<span class="sf-chip ok">شغال · فاضل {{ days_left }} يوم</span>{% endif %}
+          </b></div>
+        </div>
+        {% endif %}
         {% endif %}
       </section>
 
@@ -176,13 +209,23 @@
         <div class="sf-sec-h"><span class="sf-num">2</span>
           <div><h2 class="sf-sec-t">الكارت</h2><p class="sf-sec-d">امسح الكارت بالماسح أو اكتب رقمه</p></div>
         </div>
-        <div class="sf-f" style="margin-bottom:0">
-          <label for="f-card">رقم الكارت<span class="sf-req">*</span></label>
+        {% if mode == 'renew' %}
+        <div id="box-samecard" class="sf-same{% if card_problem %} sf-hidden{% endif %}">
+          <b class="sf-mono">{{ current_card.card_code if current_card else '' }}</b>
+          <span>✓ نفس الكارت</span>
+          <button type="button" class="sf-more" id="btn-change-card">تغيير الكارت</button>
+        </div>
+        {% if card_problem %}<div class="sf-alert sf-alert-warn" style="margin:0 0 10px">{{ card_problem }}</div>{% endif %}
+        {% endif %}
+        <div class="sf-f{% if mode == 'renew' and not card_problem %} sf-hidden{% endif %}" id="box-newcard" style="margin-bottom:0">
+          <label for="f-card">{% if mode == 'renew' %}الكارت الجديد{% else %}رقم الكارت{% endif %}<span class="sf-req">*</span></label>
           <input id="f-card" class="sf-in sf-mono sf-big" maxlength="50" list="sf-cards" placeholder="امسح الكارت هنا"
-                 value="{{ prefill.card_code or '' }}" inputmode="text" autocapitalize="characters" spellcheck="false">
+                 value="{{ (prefill.card_code or '') if mode != 'renew' else '' }}" inputmode="text" autocapitalize="characters" spellcheck="false">
           <datalist id="sf-cards">{% for c in card_codes %}<option value="{{ c }}"></option>{% endfor %}</datalist>
           <div class="sf-msg muted" id="m-card">{% if prefill.card_code %}ده الكارت اللي كان مع العميل قبل كده.{% endif %}</div>
-          <div class="sf-hint">{{ card_codes | length }} كارت متاح دلوقتي.</div>
+          <div class="sf-hint">{{ card_codes | length }} كارت متاح دلوقتي.
+            {% if mode == 'renew' and current_card and not card_problem %}<button type="button" class="sf-more" id="btn-same-card" style="margin-inline-start:8px">رجوع لنفس الكارت</button>{% endif %}
+          </div>
         </div>
       </section>
 
@@ -262,7 +305,7 @@
     <!-- Summary -->
     <aside class="sf-aside">
       <div class="sf-sum">
-        <h3>ملخص الاشتراك</h3>
+        <h3>{% if mode == 'renew' %}ملخص التجديد{% else %}ملخص الاشتراك{% endif %}</h3>
         <div class="sf-kv"><span>العميل</span><b id="s-name" class="dim">—</b></div>
         <div class="sf-kv"><span>اللوحة</span><b id="s-plate" class="sf-mono dim">—</b></div>
         <div class="sf-kv"><span>الكارت</span><b id="s-card" class="sf-mono dim">—</b></div>
@@ -270,7 +313,7 @@
         <div class="sf-kv"><span>المدة</span><b id="s-period" class="dim">—</b></div>
         <div class="sf-total"><span>المبلغ</span><b id="s-amount">0 ج.م</b></div>
         <button type="submit" id="sf-submit" class="sf-btn sf-btn-go" disabled>
-          <span class="sf-spin"></span><span>تأكيد الاشتراك وتفعيل الكارت</span>
+          <span class="sf-spin"></span><span>{% if mode == 'renew' %}تأكيد التجديد{% else %}تأكيد الاشتراك وتفعيل الكارت{% endif %}</span>
         </button>
         {% if mode == 'new' %}
         <button type="button" id="sf-save-only" class="sf-btn sf-btn-2" title="يسجل العميل من غير اشتراك أو كارت">حفظ العميل بس من غير اشتراك</button>
@@ -280,12 +323,12 @@
     </aside>
     <div class="sf-mbar" aria-hidden="true">
       <b id="s-amount-m">0 ج.م</b>
-      <button type="submit" id="sf-submit-m" class="sf-btn sf-btn-go" tabindex="-1" disabled>تأكيد الاشتراك</button>
+      <button type="submit" id="sf-submit-m" class="sf-btn sf-btn-go" tabindex="-1" disabled>{% if mode == 'renew' %}تأكيد التجديد{% else %}تأكيد الاشتراك{% endif %}</button>
     </div>
   </form>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/subscription_form.js?v=2"></script>
+<script src="/static/js/subscription_form.js?v=4"></script>
 {% endblock %}

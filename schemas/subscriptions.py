@@ -113,11 +113,15 @@ class SubscriptionCreate(BaseModel):
 
 class SubscriptionRenew(BaseModel):
     plan_id: int | None = Field(None, gt=0)
+    # True = renew at a free price (the shared "اشتراك مخصص" plan)
+    use_custom_plan: bool = False
+    # A different card for the new period (e.g. the old one was lost)
+    card_code: str | None = Field(None, max_length=50)
     start_date: date | None = None
     end_date: date | None = None
-    amount_paid_egp: float = Field(ge=0)
+    amount_paid_egp: float = Field(ge=0, le=1_000_000)
     collected_by: int | None = None
-    notes: str | None = None
+    notes: str | None = Field(None, max_length=1000)
 
     @property
     def amount_paid_piastres(self) -> int:

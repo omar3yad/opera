@@ -12,3 +12,9 @@ uvicorn main:app --port 8097 &
 # TODAY = Cairo date, NEXT = end of next month, LEFT = days left in this month (incl. today)
 python tests/e2e/subscription_form_e2e.py /tmp/shots 2026-11-30 2026-12-31 1
 ```
+
+Renewal page (same seed, fresh DB):
+
+```bash
+python tests/e2e/renewal_form_e2e.py /tmp/shots 2026-11-30
+```

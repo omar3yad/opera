@@ -238,7 +238,7 @@ async def test_admin_subscriber_renew_page(async_client: AsyncClient, db_session
 
     response = await async_client.get(f"/ui/admin/subscribers/{sub.id}/renew")
     assert response.status_code == 200
-    assert "تجديد الاشتراك" in response.text
+    assert "تجديد اشتراك Kareem Adel" in response.text and 'data-mode="renew"' in response.text
     assert "Kareem Adel" in response.text
 
 

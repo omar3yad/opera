@@ -4,10 +4,15 @@
 
   var root = document.getElementById("sf");
   if (!root) return;
-  var MODE = root.getAttribute("data-mode");            // "new" | "existing"
+  var MODE = root.getAttribute("data-mode");            // "new" | "existing" | "renew"
   var SUBSCRIBER_ID = root.getAttribute("data-subscriber-id");
   var TODAY = parseISO(root.getAttribute("data-today")); // Cairo date from the server
   var PREFILL_AMOUNT = root.getAttribute("data-prefill-amount");
+  var SUBSCRIPTION_ID = root.getAttribute("data-subscription-id");
+  // First day of the new period: today, or the day after a still-running subscription ends.
+  var BASE_START = parseISO(root.getAttribute("data-renew-start")) || TODAY;
+  var CURRENT_CARD = root.getAttribute("data-current-card") || "";
+  var CARD_PROBLEM = root.getAttribute("data-card-problem") === "1";
   var MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
   var SHORT_MONTH_DAYS = 7; // when this few days are left, default to "until end of next month"
 
@@ -39,8 +44,11 @@
 
   // ------------------------------------------------------------ state
   var state = {
-    plate: { ok: MODE === "existing", dup: null },
-    card: { ok: false, code: "", checking: false },
+    plate: { ok: MODE !== "new", dup: null },
+    // Renewal keeps the current card unless it was changed (or can't be used).
+    card: (MODE === "renew" && CURRENT_CARD && !CARD_PROBLEM)
+      ? { ok: true, code: CURRENT_CARD, checking: false, same: true }
+      : { ok: false, code: "", checking: false },
     amountTouched: false,
     submitting: false
   };
@@ -90,15 +98,18 @@
   }
   function planMonths(p) { return Math.max(1, Math.round(((p && p.days) || 30) / 30)); }
 
+  function fromText(d) { return d.getTime() === TODAY.getTime() ? "من النهارده" : "من " + shortHuman(d); }
+
   function periodOptions() {
     var months = planMonths(selectedPlan());
-    var endA = endOfMonth(TODAY, months - 1);
-    var endB = endOfMonth(TODAY, months);
+    var S = BASE_START;
+    var endA = endOfMonth(S, months - 1);
+    var endB = endOfMonth(S, months);
     return [
-      { key: "a", start: TODAY, end: endA, title: "لآخر " + MONTHS[endA.getUTCMonth()],
-        sub: "من النهارده لـ " + shortHuman(endA) + " · " + daysBetween(TODAY, endA) + " يوم" },
-      { key: "b", start: TODAY, end: endB, title: "لآخر " + MONTHS[endB.getUTCMonth()],
-        sub: "من النهارده لـ " + shortHuman(endB) + " · " + daysBetween(TODAY, endB) + " يوم" },
+      { key: "a", start: S, end: endA, title: "لآخر " + MONTHS[endA.getUTCMonth()],
+        sub: fromText(S) + " لـ " + shortHuman(endA) + " · " + daysBetween(S, endA) + " يوم" },
+      { key: "b", start: S, end: endB, title: "لآخر " + MONTHS[endB.getUTCMonth()],
+        sub: fromText(S) + " لـ " + shortHuman(endB) + " · " + daysBetween(S, endB) + " يوم" },
       { key: "custom", title: "تواريخ تانية", sub: "تحدد البداية والنهاية بنفسك" }
     ];
   }
@@ -106,7 +117,7 @@
   function renderPeriods(keepKey) {
     var box = $("period-tiles");
     var opts = periodOptions();
-    var leftThisMonth = daysBetween(TODAY, endOfMonth(TODAY, 0));
+    var leftThisMonth = daysBetween(BASE_START, endOfMonth(BASE_START, 0));
     var current = keepKey || (document.querySelector('input[name="period"]:checked') || {}).value;
     if (!current) current = (planMonths(selectedPlan()) === 1 && leftThisMonth <= SHORT_MONTH_DAYS) ? "b" : "a";
     box.innerHTML = "";
@@ -143,8 +154,8 @@
       $("f-start").value = r.getAttribute("data-start");
       $("f-end").value = r.getAttribute("data-end");
     } else if (custom && !$("f-start").value) {
-      $("f-start").value = iso(TODAY);
-      $("f-end").value = iso(endOfMonth(TODAY, 0));
+      $("f-start").value = iso(BASE_START);
+      $("f-end").value = iso(endOfMonth(BASE_START, 0));
     }
     refresh();
   }
@@ -153,6 +164,9 @@
     var s = parseISO($("f-start").value), e = parseISO($("f-end").value);
     if (!s || !e) return { ok: false, msg: "حدد تاريخ البداية والنهاية" };
     if (e < s) return { ok: false, msg: "تاريخ النهاية لازم يكون بعد البداية" };
+    if (MODE === "renew" && s < BASE_START && s.getTime() !== TODAY.getTime()) {
+      return { ok: false, msg: "التجديد يبدأ من النهارده أو بعد نهاية الاشتراك الحالي (" + shortHuman(BASE_START) + ")" };
+    }
     var days = daysBetween(s, e);
     if (days > 400) return { ok: false, msg: "المدة طويلة جداً (أكتر من 400 يوم)" };
     return { ok: true, start: s, end: e, days: days };
@@ -226,7 +240,7 @@
       list.push({ ok: val("f-plate").length > 0 && state.plate.ok, text: state.plate.dup ? "اللوحة مسجلة قبل كده" : "رقم اللوحة" });
       if (phone) list.push({ ok: /^[0-9+\-\s]{6,20}$/.test(phone), text: "رقم موبايل صحيح" });
     }
-    list.push({ ok: state.card.ok, text: state.card.checking ? "بيتأكد من الكارت…" : "كارت متاح" });
+    list.push({ ok: state.card.ok, text: state.card.checking ? "بيتأكد من الكارت…" : (state.card.same ? "نفس الكارت" : "كارت متاح") });
     list.push({ ok: !!p, text: "الباقة" });
     list.push({ ok: per.ok, text: per.ok ? "المدة" : per.msg });
     list.push({ ok: !isNaN(amount) && amount >= 0 && amount <= 1000000, text: "المبلغ المدفوع" });
@@ -331,7 +345,16 @@
       collected_by: parseInt(val("f-collector"), 10) || null
     };
     var url, body;
-    if (MODE === "new") {
+    if (MODE === "renew") {
+      url = "/api/v1/subscriptions/" + SUBSCRIPTION_ID + "/renew";
+      body = {
+        plan_id: p.id, use_custom_plan: p.id === null,
+        card_code: state.card.same ? null : state.card.code,
+        start_date: common.start_date, end_date: common.end_date,
+        amount_paid_egp: common.amount_paid_egp, collected_by: common.collected_by,
+        notes: val("f-paynotes") || null
+      };
+    } else if (MODE === "new") {
       url = "/api/v1/subscriptions/onboard";
       body = Object.assign({
         full_name: val("f-name"), plate_number: val("f-plate"),
@@ -348,12 +371,16 @@
     post(url, body).then(function (res) {
       if (res.ok) {
         var id = MODE === "new" ? res.data.data.subscriber_id : SUBSCRIBER_ID;
-        window.location.href = "/ui/admin/subscribers/" + id + "?created=1";
+        window.location.href = "/ui/admin/subscribers/" + id + "?created=" + (MODE === "renew" ? "renewed" : "1");
         return;
       }
       setBusy(btn, false);
       var field = res.data && res.data.field;
-      if (field === "card") { state.card.ok = false; mark($("f-card"), false); setMsg("m-card", "bad", errorText(res.data, "")); }
+      if (field === "card") {
+        if (state.card.same) showCardInput();
+        state.card.ok = false; state.card.same = false;
+        mark($("f-card"), false); setMsg("m-card", "bad", errorText(res.data, ""));
+      }
       if (field === "plate") { state.plate.ok = false; mark($("f-plate"), false); setMsg("m-plate", "bad", errorText(res.data, "")); }
       showError(errorText(res.data, "حصل خطأ، الاشتراك ما اتسجلش. جرب تاني."));
       refresh();
@@ -404,7 +431,26 @@
     $("f-plate").addEventListener("input", function () { state.plate.ok = false; refresh(); checkPlate(); });
     $("sf-save-only").addEventListener("click", onSaveOnly);
   }
-  $("f-card").addEventListener("input", function () { state.card.ok = false; checkCard(); refresh(); });
+  $("f-card").addEventListener("input", function () {
+    state.card.ok = false; state.card.same = false;
+    showError("");  // an earlier server rejection no longer applies
+    checkCard(); refresh();
+  });
+  function showCardInput() {
+    var same = $("box-samecard"); if (same) same.classList.add("sf-hidden");
+    $("box-newcard").classList.remove("sf-hidden");
+    state.card = { ok: false, code: "", checking: false, same: false };
+    $("f-card").value = ""; setMsg("m-card", "", ""); mark($("f-card"), null);
+    $("f-card").focus();
+    refresh();
+  }
+  if ($("btn-change-card")) $("btn-change-card").addEventListener("click", showCardInput);
+  if ($("btn-same-card")) $("btn-same-card").addEventListener("click", function () {
+    $("box-newcard").classList.add("sf-hidden");
+    $("box-samecard").classList.remove("sf-hidden");
+    state.card = { ok: true, code: CURRENT_CARD, checking: false, same: true };
+    refresh();
+  });
   // Scanners type the code and press Enter: never submit from here, go to the next step.
   $("f-card").addEventListener("keydown", function (e) {
     if (e.key === "Enter") { e.preventDefault(); checkCard(); var a = $("f-amount"); if (a && !a.value) a.focus(); }
@@ -423,5 +469,5 @@
   }
   renderPeriods(null);
   if (val("f-card")) checkCard();
-  if (MODE === "existing") $("f-card").focus();
+  if (MODE === "existing" || (MODE === "renew" && CARD_PROBLEM)) $("f-card").focus();
 })();

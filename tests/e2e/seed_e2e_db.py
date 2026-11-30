@@ -30,6 +30,23 @@ async def main():
         t = cairo_now().date()
         db.add(Subscription(subscriber_id=old.id, plan_id=1, card_id=c.id, plate_number=old.plate_number, status=SubscriptionStatus.EXPIRED,
                             start_date=t - timedelta(days=60), end_date=t - timedelta(days=30), amount_paid_piastres=150000, plan_price_snapshot=150000))
+        # Renewal scenarios
+        def card(code, st=CardStatus.AVAILABLE):
+            c = ParkingCard(card_code=code, status=st); db.add(c); return c
+        c_sami, c_mona, c_cust = card("3300", CardStatus.IN_USE), card("3301", CardStatus.IN_USE), card("3302")
+        sami = Subscriber(full_name="سامي فؤاد", plate_number="س ا م 55")
+        mona = Subscriber(full_name="منى سعيد", plate_number="م ن ى 66")
+        hany = Subscriber(full_name="هاني رأفت", plate_number="ه ا ن 77")
+        cust = Subscriber(full_name="شركة النور", plate_number="ن و ر 88")
+        db.add_all([sami, mona, hany, cust]); await db.flush()
+        def sub(who, c, st, s_off, e_off, plan_id=1, amount=150000):
+            db.add(Subscription(subscriber_id=who.id, plan_id=plan_id, card_id=c.id, plate_number=who.plate_number,
+                                status=st, start_date=t + timedelta(days=s_off), end_date=t + timedelta(days=e_off),
+                                amount_paid_piastres=amount, plan_price_snapshot=amount))
+        sub(sami, c_sami, SubscriptionStatus.ACTIVE, -25, 5)
+        sub(mona, c_mona, SubscriptionStatus.EXPIRED, -70, -40)
+        sub(hany, c_mona, SubscriptionStatus.ACTIVE, -10, 20)      # Mona's old card now belongs to Hany
+        sub(cust, c_cust, SubscriptionStatus.EXPIRED, -40, -10)
         await db.commit()
     print("seeded")
 asyncio.run(main())

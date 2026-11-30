@@ -656,20 +656,23 @@ async def renew_subscription(
     audit_service = AuditService(db)
     sub_service = SubscriptionService(db, sub_repo, plan_repo, card_service, audit_service)
 
+    renew_errors = (
+        (SubscriptionNotFoundError, 404, None),
+        (SubscriptionNotActiveError, 409, None),
+        (CardNotFoundError, 404, "card"),
+        (CardNotAvailableError, 409, "card"),
+        (PlanNotFoundError, 404, "plan"),
+        (PlanNotActiveError, 409, "plan"),
+        (InvalidSubscriptionPeriodError, 422, "period"),
+    )
     try:
         new_sub = await sub_service.renew_subscription(subscription_id, data, current_user.id)
-    except SubscriptionNotFoundError as e:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=e.message,
-            headers={"X-Error-Code": "SUBSCRIPTION_NOT_FOUND"},
-        )
-    except SubscriptionNotActiveError as e:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=e.message,
-            headers={"X-Error-Code": "SUBSCRIPTION_NOT_ACTIVE"},
-        )
+    except tuple(e for e, _, _ in renew_errors) as exc:
+        for cls, code, field in renew_errors:
+            if isinstance(exc, cls):
+                return JSONResponse(status_code=code, content={
+                    "detail": getattr(exc, "message", str(exc)), "field": field})
+        raise
 
     return {"data": SubscriptionResponse.model_validate(new_sub).model_dump(mode="json")}
 

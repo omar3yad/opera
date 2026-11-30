@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Annotated, Optional, List, Dict, Any
 from fastapi import APIRouter, Depends, Query, Request, UploadFile, File, Form, Response, Body, HTTPException
 from fastapi.responses import RedirectResponse, JSONResponse
@@ -390,41 +390,44 @@ async def admin_subscriber_renew_page(
     current_user: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    subscriber_repo = SubscriberRepository(db)
-    sub_repo = SubscriptionRepository(db)
-    plan_repo = SubscriptionPlanRepository(db)
-    card_repo = ParkingCardRepository(db)
-
-    subscriber = await subscriber_repo.get_by_id(subscriber_id)
+    subscriber = await SubscriberRepository(db).get_by_id(subscriber_id)
     if not subscriber:
         return RedirectResponse("/ui/admin/subscribers", status_code=303)
 
-    target_sub = await sub_repo.get_active_for_subscriber(subscriber_id)
-    if not target_sub:
-        target_sub = await sub_repo.get_latest_for_subscriber(subscriber_id)
-
-    if not target_sub:
+    sub_repo = SubscriptionRepository(db)
+    # Always renew from the latest period (it may be an already-paid future one).
+    target = await sub_repo.get_latest_for_subscriber(subscriber_id)
+    if target is None or target.status == SubscriptionStatus.CANCELLED:
         return RedirectResponse(f"/ui/admin/subscribers/{subscriber_id}/subscribe", status_code=303)
 
-    plan = await plan_repo.get_by_id(target_sub.plan_id)
-    card = await card_repo.get_by_id(target_sub.card_id) if target_sub.card_id else None
+    plan = await SubscriptionPlanRepository(db).get_by_id(target.plan_id)
+    card = await ParkingCardRepository(db).get_by_id(target.card_id) if target.card_id else None
 
-    users_res = await db.execute(
-        select(User).where(User.is_active == True).order_by(User.full_name)
-    )
-    operators = list(users_res.scalars().all())
+    sub_service = SubscriptionService(db, sub_repo, SubscriptionPlanRepository(db), None, None)
+    card_problem = await sub_service.renewal_blocker(target)
+    if card_problem is None and card is not None and card.status in (CardStatus.LOST, CardStatus.DAMAGED):
+        card_problem = f"الكارت {card.card_code} مسجل {'مفقود' if card.status == CardStatus.LOST else 'تالف'}، اختار كارت تاني"
+    if card is None and card_problem is None:
+        card_problem = "مفيش كارت مربوط بالاشتراك ده، اختار كارت"
 
-    templates = request.app.state.templates
-    return templates.TemplateResponse(
-        "admin/subscriber_renew.html",
+    today = cairo_now().date()
+    renew_start = target.end_date + timedelta(days=1) if target.end_date >= today else today
+    is_custom = bool(plan and "اشتراك مخصص" in (plan.label or ""))
+
+    ctx = await _subscription_form_context(db)
+    return request.app.state.templates.TemplateResponse(
+        "admin/subscription_form.html",
         {
-            "request": request,
-            "user": current_user,
-            "subscriber": subscriber,
-            "subscription": target_sub,
-            "plan": plan,
-            "card": card,
-            "operators": operators,
+            "request": request, "user": current_user, "mode": "renew", "subscriber": subscriber,
+            "subscription": target, "current_plan": plan, "current_card": card,
+            "card_problem": card_problem, "renew_start_iso": renew_start.isoformat(),
+            "days_left": (target.end_date - today).days,
+            "prefill": {
+                "plan_id": None if is_custom else target.plan_id,
+                "amount": target.amount_paid_piastres / 100.0 if is_custom else None,
+                "custom": is_custom,
+            },
+            **ctx,
         },
     )
 
