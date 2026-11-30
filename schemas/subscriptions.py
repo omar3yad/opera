@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from pydantic import BaseModel, ConfigDict, Field, computed_field
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 from models.subscription import SubscriptionStatus
 
 
@@ -152,6 +152,30 @@ class SubscriberCreate(BaseModel):
     company_name: str | None = Field(None, max_length=150)
     card_code: str | None = Field(None, max_length=50)
     notes: str | None = None
+
+
+class SubscriberOnboard(BaseModel):
+    """New subscriber and their first subscription, saved together."""
+    full_name: str = Field(min_length=1, max_length=120)
+    plate_number: str = Field(min_length=1, max_length=30)
+    phone_number: str | None = Field(None, max_length=20)
+    company_name: str | None = Field(None, max_length=150)
+    notes: str | None = Field(None, max_length=1000)
+    plan_id: int | None = Field(None, gt=0)
+    card_code: str = Field(min_length=1, max_length=50)
+    start_date: date
+    end_date: date
+    amount_paid_egp: float = Field(ge=0, le=1_000_000)
+    collected_by: int | None = Field(None, gt=0)
+    subscription_notes: str | None = Field(None, max_length=1000)
+
+    @field_validator("full_name", "plate_number", "card_code")
+    @classmethod
+    def _not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("required")
+        return v
 
 
 class SubscriberUpdate(BaseModel):

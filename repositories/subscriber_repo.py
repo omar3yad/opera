@@ -60,6 +60,16 @@ class SubscriberRepository:
         )
         return result.scalars().first()
 
+    async def get_by_plate_compact(self, plate_normalized: str) -> Subscriber | None:
+        """Same car regardless of spacing ("ص ب ع 1234" == "صبع1234")."""
+        compact = plate_normalized.replace(" ", "")
+        if not compact:
+            return None
+        result = await self.db.execute(
+            select(Subscriber).where(func.replace(Subscriber.plate_number, " ", "") == compact).limit(1)
+        )
+        return result.scalars().first()
+
     async def get_by_plate(self, plate_normalized: str) -> Subscriber | None:
         """Fetches a subscriber by normalized plate number."""
         result = await self.db.execute(

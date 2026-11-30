@@ -86,8 +86,9 @@ class SubscriberNotFoundError(Exception):
         super().__init__(message)
 
 class SubscriberPlateAlreadyExistsError(Exception):
-    def __init__(self, message: str = "Subscriber with this plate number already exists"):
+    def __init__(self, message: str = "يوجد مشترك مسجل بنفس رقم اللوحة", subscriber_id: int | None = None):
         self.message = message
+        self.subscriber_id = subscriber_id
         super().__init__(message)
 
 class SubscriptionNotFoundError(Exception):
@@ -159,6 +160,7 @@ __all__ = [
     "PlanLabelAlreadyExistsError",
     "SubscriberNotFoundError",
     "SubscriberPlateAlreadyExistsError",
+    "InvalidSubscriptionPeriodError",
     "SubscriptionNotFoundError",
     "SubscriptionNotActiveError",
     "SubscriberAlreadyHasActiveSubscriptionError",
@@ -174,6 +176,11 @@ __all__ = [
 
 class ClubCapacityReachedError(Exception):
     def __init__(self, message: str = "Club members capacity reached"):
+        self.message = message
+        super().__init__(message)
+
+class InvalidSubscriptionPeriodError(Exception):
+    def __init__(self, message: str = "فترة الاشتراك غير صحيحة"):
         self.message = message
         super().__init__(message)
 

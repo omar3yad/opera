@@ -152,18 +152,34 @@ async def admin_subscribers_page(
     )
 
 
+async def _subscription_form_context(db: AsyncSession) -> dict:
+    """Shared data for the new-subscriber / new-subscription page."""
+    plan_repo = SubscriptionPlanRepository(db)
+    card_repo = ParkingCardRepository(db)
+    plans = [p for p in await plan_repo.get_all(active_only=True)
+             if "اشتراك مخصص" not in (p.label or "")]
+    cards, _ = await card_repo.get_all(status=CardStatus.AVAILABLE, page=1, size=500)
+    users_res = await db.execute(select(User).where(User.is_active == True).order_by(User.full_name))
+    return {
+        "plans": plans,
+        "card_codes": [c.card_code for c in cards if getattr(c, "card_type", "REGULAR") != "CLUB"],
+        "operators": list(users_res.scalars().all()),
+        # Cairo date: the browser's UTC date is wrong between midnight and 2am.
+        "today_iso": cairo_now().date().isoformat(),
+    }
+
+
 @router.get("/subscribers/new")
 async def admin_subscriber_new_page(
     request: Request,
     current_user: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
 ):
-    templates = request.app.state.templates
-    return templates.TemplateResponse(
-        "admin/subscriber_new.html",
-        {
-            "request": request,
-            "user": current_user,
-        },
+    ctx = await _subscription_form_context(db)
+    return request.app.state.templates.TemplateResponse(
+        "admin/subscription_form.html",
+        {"request": request, "user": current_user, "mode": "new", "subscriber": None,
+         "prefill": {}, **ctx},
     )
 
 
@@ -340,51 +356,30 @@ async def admin_subscriber_subscribe_page(
     current_user: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    subscriber_repo = SubscriberRepository(db)
-    sub_repo = SubscriptionRepository(db)
-    plan_repo = SubscriptionPlanRepository(db)
-    card_repo = ParkingCardRepository(db)
-
-    subscriber = await subscriber_repo.get_by_id(subscriber_id)
+    subscriber = await SubscriberRepository(db).get_by_id(subscriber_id)
     if not subscriber:
         return RedirectResponse("/ui/admin/subscribers", status_code=303)
 
-    active_plans = await plan_repo.get_all(active_only=True)
-    cards, _ = await card_repo.get_all(status=CardStatus.AVAILABLE, page=1, size=200)
+    sub_repo = SubscriptionRepository(db)
+    # Someone with a running (or already-paid future) subscription renews instead.
+    if await sub_repo.get_active_for_subscriber(subscriber_id):
+        return RedirectResponse(f"/ui/admin/subscribers/{subscriber_id}/renew", status_code=303)
 
-    # Check if subscriber has a previous subscription or card to auto-fill
+    prefill: dict = {}
     latest_sub = await sub_repo.get_latest_for_subscriber(subscriber_id)
-    latest_card_code = ""
-    latest_plan_id = None
-    latest_price = None
     if latest_sub:
-        if latest_sub.card_id:
-            card_obj = await card_repo.get_by_id(latest_sub.card_id)
-            if card_obj:
-                latest_card_code = card_obj.card_code
-        latest_plan_id = latest_sub.plan_id
-        if latest_sub.amount_paid_piastres:
-            latest_price = latest_sub.amount_paid_piastres / 100.0
+        card_obj = await ParkingCardRepository(db).get_by_id(latest_sub.card_id) if latest_sub.card_id else None
+        prefill = {
+            "card_code": card_obj.card_code if card_obj else "",
+            "plan_id": latest_sub.plan_id,
+            "amount": latest_sub.amount_paid_piastres / 100.0 if latest_sub.amount_paid_piastres else None,
+        }
 
-    users_res = await db.execute(
-        select(User).where(User.is_active == True).order_by(User.full_name)
-    )
-    operators = list(users_res.scalars().all())
-
-    templates = request.app.state.templates
-    return templates.TemplateResponse(
-        "admin/subscriber_subscribe.html",
-        {
-            "request": request,
-            "user": current_user,
-            "subscriber": subscriber,
-            "plans": active_plans,
-            "cards": cards,
-            "operators": operators,
-            "latest_card_code": latest_card_code,
-            "latest_plan_id": latest_plan_id,
-            "latest_price": latest_price,
-        },
+    ctx = await _subscription_form_context(db)
+    return request.app.state.templates.TemplateResponse(
+        "admin/subscription_form.html",
+        {"request": request, "user": current_user, "mode": "existing", "subscriber": subscriber,
+         "prefill": prefill, **ctx},
     )
 
 

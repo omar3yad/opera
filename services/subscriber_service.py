@@ -32,22 +32,39 @@ class SubscriberService:
         self.audit_service = audit_service
 
     async def create_subscriber(
-        self, data: SubscriberCreate, admin_id: int
+        self, data: SubscriberCreate, admin_id: int, commit: bool = True
     ) -> Subscriber:
-        """Normalizes plate number and creates subscriber after uniqueness check."""
+        """Normalizes plate number and creates subscriber after uniqueness check.
+
+        commit=False leaves the transaction open (used when the subscriber and
+        the first subscription are created together)."""
         normalized_plate = self.plate_service.normalize(data.plate_number)
-        existing = await self.subscriber_repo.get_by_plate(normalized_plate)
+        if not normalized_plate:
+            raise ValueError("رقم اللوحة مطلوب")
+        existing = await self.subscriber_repo.get_by_plate_compact(normalized_plate)
         if existing is not None:
             raise SubscriberPlateAlreadyExistsError(
-                f"Subscriber with plate '{normalized_plate}' already exists"
+                f"رقم اللوحة {existing.plate_number} مسجل بالفعل للمشترك «{existing.full_name}»",
+                subscriber_id=existing.id,
             )
 
         subscriber = await self.subscriber_repo.create(
-            full_name=data.full_name,
+            full_name=data.full_name.strip(),
             plate_number=normalized_plate,
-            phone_number=data.phone_number,
-            notes=data.notes,
+            phone_number=(data.phone_number or "").strip() or None,
+            notes=(data.notes or "").strip() or None,
+            company_name=(data.company_name or "").strip() or None,
         )
+        if not commit:
+            await self.audit_service.log(
+                actor_id=admin_id,
+                action="SUBSCRIBER_CREATED",
+                entity_type="subscriber",
+                entity_id=subscriber.id,
+                before=None,
+                after={"full_name": subscriber.full_name, "plate_number": subscriber.plate_number},
+            )
+            return subscriber
         await self.db.commit()
         await self.db.refresh(subscriber)
 

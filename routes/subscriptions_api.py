@@ -2,7 +2,7 @@ from dependencies import require_operator
 from datetime import date
 from typing import Annotated, Optional, Any
 from fastapi import APIRouter, Depends, Query, HTTPException, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BeforeValidator
 from sqlalchemy import select, case
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -61,6 +61,7 @@ from schemas.subscriptions import (
     PlanUpdate,
     PlanResponse,
     SubscriberCreate,
+    SubscriberOnboard,
     SubscriberUpdate,
     SubscriberResponse,
     SubscriptionCreate,
@@ -84,7 +85,10 @@ from services.exceptions import (
     SubscriberAlreadyHasActiveSubscriptionError,
     CardNotAvailableError,
     CardNotFoundError,
+    InvalidSubscriptionPeriodError,
 )
+from models.parking_card import CardStatus
+from services.subscriber_onboarding import onboard_subscriber
 
 router = APIRouter(prefix="/api/v1/subscriptions", tags=["subscriptions"])
 
@@ -207,10 +211,98 @@ async def create_subscriber(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=e.message,
-            headers={"X-Error-Code": "SUBSCRIBER_PLATE_ALREADY_EXISTS"},
+            headers={"X-Error-Code": "SUBSCRIBER_PLATE_ALREADY_EXISTS",
+                     "X-Subscriber-Id": str(e.subscriber_id or "")},
         )
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
 
     return {"data": SubscriberResponse.model_validate(subscriber).model_dump(mode="json")}
+
+
+# Errors the new-subscriber form can show next to the right field.
+_ONBOARD_ERRORS = (
+    (SubscriberPlateAlreadyExistsError, 409, "plate"),
+    (CardNotFoundError, 404, "card"),
+    (CardNotAvailableError, 409, "card"),
+    (PlanNotFoundError, 404, "plan"),
+    (PlanNotActiveError, 409, "plan"),
+    (InvalidSubscriptionPeriodError, 422, "period"),
+    (SubscriberAlreadyHasActiveSubscriptionError, 409, None),
+    (SubscriberNotFoundError, 404, None),
+)
+
+
+@router.post("/onboard", status_code=status.HTTP_201_CREATED)
+async def onboard_new_subscriber(
+    data: SubscriberOnboard,
+    current_user: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """New subscriber + first subscription in one transaction."""
+    try:
+        subscriber, subscription = await onboard_subscriber(db, data, current_user.id)
+    except tuple(e for e, _, _ in _ONBOARD_ERRORS) as exc:
+        for cls, code, field in _ONBOARD_ERRORS:
+            if isinstance(exc, cls):
+                extra = {}
+                if isinstance(exc, SubscriberPlateAlreadyExistsError) and exc.subscriber_id:
+                    extra["subscriber_id"] = exc.subscriber_id
+                return JSONResponse(status_code=code, content={
+                    "detail": getattr(exc, "message", str(exc)), "field": field, **extra})
+        raise
+    except ValueError as exc:
+        return JSONResponse(status_code=422, content={"detail": str(exc), "field": "plate"})
+    return {"data": {"subscriber_id": subscriber.id, "subscription_id": subscription.id,
+                     "status": subscription.status.value}}
+
+
+@router.get("/lookup/plate")
+async def lookup_plate(
+    plate: str = Query("", max_length=40),
+    current_user: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Live duplicate check for the plate field."""
+    normalized = PlateService().normalize(plate)
+    existing = await SubscriberRepository(db).get_by_plate_compact(normalized) if normalized else None
+    if existing is None:
+        return {"exists": False, "normalized": normalized}
+    return {"exists": True, "normalized": normalized,
+            "subscriber": {"id": existing.id, "full_name": existing.full_name, "plate_number": existing.plate_number}}
+
+
+@router.get("/lookup/card")
+async def lookup_card(
+    code: str = Query("", max_length=50),
+    current_user: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Live availability check for the card field (same rules as creating a subscription)."""
+    code = code.strip()
+    if not code:
+        return {"ok": False, "state": "empty", "message": ""}
+    card = (await db.execute(select(ParkingCard).where(ParkingCard.card_code == code).limit(1))).scalars().first()
+    if card is None:
+        return {"ok": False, "state": "not_found", "message": "الكارت ده مش متسجل في النظام. ضيفه الأول من صفحة الكروت."}
+    if card.card_type == "CLUB":
+        return {"ok": False, "state": "club", "message": "ده كارت جيم، مينفعش يتربط باشتراك."}
+    holder = (await db.execute(
+        select(Subscriber.id, Subscriber.full_name)
+        .join(Subscription, Subscription.subscriber_id == Subscriber.id)
+        .where(Subscription.card_id == card.id,
+               Subscription.status.in_([SubscriptionStatus.ACTIVE, SubscriptionStatus.PENDING]))
+        .limit(1)
+    )).first()
+    if holder is not None:
+        return {"ok": False, "state": "taken", "message": f"الكارت ده مع المشترك «{holder.full_name}».",
+                "subscriber_id": holder.id}
+    if card.status == CardStatus.IN_USE:
+        return {"ok": False, "state": "inside", "message": "الكارت ده مستخدم دلوقتي (عربية جوه الجراج بيه)."}
+    if card.status != CardStatus.AVAILABLE:
+        label = {"lost": "مفقود", "damaged": "تالف"}.get(card.status.value, card.status.value)
+        return {"ok": False, "state": card.status.value, "message": f"الكارت ده حالته: {label}."}
+    return {"ok": True, "state": "available", "message": "الكارت متاح", "card_code": card.card_code}
 
 
 @router.get("/subscribers", response_model=PaginatedResponse[SubscriberResponse])
@@ -388,6 +480,8 @@ async def create_subscription(
             detail=e.message,
             headers={"X-Error-Code": "SUBSCRIBER_ALREADY_HAS_ACTIVE_SUBSCRIPTION"},
         )
+    except InvalidSubscriptionPeriodError as e:
+        raise HTTPException(status_code=422, detail=e.message)
 
     return {"data": SubscriptionResponse.model_validate(sub).model_dump(mode="json")}
 

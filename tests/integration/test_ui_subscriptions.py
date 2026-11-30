@@ -120,7 +120,7 @@ async def test_admin_subscriber_new_page(async_client: AsyncClient, db_session: 
 
     response = await async_client.get("/ui/admin/subscribers/new")
     assert response.status_code == 200
-    assert "إضافة مشترك" in response.text
+    assert "مشترك جديد" in response.text
     assert "رقم اللوحة" in response.text
 
 
@@ -192,7 +192,7 @@ async def test_admin_subscriber_subscribe_page(async_client: AsyncClient, db_ses
 
     response = await async_client.get(f"/ui/admin/subscribers/{sub.id}/subscribe")
     assert response.status_code == 200
-    assert "إنشاء اشتراك جديد" in response.text
+    assert "اشتراك جديد لـ Tarek Zaki" in response.text
     assert "CARD-AVAIL-1" in response.text
     assert "Monthly Basic" in response.text
 

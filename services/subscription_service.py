@@ -28,6 +28,7 @@ from services.exceptions import (
     SubscriptionNotFoundError,
     SubscriptionNotActiveError,
     SubscriberAlreadyHasActiveSubscriptionError,
+    InvalidSubscriptionPeriodError,
 )
 from utils.time import cairo_now, cairo_today_start
 
@@ -69,9 +70,11 @@ class SubscriptionService:
         return count < plan.max_entries_per_day
 
     async def create_subscription(
-        self, data: SubscriptionCreate, admin_id: int
+        self, data: SubscriptionCreate, admin_id: int, commit: bool = True
     ) -> Subscription:
-        """Creates and activates a new subscription, linking a card to a subscriber."""
+        """Creates and activates a new subscription, linking a card to a subscriber.
+
+        commit=False flushes and logs but leaves the transaction to the caller."""
         plan = None
         if data.plan_id:
             plan = await self.plan_repo.get_by_id(data.plan_id)
@@ -118,6 +121,16 @@ class SubscriptionService:
             raise ClubCardNotAllowedError()
         if card.status != CardStatus.AVAILABLE:
             raise CardNotAvailableError(f"الكارت رقم '{card.card_code}' غير متاح أو مستخدم بالفعل")
+        # A card reserved by a future (PENDING) subscription stays AVAILABLE
+        # until it starts; don't hand it to someone else meanwhile.
+        reserved = await self.db.execute(
+            select(Subscription.id).where(
+                Subscription.card_id == card.id,
+                Subscription.status.in_([SubscriptionStatus.ACTIVE, SubscriptionStatus.PENDING]),
+            ).limit(1)
+        )
+        if reserved.scalar() is not None:
+            raise CardNotAvailableError(f"الكارت رقم '{card.card_code}' محجوز لاشتراك تاني")
 
         # Check subscriber existence
         sub_res = await self.db.execute(
@@ -142,6 +155,9 @@ class SubscriptionService:
             last_day_num = calendar.monthrange(data.start_date.year, data.start_date.month)[1]
             end_date = date(data.start_date.year, data.start_date.month, last_day_num)
 
+        if end_date < data.start_date:
+            raise InvalidSubscriptionPeriodError("تاريخ النهاية لازم يكون بعد تاريخ البداية")
+
         status = SubscriptionStatus.ACTIVE if data.start_date <= today else SubscriptionStatus.PENDING
 
         subscription = await self.subscription_repo.create(
@@ -164,8 +180,11 @@ class SubscriptionService:
         if status == SubscriptionStatus.ACTIVE and self.card_service:
             await self.card_service.set_status(card, CardStatus.IN_USE)
 
-        await self.db.commit()
-        await self.db.refresh(subscription)
+        if commit:
+            await self.db.commit()
+            await self.db.refresh(subscription)
+        else:
+            await self.db.flush()
 
         if self.audit_service:
             await self.audit_service.log(
