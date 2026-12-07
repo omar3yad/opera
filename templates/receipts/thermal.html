@@ -24,7 +24,7 @@
     .total-line { font-size: 17pt; font-weight: bold; }
     .center { text-align: center; }
     .bold { font-weight: bold; }
-    .row { display: flex; justify-content: space-between; margin: 4px 0; gap: 4px; }
+    .row { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; text-align: center; margin: 4px 0; gap: 6px; }
 
     /* ===== PRINT STYLES (inline – not affected by nginx cache) ===== */
     @media print {
@@ -37,7 +37,8 @@
         max-width: 72mm !important;
         box-sizing: border-box !important;
         margin: 0 auto !important;
-        padding: 0 2mm !important;
+        padding: 0 !important;
+        text-align: center;
         font-size: 10pt !important;
       }
       .no-print { display: none !important; }
@@ -46,13 +47,15 @@
       .total-line { font-size: 14pt !important; }
       .row {
         display: flex;
-        justify-content: space-between;
+        justify-content: center;
+        align-items: baseline;
         flex-wrap: wrap;
-        gap: 2px;
+        text-align: center;
+        gap: 4px;
         width: 100%;
       }
       .lbl { flex: 0 1 auto; white-space: nowrap; font-size: 10pt !important; }
-      .val { flex: 1 1 auto; text-align: left; word-break: break-word; font-size: 10pt !important; }
+      .val { flex: 0 1 auto; text-align: center; word-break: break-word; font-size: 10pt !important; }
       * { box-sizing: border-box; }
     }
   </style>
@@ -104,24 +107,11 @@
 
   <p class="sep">--------------------------------</p>
 
-  <div class="row">
-    <span class="lbl">التعريفة:</span>
-    <span class="val">{{ receipt.pricing_rule_label }}</span>
-  </div>
-  <div class="row">
-    <span class="lbl">سعر الساعة:</span>
-    <span class="val">{{ receipt.rate_per_hour | format_egp }}</span>
-  </div>
-  <div class="row">
-    <span class="lbl">فترة السماح:</span>
-    <span class="val">{{ receipt.grace_period_mins }} دقيقة</span>
-  </div>
-  
-  {% if receipt.is_grace_period %}
-  <div class="center bold text-green-700" style="margin: 4px 0;">ضمن فترة السماح</div>
-  {% endif %}
 
-  <div class="row" style="margin-top: 6px;">
+  {% if receipt.pricing_rule_label == "عضو جيم" %}
+  <div class="center bold" style="margin: 4px 0;">عضو جيم — مجاني</div>
+  {% endif %}
+  <div class="row">
     <span class="lbl">حساب الساعات:</span>
     <span class="val">{{ receipt.base_amount | format_egp }}</span>
   </div>
