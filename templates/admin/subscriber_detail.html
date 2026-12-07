@@ -404,6 +404,7 @@
         </div>
     </div>
 
+    {% if not is_clerk %}
     <!-- Recent Sessions Table -->
     <div class="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden shadow-sm">
         <div class="p-4 border-b border-gray-800 flex items-center justify-between">
@@ -472,6 +473,7 @@
             </table>
         </div>
     </div>
+    {% endif %}
 
     <!-- Past Subscriptions History -->
     <div class="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden shadow-sm">

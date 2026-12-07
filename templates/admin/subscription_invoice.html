@@ -37,8 +37,10 @@
   .hdr::after { content: ""; position: absolute; inset: auto 0 0 0; height: 4px; background: linear-gradient(90deg, var(--teal), #22d3ee); }
   .brand { display: flex; align-items: center; gap: 16px; }
   .brand img { width: 78px; height: 78px; border-radius: 18px; box-shadow: 0 0 0 1px rgba(45, 212, 191, .35); }
-  .brand .co { font-size: 30px; font-weight: 800; letter-spacing: .5px; direction: ltr; color: #5eead4; line-height: 1.1; }
+  .brand .co { font-size: 30px; font-weight: 800; letter-spacing: .5px; direction: ltr; text-align: right; color: #5eead4; line-height: 1.1; }
   .brand .gr { font-size: 19px; font-weight: 700; color: #fff; margin-top: 2px; }
+  .brand .ph { font-size: 12.5px; color: #cbd5e1; margin-top: 4px; }
+  .brand .ph a { color: #5eead4; font-weight: 700; text-decoration: none; letter-spacing: .3px; }
   .doc { text-align: left; }
   .doc .t { font-size: 24px; font-weight: 800; }
   .doc .k { display: inline-block; margin-top: 6px; padding: 3px 12px; border-radius: 999px; background: rgba(20, 184, 166, .18); color: #5eead4; font-weight: 700; font-size: 12.5px; border: 1px solid rgba(94, 234, 212, .35); }
@@ -129,6 +131,7 @@
         <div>
           <div class="co">{{ company_name }}</div>
           <div class="gr">{{ garage_name }}</div>
+          {% if contact_phone %}<div class="ph">خدمة المشتركين: {{ contact_name }} — <a class="ltr" href="tel:{{ contact_phone }}">{{ contact_phone }}</a></div>{% endif %}
         </div>
       </div>
       <div class="doc">
@@ -200,7 +203,7 @@
     </main>
 
     <footer class="ftr">
-      <span>شكراً لاختيارك <b>{{ garage_name }}</b> — احتفظ بالإيصال ده لحد نهاية الاشتراك.</span>
+      <span>شكراً لاختيارك <b>{{ garage_name }}</b> — احتفظ بالإيصال ده لحد نهاية الاشتراك.{% if contact_phone %} للاستفسار: <b class="ltr">{{ contact_phone }}</b>{% endif %}</span>
       <span>طُبع {{ printed_at.strftime('%d/%m/%Y %I:%M') }} {{ 'م' if printed_at.hour >= 12 else 'ص' }}{% if user %} — {{ user.full_name or user.username }}{% endif %}</span>
     </footer>
   </div>

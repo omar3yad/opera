@@ -319,7 +319,9 @@ async def admin_subscriber_detail_page(
 
     # Fetch recent sessions (last 10) for this subscriber
     sub_ids = [s.id for s in history]
-    sessions, _ = await session_repo.get_by_subscription_ids(sub_ids, page=1, size=10)
+    sessions = []
+    if current_user.role != UserRole.SUBSCRIPTIONS:  # the clerk's page has no movements table
+        sessions, _ = await session_repo.get_by_subscription_ids(sub_ids, page=1, size=10)
 
     # Also map plans and cards for historical subscriptions
     all_plans = await plan_repo.get_all(active_only=False)
@@ -448,6 +450,8 @@ async def _invoice_context(db: AsyncSession, sub) -> dict:
         "previous": await sub_repo.get_by_id(sub.previous_subscription_id) if sub.previous_subscription_id else None,
         "printed_at": cairo_now(),
         "company_name": get_settings().APP_NAME or "garage4u",
+        "contact_name": get_settings().SUBSCRIPTIONS_CONTACT_NAME,
+        "contact_phone": get_settings().SUBSCRIPTIONS_CONTACT_PHONE,
     }
 
 

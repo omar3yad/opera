@@ -34,7 +34,8 @@ async def test_clerk_renews_then_prints_receipt(async_client: AsyncClient, db_se
     assert r.status_code == 200
     html = r.text
     for part in ("/static/logo.png", "garage4u", "إيصال اشتراك", "تجديد اشتراك", f"SUB-{new_id:06d}",
-                 "سامي", "R-1", "1,350", "1,500", "خصم", "150", "محمد احمد", "توقيع المشترك"):
+                 "سامي", "R-1", "1,350", "1,500", "خصم", "150", "محمد احمد", "توقيع المشترك",
+                 "خدمة المشتركين", "01000858599"):
         assert part in html, part
     if os.environ.get("INVOICE_PREVIEW"):
         open(os.environ["INVOICE_PREVIEW"], "w", encoding="utf-8").write(html)
@@ -73,7 +74,7 @@ async def test_public_receipt_link_for_the_customer(async_client: AsyncClient, d
     pub = r.text
     if os.environ.get("INVOICE_PUBLIC_PREVIEW"):
         open(os.environ["INVOICE_PUBLIC_PREVIEW"], "w", encoding="utf-8").write(pub)
-    for part in ("سامي", "R-1", "1,500", "garage4u", f"SUB-{sid:06d}", "010•••••678"):
+    for part in ("سامي", "R-1", "1,500", "garage4u", f"SUB-{sid:06d}", "010•••••678", "tel:01000858599"):
         assert part in pub, part
     for hidden in ("01012345678", "wa.me", "رجوع لملف المشترك", "Boss"):
         assert hidden not in pub, hidden

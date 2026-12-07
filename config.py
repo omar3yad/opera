@@ -29,6 +29,9 @@ class Settings(BaseSettings):
 
     # Display name printed on receipts and shown in the UI header
     GARAGE_NAME: str = "جراج الأوبرا"
+    # Printed on subscription receipts so customers know whom to call.
+    SUBSCRIPTIONS_CONTACT_NAME: str = "محمد احمد"
+    SUBSCRIPTIONS_CONTACT_PHONE: str = "01000858599"
 
     # Edge plate cameras. The garage PC dials in over WebSocket; nothing is
     # captured unless EDGE_API_TOKEN is set AND the admin enables cameras
