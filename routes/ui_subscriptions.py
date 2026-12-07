@@ -1,11 +1,12 @@
 from datetime import date, datetime, timedelta
 from typing import Annotated, Optional, List, Dict, Any
 from fastapi import APIRouter, Depends, Query, Request, UploadFile, File, Form, Response, Body, HTTPException
-from fastapi.responses import RedirectResponse, JSONResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from pydantic import BeforeValidator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from config import get_settings
 from database import get_db
 from dependencies import require_admin, require_subscriptions
 from models.user import User, UserRole
@@ -22,6 +23,7 @@ from services.subscriber_service import SubscriberService
 from services.subscription_service import SubscriptionService
 from services.card_service import CardService
 from services.excel_import_service import ExcelImportService
+from utils.receipt_link import make_receipt_token, read_receipt_token
 from utils.time import cairo_now, parse_month_param
 
 
@@ -432,6 +434,76 @@ async def admin_subscriber_renew_page(
             **ctx,
         },
     )
+
+
+async def _invoice_context(db: AsyncSession, sub) -> dict:
+    sub_repo = SubscriptionRepository(db)
+    card = await ParkingCardRepository(db).get_by_id(sub.card_id) if sub.card_id else None
+    return {
+        "sub": sub,
+        "subscriber": await SubscriberRepository(db).get_by_id(sub.subscriber_id),
+        "plan": await SubscriptionPlanRepository(db).get_by_id(sub.plan_id),
+        "card": card,
+        "collector": await db.get(User, sub.collected_by) if sub.collected_by else None,
+        "previous": await sub_repo.get_by_id(sub.previous_subscription_id) if sub.previous_subscription_id else None,
+        "printed_at": cairo_now(),
+        "company_name": get_settings().APP_NAME or "garage4u",
+    }
+
+
+def _whatsapp_phone(phone: str | None) -> str:
+    """Egyptian mobile 01xxxxxxxxx -> 201xxxxxxxxx for wa.me; empty if unusable."""
+    digits = "".join(ch for ch in (phone or "") if ch.isdigit())
+    if digits.startswith("00"):
+        digits = digits[2:]
+    if len(digits) == 11 and digits.startswith("01"):
+        return "2" + digits
+    if len(digits) == 12 and digits.startswith("201"):
+        return digits
+    return ""
+
+
+@router.get("/subscriptions/{subscription_id}/invoice")
+async def subscription_invoice_page(
+    subscription_id: int,
+    request: Request,
+    current_user: User = Depends(require_subscriptions),
+    db: AsyncSession = Depends(get_db),
+):
+    """Printable A4 receipt of one subscription period (new or renewal)."""
+    sub = await SubscriptionRepository(db).get_by_id(subscription_id)
+    if not sub:
+        return RedirectResponse("/ui/admin/subscribers", status_code=303)
+    ctx = await _invoice_context(db, sub)
+    return request.app.state.templates.TemplateResponse(
+        request,
+        "admin/subscription_invoice.html",
+        {
+            **ctx, "user": current_user, "public": False,
+            "share_path": "/r/" + make_receipt_token(get_settings().SECRET_KEY, sub.id),
+            "wa_phone": _whatsapp_phone(ctx["subscriber"].phone_number if ctx["subscriber"] else None),
+        },
+    )
+
+
+# Public receipt link for the customer (no login). The token is signed, so
+# receipts can't be guessed by changing the number.
+public_router = APIRouter(tags=["public-receipt"])
+
+
+@public_router.get("/r/{token}")
+async def public_subscription_receipt(token: str, request: Request, db: AsyncSession = Depends(get_db)):
+    sid = read_receipt_token(get_settings().SECRET_KEY, token)
+    sub = await SubscriptionRepository(db).get_by_id(sid) if sid else None
+    if not sub:
+        return HTMLResponse("<!DOCTYPE html><meta charset=utf-8><p dir=rtl style='font-family:sans-serif;text-align:center;margin-top:20vh'>"
+                            "اللينك ده مش صحيح.</p>", status_code=404)
+    ctx = await _invoice_context(db, sub)
+    resp = request.app.state.templates.TemplateResponse(
+        request, "admin/subscription_invoice.html", {**ctx, "user": None, "public": True})
+    resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+    resp.headers["Cache-Control"] = "private, no-store"
+    return resp
 
 
 @router.get("/subscriptions")

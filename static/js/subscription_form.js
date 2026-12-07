@@ -371,7 +371,9 @@
     post(url, body).then(function (res) {
       if (res.ok) {
         var id = MODE === "new" ? res.data.data.subscriber_id : SUBSCRIBER_ID;
-        window.location.href = "/ui/admin/subscribers/" + id + "?created=" + (MODE === "renew" ? "renewed" : "1");
+        var newSub = res.data && res.data.data && res.data.data.id;
+        window.location.href = "/ui/admin/subscribers/" + id + "?created=" + (MODE === "renew" ? "renewed" : "1") +
+          (MODE !== "new" && newSub ? "&sub=" + newSub : "");
         return;
       }
       setBusy(btn, false);

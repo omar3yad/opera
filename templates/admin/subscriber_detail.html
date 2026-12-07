@@ -8,6 +8,13 @@
     <div role="status" style="background:#052e16;border:1px solid #15803d;color:#bbf7d0;border-radius:12px;padding:12px 16px;font-weight:700;font-size:14px;display:flex;align-items:center;gap:10px">
         <span style="font-size:18px">✓</span>
         <span>{% if _created == '1' %}تم تسجيل الاشتراك وتفعيل الكارت بنجاح.{% elif _created == 'renewed' %}تم تجديد الاشتراك بنجاح.{% else %}تم حفظ العميل. تقدر تعمله اشتراك في أي وقت من زرار «اشتراك جديد».{% endif %}</span>
+        {% set _inv = request.query_params.get('sub') or (history[0].subscription.id if history and _created in ('1', 'renewed') else None) %}
+        {% if _inv and _created in ('1', 'renewed') %}
+        <a href="/ui/admin/subscriptions/{{ _inv }}/invoice?print=1" target="_blank" rel="noopener"
+           style="margin-inline-start:auto;background:#14b8a6;color:#fff;border-radius:10px;padding:7px 16px;font-weight:800;text-decoration:none;white-space:nowrap">🖨 اطبع الإيصال</a>
+        <a href="/ui/admin/subscriptions/{{ _inv }}/invoice" target="_blank" rel="noopener"
+           style="background:#25d366;color:#fff;border-radius:10px;padding:7px 16px;font-weight:800;text-decoration:none;white-space:nowrap">📲 ابعت للعميل</a>
+        {% endif %}
     </div>
     {% endif %}
     <!-- Breadcrumb & Header -->
@@ -507,7 +514,9 @@
                                 {{ item.subscription.status.value }}
                             </span>
                         </td>
-                        <td class="p-4 text-center">
+                        <td class="p-4 text-center whitespace-nowrap">
+                            <a href="/ui/admin/subscriptions/{{ item.subscription.id }}/invoice" target="_blank" rel="noopener"
+                                class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg transition hover:opacity-80" style="background:rgba(20,184,166,.15);color:#5eead4;border:1px solid rgba(20,184,166,.35)">🖨 <span>إيصال</span></a>
                             {% if not is_clerk %}<button type="button" data-id="{{ item.subscription.id }}"
                                 onclick="deleteSubscriptionBtn(this)"
                                 class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-red-600/20 text-red-400 hover:bg-red-600 hover:text-white border border-red-500/30 transition">

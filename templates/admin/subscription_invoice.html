@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+{% set inv_no = "SUB-" ~ ("%06d" | format(sub.id)) %}
+{% set is_renewal = sub.previous_subscription_id or (sub.renewal_count or 0) > 0 %}
+{% set cancelled = sub.status.value == 'CANCELLED' %}
+<meta name="robots" content="noindex, nofollow">
+<title>إيصال اشتراك {{ inv_no }} — {{ subscriber.full_name if subscriber else '' }}</title>
+<link rel="icon" href="/static/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy: #0b1b2e; --navy2: #10283f; --teal: #14b8a6; --teal-d: #0f766e; --teal-l: #e6faf7;
+    --ink: #0f172a; --muted: #64748b; --line: #e2e8f0; --soft: #f8fafc;
+  }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; padding: 0; }
+  body { background: #e5e9ef; color: var(--ink); font-family: "Cairo", "Segoe UI", Tahoma, Arial, sans-serif; font-size: 13px; line-height: 1.55; }
+
+  .toolbar { position: sticky; top: 0; z-index: 5; display: flex; gap: 10px; justify-content: center; padding: 12px; background: #0b1b2e; }
+  .toolbar button, .toolbar a { font: inherit; font-weight: 700; font-size: 14px; border: 0; border-radius: 10px; padding: 9px 22px; cursor: pointer; text-decoration: none; }
+  .btn-print { background: var(--teal); color: #fff; }
+  .btn-back { background: #1e3a55; color: #dbe7f3; }
+  .btn-wa { background: #25d366; color: #fff; }
+  .toolbar { flex-wrap: wrap; align-items: center; }
+  .toast { display: none; color: #5eead4; font-weight: 700; }
+  .toast.on { display: inline; }
+
+  .page { width: 210mm; min-height: 297mm; margin: 18px auto; background: #fff; box-shadow: 0 10px 40px rgba(15, 23, 42, .18); position: relative; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* header */
+  .hdr { background: linear-gradient(135deg, var(--navy) 0%, var(--navy2) 100%); color: #fff; padding: 22px 16mm 20px; display: flex; align-items: center; justify-content: space-between; position: relative; }
+  .hdr::after { content: ""; position: absolute; inset: auto 0 0 0; height: 4px; background: linear-gradient(90deg, var(--teal), #22d3ee); }
+  .brand { display: flex; align-items: center; gap: 16px; }
+  .brand img { width: 78px; height: 78px; border-radius: 18px; box-shadow: 0 0 0 1px rgba(45, 212, 191, .35); }
+  .brand .co { font-size: 30px; font-weight: 800; letter-spacing: .5px; direction: ltr; color: #5eead4; line-height: 1.1; }
+  .brand .gr { font-size: 19px; font-weight: 700; color: #fff; margin-top: 2px; }
+  .doc { text-align: left; }
+  .doc .t { font-size: 24px; font-weight: 800; }
+  .doc .k { display: inline-block; margin-top: 6px; padding: 3px 12px; border-radius: 999px; background: rgba(20, 184, 166, .18); color: #5eead4; font-weight: 700; font-size: 12.5px; border: 1px solid rgba(94, 234, 212, .35); }
+  .doc .n { margin-top: 8px; font-size: 13px; color: #cbd5e1; }
+  .doc .n b { color: #fff; direction: ltr; display: inline-block; font-size: 15px; letter-spacing: .5px; }
+
+  .body { padding: 14mm 16mm 10mm; flex: 1; display: flex; flex-direction: column; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .box { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .box h3 { margin: 0; padding: 9px 14px; font-size: 13.5px; font-weight: 800; color: var(--teal-d); background: var(--teal-l); border-bottom: 1px solid #c7f0ea; }
+  .kv { display: grid; grid-template-columns: 112px 1fr; padding: 7px 14px; border-top: 1px solid #f1f5f9; }
+  .kv:first-of-type { border-top: 0; }
+  .kv span { color: var(--muted); }
+  .kv b { font-weight: 700; }
+  .ltr { direction: ltr; unicode-bidi: embed; display: inline-block; }
+
+  table.items { width: 100%; border-collapse: separate; border-spacing: 0; margin-top: 18px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .items th { background: var(--navy); color: #fff; font-weight: 700; font-size: 12.5px; padding: 10px 12px; text-align: right; }
+  .items td { padding: 12px; border-top: 1px solid var(--line); vertical-align: top; }
+  .items td.num, .items th.num { text-align: left; white-space: nowrap; }
+  .items .sub { color: var(--muted); font-size: 11.5px; }
+
+  .sum { display: flex; justify-content: space-between; align-items: stretch; gap: 14px; margin-top: 16px; }
+  .meta { flex: 1; border: 1px dashed #cbd5e1; border-radius: 12px; padding: 10px 14px; background: var(--soft); }
+  .meta .kv { grid-template-columns: 112px 1fr; padding: 4px 0; border: 0; }
+  .total { width: 78mm; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+  .total .r { display: flex; justify-content: space-between; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+  .total .r span { color: var(--muted); }
+  .total .g { background: linear-gradient(135deg, var(--teal-d), var(--teal)); color: #fff; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; }
+  .total .g .l { font-weight: 700; font-size: 14px; }
+  .total .g .v { font-weight: 800; font-size: 24px; }
+  .total .g .v small { font-size: 13px; font-weight: 700; margin-right: 4px; }
+
+  .notes { margin-top: 14px; border-right: 4px solid var(--teal); background: var(--soft); border-radius: 8px; padding: 9px 14px; font-size: 12px; color: #334155; white-space: pre-line; }
+  .notes b { color: var(--ink); }
+
+  .sign { display: grid; grid-template-columns: 1fr 34mm 1fr; gap: 28px; align-items: end; margin-top: auto; padding-top: 26px; }
+  .sign .s { text-align: center; color: var(--muted); font-size: 12px; }
+  .sign .s::before { content: ""; display: block; height: 46px; border-bottom: 1.5px solid #94a3b8; margin-bottom: 6px; }
+  .sign .stampbox { height: 34mm; border: 1.5px dashed #cbd5e1; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #cbd5e1; font-size: 12px; }
+
+  .ftr { padding: 10px 16mm 12px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; background: var(--soft); }
+  .ftr b { color: var(--teal-d); }
+
+  .stamp { position: absolute; top: 118mm; left: 50%; transform: translateX(-50%) rotate(-18deg); font-size: 96px; font-weight: 800; color: rgba(220, 38, 38, .14); border: 8px solid rgba(220, 38, 38, .14); border-radius: 18px; padding: 0 28px; pointer-events: none; }
+
+  @page { size: A4; margin: 0; }
+  @media print {
+    body { background: #fff; }
+    .toolbar { display: none !important; }
+    .page { margin: 0; box-shadow: none; width: 210mm; height: 297mm; min-height: 0; }
+  }
+  @media screen and (max-width: 820px) {
+    body { font-size: 12.5px; }
+    .page { width: auto; min-height: 0; margin: 10px; border-radius: 12px; }
+    .hdr { flex-direction: column; align-items: flex-start; gap: 14px; padding: 18px 16px; }
+    .doc { text-align: right; }
+    .body { padding: 16px; }
+    .grid { grid-template-columns: 1fr; }
+    .sum { flex-direction: column; }
+    .total { width: auto; }
+    .items th:nth-child(3), .items td:nth-child(3) { display: none; }
+    .sign, .stamp { display: none; }
+    .ftr { flex-direction: column; gap: 4px; padding: 10px 16px; }
+  }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    {% if public %}
+    <button type="button" class="btn-print" onclick="window.print()">🖨 طباعة / حفظ PDF</button>
+    {% else %}
+    <button type="button" class="btn-print" onclick="window.print()">🖨 طباعة الإيصال</button>
+    <a class="btn-wa" id="wa-send" href="#" target="_blank" rel="noopener">📲 ابعت للعميل واتساب</a>
+    <button type="button" class="btn-back" id="share-link">🔗 نسخ / مشاركة اللينك</button>
+    {% if subscriber %}<a class="btn-back" href="/ui/admin/subscribers/{{ subscriber.id }}">رجوع لملف المشترك</a>{% endif %}
+    <span class="toast" id="toast">اتنسخ اللينك ✓</span>
+    {% endif %}
+  </div>
+
+  <div class="page">
+    {% if cancelled %}<div class="stamp">ملغي</div>{% endif %}
+
+    <header class="hdr">
+      <div class="brand">
+        <img src="/static/logo.png" alt="{{ company_name }}">
+        <div>
+          <div class="co">{{ company_name }}</div>
+          <div class="gr">{{ garage_name }}</div>
+        </div>
+      </div>
+      <div class="doc">
+        <div class="t">إيصال اشتراك</div>
+        <div class="k">{{ "تجديد اشتراك" if is_renewal else "اشتراك جديد" }}</div>
+        <div class="n">رقم الإيصال: <b>{{ inv_no }}</b></div>
+        <div class="n">التاريخ: <b>{{ (sub.paid_at or sub.created_at) | cairo_date("%d/%m/%Y") }}</b></div>
+      </div>
+    </header>
+
+    <main class="body">
+      <div class="grid">
+        <section class="box">
+          <h3>بيانات المشترك</h3>
+          <div class="kv"><span>الاسم</span><b>{{ subscriber.full_name if subscriber else '—' }}</b></div>
+          <div class="kv"><span>رقم الموبايل</span>{% set ph = (subscriber.phone_number if subscriber else None) or '' %}<b class="ltr">{% if not ph %}—{% elif public and ph|length > 6 %}{{ ph[:3] }}•••••{{ ph[-3:] }}{% else %}{{ ph }}{% endif %}</b></div>
+          <div class="kv"><span>رقم اللوحة</span><b>{{ sub.plate_number or '—' }}</b></div>
+          <div class="kv"><span>رقم الكارت</span><b class="ltr">{{ card.card_code if card else '—' }}</b></div>
+        </section>
+        <section class="box">
+          <h3>بيانات الاشتراك</h3>
+          <div class="kv"><span>الباقة</span><b>{{ plan.label if plan else '—' }}</b></div>
+          <div class="kv"><span>من</span><b>{{ sub.start_date.strftime('%d/%m/%Y') }}</b></div>
+          <div class="kv"><span>إلى</span><b>{{ sub.end_date.strftime('%d/%m/%Y') }}</b></div>
+        </section>
+      </div>
+
+      <table class="items">
+        <thead>
+          <tr><th style="width:48px">#</th><th>البيان</th><th>الفترة</th><th class="num">المبلغ (ج.م)</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>1</td>
+            <td>
+              <b>{{ "تجديد " if is_renewal else "" }}{{ plan.label if plan else "اشتراك" }}</b>
+              <div class="sub">انتظار مفتوح في {{ garage_name }} بالكارت رقم <span class="ltr">{{ card.card_code if card else '—' }}</span> — لوحة {{ sub.plate_number or '—' }}</div>
+            </td>
+            <td>{{ sub.start_date.strftime('%d/%m/%Y') }} ← {{ sub.end_date.strftime('%d/%m/%Y') }}</td>
+            <td class="num"><b>{{ sub.amount_paid_piastres | format_egp }}</b></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="sum">
+        <div class="meta">
+          <div class="kv"><span>تاريخ الدفع</span><b>{% if sub.paid_at %}{{ sub.paid_at | cairo_date('%d/%m/%Y') }} — {{ sub.paid_at | cairo_time }}{% else %}—{% endif %}</b></div>
+          <div class="kv"><span>استلم المبلغ</span><b>{{ (collector.full_name or collector.username) if collector else '—' }}</b></div>
+          <div class="kv"><span>طريقة الدفع</span><b>نقدي</b></div>
+          {% if previous %}<div class="kv"><span>الاشتراك السابق</span><b>انتهى {{ previous.end_date.strftime('%d/%m/%Y') }}</b></div>{% endif %}
+        </div>
+        <div class="total">
+          <div class="r"><span>سعر الباقة</span><b>{{ sub.plan_price_snapshot | format_egp }} ج.م</b></div>
+          {% set diff = sub.plan_price_snapshot - sub.amount_paid_piastres %}
+          {% if diff > 0 %}<div class="r"><span>خصم</span><b>{{ diff | format_egp }} ج.م</b></div>{% endif %}
+          <div class="g"><span class="l">الإجمالي المدفوع</span><span class="v">{{ sub.amount_paid_piastres | format_egp }}<small>ج.م</small></span></div>
+        </div>
+      </div>
+
+      {% if sub.notes and not sub.notes.startswith('RECEIPT#') and not sub.notes.startswith('مستورد') %}
+      <div class="notes"><b>ملاحظات:</b> {{ sub.notes }}</div>
+      {% endif %}
+
+      <div class="sign">
+        <div class="s">توقيع المستلم</div>
+        <div class="stampbox">ختم الجراج</div>
+        <div class="s">توقيع المشترك</div>
+      </div>
+    </main>
+
+    <footer class="ftr">
+      <span>شكراً لاختيارك <b>{{ garage_name }}</b> — احتفظ بالإيصال ده لحد نهاية الاشتراك.</span>
+      <span>طُبع {{ printed_at.strftime('%d/%m/%Y %I:%M') }} {{ 'م' if printed_at.hour >= 12 else 'ص' }}{% if user %} — {{ user.full_name or user.username }}{% endif %}</span>
+    </footer>
+  </div>
+
+  {% if not public %}
+  <script>
+  (function () {
+    var link = location.origin + {{ share_path | tojson }};
+    var name = {{ (subscriber.full_name if subscriber else '') | tojson }};
+    var text = "أهلاً " + name + "، ده إيصال اشتراكك في {{ garage_name }}:\n" + link;
+    var wa = document.getElementById("wa-send");
+    wa.href = "https://wa.me/{{ wa_phone }}?text=" + encodeURIComponent(text);
+    document.getElementById("share-link").addEventListener("click", function () {
+      if (navigator.share) { navigator.share({ title: "إيصال اشتراك", text: text }).catch(function () {}); return; }
+      var done = function () { var t = document.getElementById("toast"); t.classList.add("on"); setTimeout(function () { t.classList.remove("on"); }, 2000); };
+      if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(link).then(done); }
+      else { window.prompt("انسخ اللينك:", link); }
+    });
+  })();
+  </script>
+  {% endif %}
+  {% if request.query_params.get('print') %}
+  <script>window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 400); });</script>
+  {% endif %}
+</body>
+</html>
