@@ -1,4 +1,5 @@
 {% extends "admin/base_admin.html" %}
+{% set is_clerk = user is defined and user and user.role.value == 'subscriptions' %}
 
 {% block admin_content %}
 <div class="space-y-6">
@@ -33,7 +34,7 @@
                 class="bg-gray-800 hover:bg-gray-700 text-gray-300 font-semibold px-4 py-2 rounded-xl transition text-sm">
                 العودة للقائمة
             </a>
-            <button type="button" data-id="{{ subscriber.id }}" data-name="{{ subscriber.full_name }}"
+            {% if not is_clerk %}<button type="button" data-id="{{ subscriber.id }}" data-name="{{ subscriber.full_name }}"
                 onclick="deleteSubscriberDetailBtn(this)"
                 class="bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 font-bold px-4 py-2 rounded-xl transition text-sm flex items-center gap-1.5">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -42,7 +43,7 @@
                     </path>
                 </svg>
                 <span>حذف المشترك</span>
-            </button>
+            </button>{% endif %}
             {% if active_subscription %}
             <a href="/ui/admin/subscribers/{{ subscriber.id }}/renew"
                 class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-4 py-2 rounded-xl transition text-sm flex items-center gap-1.5 shadow-sm">
@@ -65,21 +66,21 @@
                 <span>تجديد الاشتراك (كارت: {{ latest_card.card_code if latest_card else (latest_subscription.card_id or
                     '—') }})</span>
             </a>
-            <a href="/ui/admin/subscribers/{{ subscriber.id }}/subscribe"
+            {% if not is_clerk %}<a href="/ui/admin/subscribers/{{ subscriber.id }}/subscribe"
                 class="bg-gray-800 hover:bg-gray-700 text-gray-300 font-semibold px-3 py-2 rounded-xl transition text-sm flex items-center gap-1.5">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"></path>
                 </svg>
                 <span>كارت جديد</span>
-            </a>
+            </a>{% endif %}
             {% else %}
-            <a href="/ui/admin/subscribers/{{ subscriber.id }}/subscribe"
+            {% if not is_clerk %}<a href="/ui/admin/subscribers/{{ subscriber.id }}/subscribe"
                 class="bg-green-600 hover:bg-green-500 text-white font-bold px-4 py-2 rounded-xl transition text-sm flex items-center gap-1.5">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"></path>
                 </svg>
                 <span>اشتراك جديد</span>
-            </a>
+            </a>{% endif %}
             {% endif %}
         </div>
     </div>
@@ -101,7 +102,7 @@
                         </svg>
                         <span>بيانات المشترك</span>
                     </h2>
-                    <button type="button" onclick="toggleEditSubscriber(true)"
+                    {% if not is_clerk %}<button type="button" onclick="toggleEditSubscriber(true)"
                         class="text-xs text-indigo-400 hover:text-indigo-300 font-semibold flex items-center gap-1 bg-indigo-950/40 border border-indigo-800/50 px-2.5 py-1 rounded-lg transition cursor-pointer hover:bg-indigo-900/40 border-gray-700">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round"
@@ -109,7 +110,7 @@
                             </path>
                         </svg>
                         <span>تعديل</span>
-                    </button>
+                    </button>{% endif %}
                 </div>
                 <dl class="space-y-3 text-sm">
                     <div>
@@ -277,7 +278,7 @@
                     <div>بدأ في: <span class="font-mono text-gray-300">{{ active_subscription.start_date | cairo_date
                             }}</span></div>
                     <div class="flex items-center gap-2">
-                        <button type="button" data-id="{{ active_subscription.id }}"
+                        {% if not is_clerk %}<button type="button" data-id="{{ active_subscription.id }}"
                             data-card="{{ active_card.card_code if active_card else (active_subscription.card_id or '') }}"
                             onclick="openCancelSubscriptionModal(this)"
                             class="bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 font-semibold px-3.5 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5">
@@ -286,7 +287,7 @@
                                 <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
                             </svg>
                             <span>إلغاء الاشتراك وتحرير الكارت</span>
-                        </button>
+                        </button>{% endif %}
                         <a href="/ui/admin/subscribers/{{ subscriber.id }}/renew"
                             class="bg-amber-600 hover:bg-amber-500 text-white font-semibold px-4 py-1.5 rounded-lg transition shadow-sm flex items-center gap-1.5">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -346,7 +347,7 @@
                         </div>
                         <div class="flex items-center gap-2">
                             {% if latest_subscription.status.value != 'CANCELLED' %}
-                            <button type="button" data-id="{{ latest_subscription.id }}"
+                            {% if not is_clerk %}<button type="button" data-id="{{ latest_subscription.id }}"
                                 data-card="{{ latest_card.card_code if latest_card else (latest_subscription.card_id or '') }}"
                                 onclick="openCancelSubscriptionModal(this)"
                                 class="bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 font-semibold px-3 py-2 rounded-xl transition text-xs flex items-center gap-1.5 cursor-pointer">
@@ -356,9 +357,9 @@
                                     <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
                                 </svg>
                                 <span>إلغاء الاشتراك وتحرير الكارت</span>
-                            </button>
+                            </button>{% endif %}
                             {% endif %}
-                            <a href="/ui/admin/subscribers/{{ subscriber.id }}/subscribe"
+                            {% if not is_clerk %}<a href="/ui/admin/subscribers/{{ subscriber.id }}/subscribe"
                                 class="bg-gray-800 hover:bg-gray-700 text-gray-300 font-semibold px-3 py-2 rounded-xl transition text-xs border border-gray-700 flex items-center gap-1">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5"
                                     viewBox="0 0 24 24">
@@ -366,7 +367,7 @@
                                     </path>
                                 </svg>
                                 <span>إدخال كارت آخر</span>
-                            </a>
+                            </a>{% endif %}
                             <a href="/ui/admin/subscribers/{{ subscriber.id }}/renew"
                                 class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-5 py-2 rounded-xl transition text-sm flex items-center gap-1.5 shadow-md shadow-amber-900/30">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"
@@ -383,13 +384,13 @@
                 {% else %}
                 <div class="text-center py-8">
                     <p class="text-gray-500 mb-4">لا يوجد اشتراك نشط أو سابق لهذا المشترك حالياً</p>
-                    <a href="/ui/admin/subscribers/{{ subscriber.id }}/subscribe"
+                    {% if not is_clerk %}<a href="/ui/admin/subscribers/{{ subscriber.id }}/subscribe"
                         class="inline-flex items-center gap-2 bg-green-600 hover:bg-green-500 text-white font-bold px-5 py-2.5 rounded-xl transition text-sm">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"></path>
                         </svg>
                         <span>إنشاء اشتراك الآن</span>
-                    </a>
+                    </a>{% endif %}
                 </div>
                 {% endif %}
             </div>
@@ -507,7 +508,7 @@
                             </span>
                         </td>
                         <td class="p-4 text-center">
-                            <button type="button" data-id="{{ item.subscription.id }}"
+                            {% if not is_clerk %}<button type="button" data-id="{{ item.subscription.id }}"
                                 onclick="deleteSubscriptionBtn(this)"
                                 class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-red-600/20 text-red-400 hover:bg-red-600 hover:text-white border border-red-500/30 transition">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"
@@ -517,7 +518,7 @@
                                     </path>
                                 </svg>
                                 <span>حذف</span>
-                            </button>
+                            </button>{% endif %}
                         </td>
                     </tr>
                     {% else %}

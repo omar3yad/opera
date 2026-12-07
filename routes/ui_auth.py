@@ -41,6 +41,8 @@ async def get_login(
             if user and user.is_active:
                 if user.role == UserRole.ADMIN:
                     return RedirectResponse("/ui/admin/dashboard", status_code=303)
+                elif user.role == UserRole.SUBSCRIPTIONS:
+                    return RedirectResponse("/ui/admin/subscribers", status_code=303)
                 else:
                     return RedirectResponse("/ui/operator/dashboard", status_code=303)
         except Exception:
@@ -79,7 +81,8 @@ async def post_login(
 
     token = auth_service.create_access_token(user.id, user.role.value)
     
-    dest = "/ui/admin/dashboard" if user.role == UserRole.ADMIN else "/ui/operator/dashboard"
+    dest = {UserRole.ADMIN: "/ui/admin/dashboard",
+            UserRole.SUBSCRIPTIONS: "/ui/admin/subscribers"}.get(user.role, "/ui/operator/dashboard")
     response = RedirectResponse(dest, status_code=303)
     
     secure_cookie = settings.ENVIRONMENT in ("staging", "production")

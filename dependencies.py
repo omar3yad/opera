@@ -77,9 +77,22 @@ async def require_admin(
         )
     return user
 
+async def require_subscriptions(
+    user: User = Depends(get_current_user),
+) -> User:
+    """Admin, or the subscriptions clerk (find subscribers and renew them, nothing else)."""
+    if user.role not in (UserRole.ADMIN, UserRole.SUBSCRIPTIONS):
+        raise HTTPException(
+            status_code=403,
+            detail="Insufficient permissions",
+            headers={"X-Error-Code": "INSUFFICIENT_PERMISSIONS"},
+        )
+    return user
+
+
 async def require_any_role(
     user: User = Depends(get_current_user),
 ) -> User:
     return user
 
-__all__ = ["get_current_user", "require_operator", "require_admin", "require_any_role"]
+__all__ = ["get_current_user", "require_operator", "require_admin", "require_subscriptions", "require_any_role"]

@@ -7,6 +7,8 @@ from models.mixins import TimestampMixin
 class UserRole(enum.Enum):
     ADMIN = "admin"
     OPERATOR = "operator"
+    # Subscriptions clerk: may only look up subscribers and renew them.
+    SUBSCRIPTIONS = "subscriptions"
 
 class User(Base, TimestampMixin):
     __tablename__ = "users"
@@ -22,7 +24,7 @@ class User(Base, TimestampMixin):
     __table_args__ = (
         CheckConstraint(
             "(role = 'OPERATOR' AND gate_number IS NOT NULL AND gate_number BETWEEN 1 AND 5) "
-            "OR (role = 'ADMIN' AND gate_number IS NULL)",
+            "OR (role IN ('ADMIN', 'SUBSCRIPTIONS') AND gate_number IS NULL)",
             name="ck_users_role_gate_consistency",
         ),
     )

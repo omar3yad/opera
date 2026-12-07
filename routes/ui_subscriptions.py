@@ -7,8 +7,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
-from dependencies import require_admin
-from models.user import User
+from dependencies import require_admin, require_subscriptions
+from models.user import User, UserRole
 from models.parking_card import ParkingCard, CardStatus
 from models.subscription import SubscriptionStatus
 from repositories.subscription_plan_repo import SubscriptionPlanRepository
@@ -85,7 +85,7 @@ async def admin_subscribers_page(
     card_code: _OptStr = Query(None),
     page: int = Query(1, ge=1),
     size: int = Query(30, ge=1, le=500),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(require_subscriptions),
     db: AsyncSession = Depends(get_db),
 ):
     parsed_plan_id = _parse_int(plan_id)
@@ -280,7 +280,7 @@ async def confirm_subscribers_import(
 async def admin_subscriber_detail_page(
     subscriber_id: int,
     request: Request,
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(require_subscriptions),
     db: AsyncSession = Depends(get_db),
 ):
     subscriber_repo = SubscriberRepository(db)
@@ -387,7 +387,7 @@ async def admin_subscriber_subscribe_page(
 async def admin_subscriber_renew_page(
     subscriber_id: int,
     request: Request,
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(require_subscriptions),
     db: AsyncSession = Depends(get_db),
 ):
     subscriber = await SubscriberRepository(db).get_by_id(subscriber_id)
@@ -415,6 +415,8 @@ async def admin_subscriber_renew_page(
     is_custom = bool(plan and "اشتراك مخصص" in (plan.label or ""))
 
     ctx = await _subscription_form_context(db)
+    if current_user.role == UserRole.SUBSCRIPTIONS:
+        ctx["operators"] = [current_user]  # collects the money of their own renewals
     return request.app.state.templates.TemplateResponse(
         "admin/subscription_form.html",
         {

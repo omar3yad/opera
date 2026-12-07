@@ -181,6 +181,8 @@
       {%- set on_mgmt = p.startswith('/ui/admin/rates') or p.startswith('/ui/admin/operators') or p.startswith('/ui/admin/cameras') or p.startswith('/ui/admin/plans') %}
 
       <nav class="p-3 space-y-1 text-sm font-medium flex-1 overflow-y-auto" aria-label="القائمة الرئيسية">
+        {% set is_clerk = user is defined and user and user.role.value == 'subscriptions' %}
+        {% if not is_clerk %}
         {{ nav_link('/ui/admin/dashboard', t("admin.nav.dashboard", "لوحة التحكم"), 'dash', p == '/ui/admin/dashboard') }}
         {{ nav_link('/ui/admin/shifts', t("admin.nav.shifts", "الشيفتات"), 'shifts', p.startswith('/ui/admin/shifts')) }}
         {{ nav_link('/ui/admin/sessions', t("admin.nav.sessions", "دخول وخروج"), 'sessions', p.startswith('/ui/admin/sessions')) }}
@@ -191,7 +193,9 @@
           {% if club_enabled %}{{ nav_link('/ui/admin/reports/club', 'تقرير أعضاء الجيم', 'users', on_club, true) }}{% endif %}
         {% endcall %}
 
+        {% endif %}
         {{ nav_link('/ui/admin/subscribers', t("admin.nav.subscribers", "المشتركين"), 'subs', p.startswith('/ui/admin/subscribers')) }}
+        {% if not is_clerk %}
 
         {{ nav_link('/ui/admin/cards', 'إدارة الكروت والباركود', 'card', p.startswith('/ui/admin/cards')) }}
 
@@ -201,6 +205,8 @@
           {{ nav_link('/ui/admin/operators', t("admin.nav.operators", "المشغلين"), 'users', p.startswith('/ui/admin/operators'), true) }}
           {{ nav_link('/ui/admin/cameras', 'الكاميرات', 'camera', p.startswith('/ui/admin/cameras'), true) }}
         {% endcall %}
+
+        {% endif %}
 
         <div class="pt-4 mt-4 border-t border-gray-800">
           <form method="POST" action="/ui/logout">

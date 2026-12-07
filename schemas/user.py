@@ -12,7 +12,7 @@ class UserBase(BaseModel):
     def validate_role_gate(self) -> "UserBase":
         if self.role == UserRole.OPERATOR and self.gate_number is None:
             raise ValueError("Gate number is required for operators")
-        if self.role == UserRole.ADMIN and self.gate_number is not None:
+        if self.role in (UserRole.ADMIN, UserRole.SUBSCRIPTIONS) and self.gate_number is not None:
             raise ValueError("Gate number must be null for admin")
         return self
 

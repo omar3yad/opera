@@ -63,6 +63,7 @@
             class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
             <option value="operator" selected>عامل بوابة (Operator)</option>
             <option value="admin">مسؤول نظام (Admin)</option>
+            <option value="subscriptions">موظف اشتراكات (تجديد بس)</option>
           </select>
         </div>
 
@@ -116,12 +117,12 @@
             <td class="p-3 font-mono text-gray-300">{{ u.username }}</td>
             <td class="p-3 text-xs">
               <span
-                class="inline-flex items-center px-2 py-0.5 rounded {{ 'bg-indigo-900/60 text-indigo-300' if u.role.value == 'admin' or u.role == 'admin' else 'bg-gray-700 text-gray-300' }}">
-                {{ "مسؤول" if u.role.value == 'admin' or u.role == 'admin' else "عامل" }}
+                class="inline-flex items-center px-2 py-0.5 rounded {{ 'bg-indigo-900/60 text-indigo-300' if u.role.value == 'admin' else ('bg-amber-900/60 text-amber-300' if u.role.value == 'subscriptions' else 'bg-gray-700 text-gray-300') }}">
+                {{ "مسؤول" if u.role.value == 'admin' else ("اشتراكات" if u.role.value == 'subscriptions' else "عامل") }}
               </span>
             </td>
             <td class="p-3">
-              {% if u.role.value == 'admin' or u.role == 'admin' %}
+              {% if u.role.value in ('admin', 'subscriptions') %}
               <span class="text-gray-500">—</span>
               {% elif u.gate_number == 1 %}
               <span
@@ -311,7 +312,7 @@
   // Hide gate number if role == admin
   if (roleSelect && gateField) {
     roleSelect.addEventListener('change', () => {
-      if (roleSelect.value === 'admin') {
+      if (roleSelect.value !== 'operator') {
         gateField.classList.add('hidden');
       } else {
         gateField.classList.remove('hidden');
@@ -388,7 +389,7 @@
     document.getElementById('edit-fullname').value = fullName;
     editErr.classList.add('hidden');
 
-    if (role === 'admin') {
+    if (role !== 'operator') {
       editGateContainer.classList.add('hidden');
     } else {
       editGateContainer.classList.remove('hidden');

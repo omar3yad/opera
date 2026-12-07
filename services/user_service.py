@@ -142,7 +142,7 @@ class UserService:
                 update_data["gate_number"] = data.gate_number
             elif user.gate_number is None:
                 update_data["gate_number"] = 1
-        elif target_role == UserRole.ADMIN:
+        elif target_role in (UserRole.ADMIN, UserRole.SUBSCRIPTIONS):
             update_data["gate_number"] = None
 
         if update_data:

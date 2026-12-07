@@ -1,4 +1,5 @@
 {% extends "admin/base_admin.html" %}
+{% set is_clerk = user is defined and user and user.role.value == 'subscriptions' %}
 
 {% block title %}{{ t("subscriptions.subscriber.title") if t is defined else "المشتركين" }}{% endblock %}
 
@@ -44,6 +45,7 @@
             <p class="text-sm text-gray-400 mt-1">كل مشترك وحالة اشتراكه. من هنا تضيف مشترك، أو تجدد لواحد أو لمجموعة مرة واحدة.</p>
         </div>
         <div class="flex items-center gap-3">
+            {% if not is_clerk %}
             <a href="/ui/admin/subscribers/import"
                 class="bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-4 py-2 rounded-lg transition flex items-center gap-2 justify-center shadow-sm">
                 <svg class="w-4 h-4 text-indigo-200" fill="none" stroke="currentColor" stroke-width="2"
@@ -61,6 +63,7 @@
                 </svg>
                 <span>إضافة مشترك جديد</span>
             </a>
+            {% endif %}
         </div>
     </div>
 
@@ -152,8 +155,10 @@
                 <thead class="bg-gray-800/80 text-gray-400 font-semibold border-b border-gray-800">
                     <tr>
                         <th class="p-4 w-12 text-center">
+                            {% if not is_clerk %}
                             <input type="checkbox" id="selectAllSubs" class="sb-cb" onchange="toggleSelectAll(this)"
                                 title="تحديد كل اللي في الصفحة دي للتجديد">
+                            {% endif %}
                         </th>
                         <th class="p-4">الاسم الكامل / الشركة</th>
                         <th class="p-4">رقم اللوحة</th>
@@ -173,7 +178,7 @@
                         {% if cur %}id="row_sub_{{ cur.id }}"{% endif %}
                         class="hover:bg-gray-800/50 cursor-pointer transition">
                         <td class="p-4 text-center" onclick="event.stopPropagation()">
-                            {% if cur and cur.status.value != 'CANCELLED' %}
+                            {% if cur and cur.status.value != 'CANCELLED' and not is_clerk %}
                             <input type="checkbox" class="sub-checkbox sb-cb" value="{{ cur.id }}"
                                 data-name="{{ sub.full_name }}" data-plate="{{ sub.plate_number or '' }}"
                                 data-plan="{{ cur.plan_label or 'اشتراك' }}"
@@ -286,15 +291,17 @@
                         <td class="p-4 text-center" onclick="event.stopPropagation()">
                             <div class="sb-acts">
                             {% if not cur or cur.status.value == 'CANCELLED' %}
-                                <a href="/ui/admin/subscribers/{{ sub.id }}/subscribe" class="sb-act sb-new">+ اشتراك جديد</a>
+                                {% if not is_clerk %}<a href="/ui/admin/subscribers/{{ sub.id }}/subscribe" class="sb-act sb-new">+ اشتراك جديد</a>{% endif %}
                             {% else %}
                                 {% set rem = cur.end_date | days_remaining if cur.end_date else 999 %}
                                 {% if cur.status.value == 'EXPIRED' or (cur.status.value == 'ACTIVE' and rem <= 7) %}
                                 <a href="/ui/admin/subscribers/{{ sub.id }}/renew" class="sb-act sb-renew">↻ تجديد</a>
                                 {% endif %}
                             {% endif %}
+                                {% if not is_clerk %}
                                 <button type="button" data-id="{{ sub.id }}" data-name="{{ sub.full_name }}"
                                     onclick="deleteSubscriberBtn(this)" class="sb-act sb-del" title="حذف المشترك">حذف</button>
+                                {% endif %}
                             </div>
                         </td>
                     </tr>
@@ -335,7 +342,7 @@
     </div>
 </div>
 
-{% include "admin/_bulk_renew.html" %}
+{% if not is_clerk %}{% include "admin/_bulk_renew.html" %}{% endif %}
 
 <script>
     async function deleteSubscriberBtn(btn) {

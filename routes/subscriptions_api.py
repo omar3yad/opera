@@ -8,7 +8,7 @@ from sqlalchemy import select, case
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
-from dependencies import require_admin, require_any_role
+from dependencies import require_admin, require_any_role, require_subscriptions
 from models.user import User, UserRole
 from models.subscription import SubscriptionStatus, Subscription
 from models.subscriber import Subscriber
@@ -260,7 +260,7 @@ async def onboard_new_subscriber(
 @router.get("/lookup/plate")
 async def lookup_plate(
     plate: str = Query("", max_length=40),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(require_subscriptions),
     db: AsyncSession = Depends(get_db),
 ):
     """Live duplicate check for the plate field."""
@@ -275,7 +275,7 @@ async def lookup_plate(
 @router.get("/lookup/card")
 async def lookup_card(
     code: str = Query("", max_length=50),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(require_subscriptions),
     db: AsyncSession = Depends(get_db),
 ):
     """Live availability check for the card field (same rules as creating a subscription)."""
@@ -647,7 +647,7 @@ async def get_subscription_detail(
 async def renew_subscription(
     subscription_id: int,
     data: SubscriptionRenew,
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(require_subscriptions),
     db: AsyncSession = Depends(get_db),
 ):
     sub_repo = SubscriptionRepository(db)
@@ -655,6 +655,10 @@ async def renew_subscription(
     card_service = CardService(db)
     audit_service = AuditService(db)
     sub_service = SubscriptionService(db, sub_repo, plan_repo, card_service, audit_service)
+
+    # The subscriptions clerk always collects the money of their own renewals.
+    if current_user.role == UserRole.SUBSCRIPTIONS:
+        data.collected_by = current_user.id
 
     renew_errors = (
         (SubscriptionNotFoundError, 404, None),
