@@ -159,13 +159,11 @@ class ReportRepository:
             sub_clauses = ["amount_paid_piastres > 0"]
             sub_params: dict[str, Any] = {}
             if start_utc is not None:
-                sub_clauses.append("((COALESCE(paid_at, created_at) >= :sub_start_utc) OR (start_date >= :sub_start_date))")
+                sub_clauses.append("COALESCE(paid_at, created_at) >= :sub_start_utc")
                 sub_params["sub_start_utc"] = start_utc
-                sub_params["sub_start_date"] = start_utc.date()
             if end_utc is not None:
-                sub_clauses.append("((COALESCE(paid_at, created_at) < :sub_end_utc) OR (start_date <= :sub_end_date))")
+                sub_clauses.append("COALESCE(paid_at, created_at) < :sub_end_utc")
                 sub_params["sub_end_utc"] = end_utc
-                sub_params["sub_end_date"] = end_utc.date()
             if operator_id is not None:
                 sub_clauses.append("collected_by = :operator_id")
                 sub_params["operator_id"] = operator_id
@@ -308,13 +306,11 @@ class ReportRepository:
         sub_clauses = ["amount_paid_piastres > 0"]
         sub_params: dict[str, Any] = {}
         if start_utc is not None:
-            sub_clauses.append("((COALESCE(paid_at, created_at) >= :sub_start_utc) OR (start_date >= :sub_start_date))")
+            sub_clauses.append("COALESCE(paid_at, created_at) >= :sub_start_utc")
             sub_params["sub_start_utc"] = start_utc
-            sub_params["sub_start_date"] = start_utc.date()
         if end_utc is not None:
-            sub_clauses.append("((COALESCE(paid_at, created_at) < :sub_end_utc) OR (start_date <= :sub_end_date))")
+            sub_clauses.append("COALESCE(paid_at, created_at) < :sub_end_utc")
             sub_params["sub_end_utc"] = end_utc
-            sub_params["sub_end_date"] = end_utc.date()
         if operator_id is not None:
             sub_clauses.append("collected_by = :operator_id")
             sub_params["operator_id"] = operator_id
@@ -407,13 +403,11 @@ class ReportRepository:
             sub_clauses = ["s.amount_paid_piastres > 0", "s.collected_by IS NOT NULL"]
             sub_params: dict[str, Any] = {}
             if start_utc is not None:
-                sub_clauses.append("((COALESCE(s.paid_at, s.created_at) >= :sub_start_utc) OR (s.start_date >= :sub_start_date))")
+                sub_clauses.append("COALESCE(s.paid_at, s.created_at) >= :sub_start_utc")
                 sub_params["sub_start_utc"] = start_utc
-                sub_params["sub_start_date"] = start_utc.date()
             if end_utc is not None:
-                sub_clauses.append("((COALESCE(s.paid_at, s.created_at) < :sub_end_utc) OR (s.start_date <= :sub_end_date))")
+                sub_clauses.append("COALESCE(s.paid_at, s.created_at) < :sub_end_utc")
                 sub_params["sub_end_utc"] = end_utc
-                sub_params["sub_end_date"] = end_utc.date()
 
             sub_where_sql = " AND ".join(sub_clauses)
             sub_sql = text(f"""

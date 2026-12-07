@@ -227,3 +227,46 @@ async def test_revenue_by_gate_groups_correctly(
     g2 = next(g for g in by_gate if g["gate_number"] == 2)
     assert g2["session_count"] == 1
     assert g2["total_piastres"] == 3000
+
+
+@pytest.mark.asyncio
+async def test_prepaid_future_subscription_not_in_todays_revenue(db_session: AsyncSession):
+    """A subscription paid months ago for a period starting in the future
+    belongs to the day it was paid, not to every later report."""
+    from datetime import date
+    from models.subscriber import Subscriber
+    from models.subscription import Subscription, SubscriptionStatus
+    from models.subscription_plan import SubscriptionPlan
+    from repositories.report_repo import ReportRepository
+    from utils.time import cairo_date_to_utc_start, cairo_date_to_utc_end
+
+    u = User(username="cashier_sub", full_name="Cashier", role=UserRole.ADMIN,
+             is_active=True, hashed_password="x")
+    db_session.add(u)
+    await db_session.commit()
+    plan = SubscriptionPlan(label="M", duration_days=30, price_piastres=100000, created_by=u.id)
+    sub = Subscriber(full_name="Bank", plate_number="P1")
+    card = ParkingCard(card_code="SUBC", status=CardStatus.AVAILABLE)
+    db_session.add_all([plan, sub, card])
+    await db_session.commit()
+
+    today = cairo_now().date()
+    long_ago = datetime.utcnow() - timedelta(days=150)
+    db_session.add_all([
+        Subscription(subscriber_id=sub.id, plan_id=plan.id, card_id=card.id, plate_number="P1",
+                     start_date=today + timedelta(days=200), end_date=today + timedelta(days=230),
+                     status=SubscriptionStatus.ACTIVE, amount_paid_piastres=500000,
+                     plan_price_snapshot=500000, paid_at=long_ago, collected_by=u.id),
+        Subscription(subscriber_id=sub.id, plan_id=plan.id, card_id=card.id, plate_number="P1",
+                     start_date=today, end_date=today + timedelta(days=30),
+                     status=SubscriptionStatus.ACTIVE, amount_paid_piastres=100000,
+                     plan_price_snapshot=100000, paid_at=datetime.utcnow(), collected_by=u.id),
+    ])
+    await db_session.commit()
+
+    repo = ReportRepository(db_session)
+    s, e = cairo_date_to_utc_start(today), cairo_date_to_utc_end(today)
+    ops = await repo.get_revenue_by_operator(s, e, None)
+    assert [o["subscription_piastres"] for o in ops] == [100000]
+    summary = await repo.get_revenue_summary(s, e, None, None)
+    assert summary["total_revenue"] == 100000
