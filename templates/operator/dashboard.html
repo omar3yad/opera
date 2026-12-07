@@ -245,10 +245,10 @@
     /* Giant Crisp Clean Price with Clamp Fallback for IE11 */
     .giant-clean-price {
         font-family: 'Cairo';
-        font-size: 5.5rem;
+        font-size: 13rem;
         /* IE11 fallback */
-        font-size: clamp(4.5rem, 8vw, 7rem);
-        line-height: 0.95;
+        font-size: clamp(9rem, 19vw, 17rem);
+        line-height: 0.9;
         font-weight: 700;
         letter-spacing: -0.03em;
         color: #34d399;
@@ -256,6 +256,13 @@
         text-shadow: none !important;
         box-shadow: none !important;
     }
+
+    /* Exit screen: big card number, currency and price title (readable from the car) */
+    .exit-card-box { font-size: 1.25rem !important; padding: 8px 18px !important; border-width: 2px !important; border-color: #0891b2 !important; }
+    .exit-card-num { font-size: 2.6rem !important; line-height: 1 !important; color: #ffffff; letter-spacing: 0.04em; }
+    .exit-price-title { font-size: 1.75rem !important; line-height: 1.2; }
+    .exit-currency { font-size: 3.25rem !important; line-height: 1 !important; }
+    .exit-currency-sub { font-size: 15px !important; margin-top: 10px; }
 
     /* Details Layout: Side-by-side cells */
     .pos-details-row {
@@ -420,7 +427,8 @@
         }
 
         .giant-clean-price {
-            font-size: 4rem;
+            font-size: 10rem;
+            font-size: clamp(8rem, 16vw, 15rem);
         }
 
         .pos-table-card {
@@ -749,21 +757,21 @@
                                 <span>المبلغ الإجمالي المستحق للدفع</span>
                             </div>
                             <div
-                                class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs text-slate-300 font-bold bg-[#030712] border border-slate-700/80 flex-rtl-spaced">
+                                class="exit-card-box inline-flex items-center px-3 py-1.5 rounded-lg text-xs text-slate-300 font-bold bg-[#030712] border border-slate-700/80 flex-rtl-spaced">
                                 <span>كارت رقم:</span>
-                                <span class="text-white font-digital text-sm font-black" id="exit-card-code">—</span>
+                                <span class="exit-card-num text-white font-digital text-sm font-black" id="exit-card-code">—</span>
                             </div>
                         </div>
 
                         <!-- Huge Price -->
                         <div class="flex flex-col items-center justify-center my-auto py-2 text-center">
-                            <span class="text-sm sm:text-base font-black text-slate-200 mb-1">إجمالي الحساب
+                            <span class="exit-price-title text-sm sm:text-base font-black text-slate-200 mb-1">إجمالي الحساب
                                 المطلوب</span>
                             <div class="flex items-center justify-center flex-rtl-spaced" dir="ltr">
-                                <div class="flex flex-col items-end">
+                                <div class="flex flex-col items-end" style="margin-right: 20px;">
                                     <span
-                                        class="text-xl sm:text-2xl font-black text-emerald-400 tracking-tight">ج.م</span>
-                                    <span class="text-[11px] text-slate-400 font-bold font-digital">EGP CASH</span>
+                                        class="exit-currency text-xl sm:text-2xl font-black text-emerald-400 tracking-tight">ج.م</span>
+                                    <span class="exit-currency-sub text-[11px] text-slate-400 font-bold font-digital">EGP CASH</span>
                                 </div>
                                 <span id="exit-huge-price" class="giant-clean-price">0</span>
                             </div>
