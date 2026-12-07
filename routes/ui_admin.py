@@ -6,7 +6,7 @@ from typing import Annotated, Literal, Optional
 from pydantic import BeforeValidator
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -38,6 +38,9 @@ from services import (
     SubscriptionService,
 )
 from utils.time import cairo_now
+from services.shift_export_service import build_shifts_workbook, describe_filters
+
+SHIFT_EXPORT_LIMIT = 5000
 
 router = APIRouter(prefix="/ui/admin", tags=["ui-admin"])
 
@@ -181,6 +184,22 @@ def _empty_to_none(v: str | None) -> str | None:
 _OptStr = Annotated[Optional[str], BeforeValidator(_empty_to_none)]
 
 
+def _parse_shift_filters(
+    operator_id, gate_number, status, start_date, end_date, overdue
+) -> ShiftFilters:
+    try:
+        return ShiftFilters(
+            operator_id=int(operator_id) if operator_id else None,
+            gate_number=int(gate_number) if gate_number else None,
+            status=status if status in ("open", "closed") else None,
+            start_date=date.fromisoformat(start_date) if start_date else None,
+            end_date=date.fromisoformat(end_date) if end_date else None,
+            overdue=overdue,
+        )
+    except (ValueError, TypeError):
+        return ShiftFilters()
+
+
 @router.get("/shifts")
 async def admin_shifts_page(
     request: Request,
@@ -195,17 +214,9 @@ async def admin_shifts_page(
     current_user: User = Depends(require_admin_ui),
     db: AsyncSession = Depends(get_db),
 ):
-    try:
-        filters = ShiftFilters(
-            operator_id=int(operator_id) if operator_id else None,
-            gate_number=int(gate_number) if gate_number else None,
-            status=status if status in ("open", "closed") else None,
-            start_date=date.fromisoformat(start_date) if start_date else None,
-            end_date=date.fromisoformat(end_date) if end_date else None,
-            overdue=overdue,
-        )
-    except (ValueError, TypeError):
-        filters = ShiftFilters()
+    filters = _parse_shift_filters(
+        operator_id, gate_number, status, start_date, end_date, overdue
+    )
 
     today = cairo_now().date()
     admin_shift_repo = AdminShiftRepository(db)
@@ -245,6 +256,67 @@ async def admin_shifts_page(
             "session_totals": session_totals,
             "all_operators": all_operators,
         },
+    )
+
+
+@router.get("/shifts/export")
+async def admin_shifts_export(
+    request: Request,
+    operator_id: _OptStr = Query(None),
+    gate_number: _OptStr = Query(None),
+    status: _OptStr = Query(None),
+    start_date: _OptStr = Query(None),
+    end_date: _OptStr = Query(None),
+    overdue: bool = Query(False),
+    current_user: User = Depends(require_admin_ui),
+    db: AsyncSession = Depends(get_db),
+):
+    """All shifts matching the page's filters as a printable .xlsx."""
+    filters = _parse_shift_filters(
+        operator_id, gate_number, status, start_date, end_date, overdue
+    )
+    repo = AdminShiftRepository(db)
+    shifts, _ = await repo.get_shifts_filtered(filters, 1, SHIFT_EXPORT_LIMIT)
+    ids = [s.id for s in shifts]
+    totals = await repo.get_shift_session_totals(ids)
+    counts = await repo.get_shift_exit_counts(ids)
+
+    op_ids = {s.operator_id for s in shifts}
+    if filters.operator_id:
+        op_ids.add(filters.operator_id)
+    operator_names = {}
+    if op_ids:
+        op_res = await db.execute(
+            select(User.id, User.full_name).where(User.id.in_(op_ids))
+        )
+        operator_names = {row.id: row.full_name for row in op_res.fetchall()}
+
+    now = cairo_now()
+    content = build_shifts_workbook(
+        shifts=shifts,
+        totals=totals,
+        counts=counts,
+        operator_names=operator_names,
+        garage_name=get_settings().GARAGE_NAME,
+        filter_lines=describe_filters(
+            start=filters.start_date,
+            end=filters.end_date,
+            gate=filters.gate_number,
+            operator=operator_names.get(filters.operator_id) if filters.operator_id else None,
+            status=filters.status,
+            overdue=filters.overdue,
+        ),
+        printed_by=current_user.full_name or current_user.username,
+        printed_at=now,
+    )
+    if filters.start_date or filters.end_date:
+        span = f"{filters.start_date or ''}_{filters.end_date or ''}".strip("_")
+    else:
+        span = now.strftime("%Y-%m-%d")
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="shifts_{span}.xlsx"'},
     )
 
 

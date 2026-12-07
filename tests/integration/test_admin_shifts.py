@@ -281,3 +281,51 @@ async def test_shift_export_csv_returns_bom(
     assert res.status_code == 200
     assert "text/csv" in res.headers.get("content-type", "")
     assert res.content.startswith(b"\xef\xbb\xbf")
+
+
+@pytest.mark.asyncio
+async def test_export_shifts_xlsx(
+    async_client: AsyncClient, db_session: AsyncSession, auth_service: AuthService
+):
+    import io
+    import openpyxl
+
+    admin = await setup_admin(db_session, auth_service, async_client)
+    now = datetime.utcnow()
+    closed = Shift(operator_id=admin.id, gate_number=2,
+                   started_at=now - timedelta(hours=12), ended_at=now - timedelta(hours=1),
+                   opening_cash_egp=0, closing_cash_egp=9000)
+    open_s = Shift(operator_id=admin.id, gate_number=3, started_at=now,
+                   ended_at=None, opening_cash_egp=0)
+    db_session.add_all([closed, open_s])
+    await db_session.commit()
+    card = ParkingCard(card_code="X1", status=CardStatus.AVAILABLE)
+    db_session.add(card)
+    await db_session.commit()
+    for i, (amt, st) in enumerate([(3500, SessionStatus.COMPLETED),
+                                   (6000, SessionStatus.LOST_CARD)]):
+        db_session.add(ParkingSession(
+            card_id=card.id, card_code="X1", status=st, gate_number=2,
+            shift_id=closed.id, operator_id=admin.id,
+            entry_time=now - timedelta(hours=10 - i), exit_time=now - timedelta(hours=5 - i),
+            amount_charged=amt, exit_shift_id=closed.id, exit_operator_id=admin.id,
+        ))
+    await db_session.commit()
+
+    res = await async_client.get("/ui/admin/shifts/export?gate_number=2")
+    assert res.status_code == 200
+    assert "spreadsheetml" in res.headers["content-type"]
+    wb = openpyxl.load_workbook(io.BytesIO(res.content))
+    ws = wb["الشيفتات"]
+    rows = [r for r in ws.iter_rows(values_only=True) if r[1] == closed.id]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row[7] == 2 and row[9] == 1          # exits, lost cards
+    assert row[10] == 95.0 and row[11] == 90.0  # computed, handed in (EGP)
+    assert row[12] == -5.0                      # shortage
+    assert not any(r[1] == open_s.id for r in ws.iter_rows(values_only=True))
+    assert ws.sheet_view.rightToLeft
+    assert "ملخص العمال" in wb.sheetnames
+
+    page = await async_client.get("/ui/admin/shifts?gate_number=2")
+    assert "/ui/admin/shifts/export?gate_number=2" in page.text

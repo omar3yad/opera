@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta
 
-from sqlalchemy import select, func, and_
+from sqlalchemy import select, func, and_, case
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.shift import Shift
@@ -88,6 +88,44 @@ class AdminShiftRepository:
         rows = (await self.db.execute(q)).all()
         for sid, total in rows:
             result_map[sid] = int(total or 0)
+        return result_map
+
+    async def get_shift_exit_counts(
+        self,
+        shift_ids: list[int],
+    ) -> dict[int, dict[str, int]]:
+        """Per shift: cars that EXITED in it (same rule as the revenue
+        totals: COMPLETED or LOST_CARD by exit_shift_id), split into
+        subscribers and lost cards.
+        """
+        result_map = {
+            sid: {"exits": 0, "subscribers": 0, "lost": 0} for sid in shift_ids
+        }
+        if not shift_ids:
+            return result_map
+        q = (
+            select(
+                ParkingSession.exit_shift_id,
+                func.count(ParkingSession.id),
+                func.sum(case((ParkingSession.is_subscribed.is_(True), 1), else_=0)),
+                func.sum(
+                    case((ParkingSession.status == SessionStatus.LOST_CARD, 1), else_=0)
+                ),
+            )
+            .where(
+                ParkingSession.exit_shift_id.in_(shift_ids),
+                ParkingSession.status.in_(
+                    [SessionStatus.COMPLETED, SessionStatus.LOST_CARD]
+                ),
+            )
+            .group_by(ParkingSession.exit_shift_id)
+        )
+        for sid, exits, subs, lost in (await self.db.execute(q)).all():
+            result_map[sid] = {
+                "exits": int(exits or 0),
+                "subscribers": int(subs or 0),
+                "lost": int(lost or 0),
+            }
         return result_map
 
     async def get_shift_session_counts(
