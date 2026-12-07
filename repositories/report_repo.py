@@ -361,13 +361,6 @@ class ReportRepository:
                 "total_piastres": l_total,
                 "percentage": pct(l_total),
             },
-            {
-                "service_type": "club",
-                "label": "أعضاء الجيم (مجاني)",
-                "session_count": c_cnt,
-                "total_piastres": 0,
-                "percentage": 0.0,
-            },
         ]
 
     async def get_revenue_by_operator(
