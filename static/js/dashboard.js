@@ -409,13 +409,34 @@
     }
   }
 
+  // One-step printing: load the receipt in a hidden frame inside this page.
+  // The receipt page prints itself on load, so no popup opens and nothing
+  // needs closing. With Chrome's --kiosk-printing flag the print dialog is
+  // skipped too and the receipt goes straight to the default printer.
+  var lastPrintAt = 0;
   function printLastReceipt() {
     if (!lastReceiptUrl) return;
-    try {
-      window.open(lastReceiptUrl, "_blank", "width=420,height=600");
-    } catch (e) {
-      // Popup blocked
-    }
+    var now = new Date().getTime();
+    if (now - lastPrintAt < 2000) return; // ignore a double press
+    lastPrintAt = now;
+
+    var old = document.getElementById("receipt-print-frame");
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+
+    var frame = document.createElement("iframe");
+    frame.id = "receipt-print-frame";
+    frame.setAttribute("aria-hidden", "true");
+    frame.setAttribute("tabindex", "-1");
+    // Off-screen, not display:none: Chrome prints a blank page from a hidden frame.
+    frame.style.cssText = "position:fixed;left:-10000px;top:0;width:80mm;height:600px;border:0;";
+    frame.onload = function () {
+      setTimeout(function () {
+        var input = document.getElementById("card-code-input");
+        if (input) input.focus();
+      }, 1500);
+    };
+    frame.src = lastReceiptUrl;
+    document.body.appendChild(frame);
   }
 
   var TYPE_LABELS = { REGULAR: "انتظار", SUBSCRIBER: "مشترك", CLUB: "جيم" };
