@@ -17,5 +17,6 @@ class ShiftSummary:
     discrepancy_piastres: int | None
     club_sessions: int = 0
     regular_sessions: int = 0  # waiting (hourly) cars that exited, lost cards included
+    subscriber_sessions: int = 0  # subscriber cars that exited
 
 __all__ = ["ShiftSummary"]

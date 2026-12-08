@@ -78,7 +78,7 @@
   <!-- Financial Summary Card -->
   <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl p-5 shadow">
     <h2 class="text-base font-bold text-white mb-4">الملخص المالي والإحصائي</h2>
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-8 gap-4 text-center">
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 text-center">
       <div class="bg-gray-900/50 p-3 rounded-lg border border-gray-700/40">
         <p class="text-xs text-gray-400">إجمالي عمليات الشيفت</p>
         <p class="text-lg font-bold text-white mt-1">{{ summary.total_sessions | to_arabic_indic }}</p>
@@ -87,9 +87,13 @@
         <p class="text-xs text-gray-400">عمليات مكتملة (خروج)</p>
         <p class="text-lg font-bold text-emerald-400 mt-1">{{ summary.completed_sessions | to_arabic_indic }}</p>
       </div>
-      <div class="bg-gray-900/50 p-3 rounded-lg border border-amber-700/40" title="السيارات بالساعة اللي خرجت في الشيفت (من غير المشتركين)">
+      <div class="bg-gray-900/50 p-3 rounded-lg border border-amber-500/40" title="السيارات بالساعة اللي خرجت في الشيفت (من غير المشتركين)">
         <p class="text-xs text-gray-400">إجمالي كروت الانتظار</p>
         <p class="text-lg font-bold text-amber-400 mt-1">{{ summary.regular_sessions | to_arabic_indic }}</p>
+      </div>
+      <div class="bg-gray-900/50 p-3 rounded-lg border border-purple-500/40" title="سيارات المشتركين اللي خرجت في الشيفت">
+        <p class="text-xs text-gray-400">إجمالي كروت الاشتراكات</p>
+        <p class="text-lg font-bold text-purple-400 mt-1">{{ summary.subscriber_sessions | to_arabic_indic }}</p>
       </div>
       <div class="bg-gray-900/50 p-3 rounded-lg border border-gray-700/40">
         <p class="text-xs text-gray-400">كروت مفقودة</p>
@@ -99,16 +103,18 @@
         <p class="text-xs text-gray-400">سيارات بالداخل (دخول)</p>
         <p class="text-lg font-bold text-cyan-400 mt-1">{{ summary.active_sessions | to_arabic_indic }}</p>
       </div>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center mt-4">
       <div class="bg-gray-900/50 p-3 rounded-lg border border-gray-700/40">
         <p class="text-xs text-gray-400">الإيراد المحسوب</p>
-        <div class="flex items-baseline gap-1 mt-1">
+        <div class="flex items-baseline justify-center gap-1 mt-1">
           <span class="text-lg font-bold text-emerald-400">{{ summary.computed_total_piastres | format_egp }}</span>
           <span class="text-xs font-normal text-gray-400">ج.م</span>
         </div>
       </div>
       <div class="bg-gray-900/50 p-3 rounded-lg border border-gray-700/40">
         <p class="text-xs text-gray-400">النقدية عند الإغلاق</p>
-        <div class="flex items-baseline gap-1 mt-1">
+        <div class="flex items-baseline justify-center gap-1 mt-1">
           {% if summary.closing_cash_piastres is not none %}
             <span class="text-lg font-bold text-white">{{ summary.closing_cash_piastres | format_egp }}</span>
             <span class="text-xs font-normal text-gray-400">ج.م</span>
@@ -119,7 +125,7 @@
       </div>
       <div class="bg-gray-900/50 p-3 rounded-lg border border-gray-700/40">
         <p class="text-xs text-gray-400">الفارق</p>
-        <div class="flex items-baseline gap-1 mt-1">
+        <div class="flex items-baseline justify-center gap-1 mt-1">
           {% if summary.discrepancy_piastres is not none %}
             <span class="text-lg font-bold {{ summary.discrepancy_piastres | discrepancy_class(summary.computed_total_piastres) }}">
               {{ summary.discrepancy_piastres | format_egp }}

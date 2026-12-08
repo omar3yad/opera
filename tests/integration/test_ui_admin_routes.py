@@ -367,3 +367,5 @@ async def test_shift_detail_counts_waiting_cards_only(
     assert "أعضاء الجيم (خروج)" not in res.text
     m = re.search(r"إجمالي كروت الانتظار</p>\s*<p[^>]*>([^<]+)</p>", res.text)
     assert m and m.group(1).strip() == "٣"  # 3 waiting cars, subscriber excluded
+    m = re.search(r"إجمالي كروت الاشتراكات</p>\s*<p[^>]*>([^<]+)</p>", res.text)
+    assert m and m.group(1).strip() == "١"

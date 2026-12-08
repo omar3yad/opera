@@ -160,6 +160,9 @@ class ShiftService:
         regular_sessions = sum(
             1 for s in exited_sessions if s.session_type == SessionType.REGULAR.value
         )
+        subscriber_sessions = sum(
+            1 for s in exited_sessions if s.session_type == SessionType.SUBSCRIBER.value
+        )
 
         # total = sessions exited in this shift + still-active sessions entered in this shift
         total_sessions = len(exited_sessions) + active_sessions
@@ -188,6 +191,7 @@ class ShiftService:
             discrepancy_piastres=discrepancy,
             club_sessions=club_sessions,
             regular_sessions=regular_sessions,
+            subscriber_sessions=subscriber_sessions,
         )
 
     async def force_close_shift(
