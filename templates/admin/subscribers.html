@@ -67,6 +67,21 @@
         </div>
     </div>
 
+    {% if my_today %}
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+        <div style="background:linear-gradient(135deg,#0f766e,#14b8a6);border-radius:16px;padding:16px 18px;color:#fff">
+            <div style="font-size:13px;opacity:.9;font-weight:600">اشتراكات جددتها النهارده</div>
+            <div style="font-size:32px;font-weight:800;line-height:1.2;margin-top:4px">{{ my_today.count }}</div>
+            <div style="font-size:12px;opacity:.8">{{ my_today.date.strftime('%d/%m/%Y') }}</div>
+        </div>
+        <div style="background:#111827;border:1px solid #1f2937;border-radius:16px;padding:16px 18px;color:#fff">
+            <div style="font-size:13px;color:#9ca3af;font-weight:600">إجمالي اللي استلمته النهارده</div>
+            <div style="font-size:32px;font-weight:800;line-height:1.2;margin-top:4px;color:#5eead4">{{ my_today.total_piastres | format_egp }} <span style="font-size:15px;color:#9ca3af">ج.م</span></div>
+            <div style="font-size:12px;color:#6b7280">فلوس التجديدات اللي اتسجلت باسمك</div>
+        </div>
+    </div>
+    {% endif %}
+
     {% set tabs = [
         ('', 'الكل', tab_counts.all, ''),
         ('active', 'شغال', tab_counts.active, ''),

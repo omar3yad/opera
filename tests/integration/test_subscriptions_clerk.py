@@ -93,3 +93,37 @@ async def test_clerk_login_lands_on_subscribers(async_client: AsyncClient, db_se
     assert r.status_code == 303 and r.headers["location"] == "/ui/admin/subscribers"
     r = await async_client.get("/ui/login", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/ui/admin/subscribers"
+
+
+@pytest.mark.asyncio
+async def test_clerk_sees_what_they_collected_today(async_client: AsyncClient, db_session: AsyncSession, auth_service: AuthService):
+    from datetime import datetime, timedelta
+    from models.subscription import SubscriptionStatus
+    admin_id, clerk_id, w, sid = await _setup(db_session, auth_service, async_client)
+
+    r = await async_client.get("/ui/admin/subscribers")
+    assert "اشتراكات جددتها النهارده" in r.text
+
+    assert (await async_client.post(f"/api/v1/subscriptions/{sid}/renew", json={"amount_paid_egp": 1350})).status_code == 201
+    # not counted: collected by someone else, collected yesterday, cancelled
+    base = dict(subscriber_id=w.other.id, plan_id=w.plan_id, card_id=w.ids["R-OTHER"], plate_number="م ن 2",
+                start_date=datetime.utcnow().date(), end_date=datetime.utcnow().date() + timedelta(days=29),
+                plan_price_snapshot=1, status=SubscriptionStatus.EXPIRED)
+    db_session.add_all([
+        Subscription(**base, amount_paid_piastres=77700, paid_at=datetime.utcnow(), collected_by=admin_id),
+        Subscription(**base, amount_paid_piastres=88800, paid_at=datetime.utcnow() - timedelta(days=2), collected_by=clerk_id),
+        Subscription(**{**base, "status": SubscriptionStatus.CANCELLED}, amount_paid_piastres=99900,
+                     paid_at=datetime.utcnow(), collected_by=clerk_id),
+    ])
+    await db_session.commit()
+
+    html = (await async_client.get("/ui/admin/subscribers")).text
+    i = html.index("اشتراكات جددتها النهارده")
+    card = html[i:i + 1200]
+    assert ">1</div>" in card and "1,350" in card
+    for wrong in ("777", "888", "999", "2,127", "2,238", "2,349"):
+        assert wrong not in card, wrong
+
+    # the admin's page has no such card
+    async_client.cookies.set("pgms_token", auth_service.create_access_token(admin_id, "admin"))
+    assert "اشتراكات جددتها النهارده" not in (await async_client.get("/ui/admin/subscribers")).text

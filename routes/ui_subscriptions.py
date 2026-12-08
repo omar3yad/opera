@@ -3,7 +3,7 @@ from typing import Annotated, Optional, List, Dict, Any
 from fastapi import APIRouter, Depends, Query, Request, UploadFile, File, Form, Response, Body, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from pydantic import BeforeValidator
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import get_settings
@@ -11,7 +11,7 @@ from database import get_db
 from dependencies import require_admin, require_subscriptions
 from models.user import User, UserRole
 from models.parking_card import ParkingCard, CardStatus
-from models.subscription import SubscriptionStatus
+from models.subscription import Subscription, SubscriptionStatus
 from repositories.subscription_plan_repo import SubscriptionPlanRepository
 from repositories.subscriber_repo import SubscriberRepository
 from repositories.subscription_repo import SubscriptionRepository
@@ -24,7 +24,7 @@ from services.subscription_service import SubscriptionService
 from services.card_service import CardService
 from services.excel_import_service import ExcelImportService
 from utils.receipt_link import make_receipt_token, read_receipt_token
-from utils.time import cairo_now, parse_month_param
+from utils.time import cairo_date_to_utc_end, cairo_date_to_utc_start, cairo_now, parse_month_param
 
 
 def _empty_to_none(v: str | None) -> str | None:
@@ -130,6 +130,19 @@ async def admin_subscribers_page(
 
     total_pages = (total + size - 1) // size if total > 0 else 1
 
+    # The subscriptions clerk sees what they collected today (Cairo day).
+    my_today = None
+    if current_user.role == UserRole.SUBSCRIPTIONS:
+        today = cairo_now().date()
+        row = (await db.execute(
+            select(func.count(Subscription.id), func.coalesce(func.sum(Subscription.amount_paid_piastres), 0))
+            .where(Subscription.collected_by == current_user.id,
+                   Subscription.status != SubscriptionStatus.CANCELLED,
+                   Subscription.paid_at >= cairo_date_to_utc_start(today),
+                   Subscription.paid_at < cairo_date_to_utc_end(today))
+        )).one()
+        my_today = {"count": row[0], "total_piastres": int(row[1]), "date": today}
+
     templates = request.app.state.templates
     return templates.TemplateResponse(
         "admin/subscribers.html",
@@ -150,6 +163,7 @@ async def admin_subscribers_page(
             "operators": operators,
             "plan_id": parsed_plan_id,
             "expiring_days": parsed_expiring_days,
+            "my_today": my_today,
         },
     )
 
