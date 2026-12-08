@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.shift import Shift
-from models.parking_session import ParkingSession, SessionStatus
+from models.parking_session import ParkingSession, SessionStatus, SessionType
 from services.audit_service import AuditService
 from services.exceptions import (
     ShiftAlreadyOpenError,
@@ -157,6 +157,9 @@ class ShiftService:
         lost_card_sessions = sum(1 for s in exited_sessions if s.status == SessionStatus.LOST_CARD)
 
         club_sessions = sum(1 for s in exited_sessions if s.session_type == "CLUB")
+        regular_sessions = sum(
+            1 for s in exited_sessions if s.session_type == SessionType.REGULAR.value
+        )
 
         # total = sessions exited in this shift + still-active sessions entered in this shift
         total_sessions = len(exited_sessions) + active_sessions
@@ -184,6 +187,7 @@ class ShiftService:
             closing_cash_piastres=closing_cash_piastres,
             discrepancy_piastres=discrepancy,
             club_sessions=club_sessions,
+            regular_sessions=regular_sessions,
         )
 
     async def force_close_shift(

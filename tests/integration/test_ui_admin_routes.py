@@ -335,3 +335,35 @@ async def test_admin_shift_detail_shows_exit_sessions(
     assert csv_res.status_code == 200
     assert "EXIT-CARD-999" in csv_res.text
 
+
+
+@pytest.mark.asyncio
+async def test_shift_detail_counts_waiting_cards_only(
+    async_client: AsyncClient, db_session: AsyncSession, auth_service: AuthService
+):
+    import re
+
+    admin = await setup_admin(db_session, auth_service, async_client)
+    shift = Shift(operator_id=admin.id, gate_number=2,
+                  started_at=datetime.utcnow() - timedelta(hours=3), ended_at=None)
+    db_session.add(shift)
+    await db_session.flush()
+    kinds = [("REGULAR", SessionStatus.COMPLETED, 3500), ("REGULAR", SessionStatus.COMPLETED, 6500),
+             ("REGULAR", SessionStatus.LOST_CARD, 9000), ("SUBSCRIBER", SessionStatus.COMPLETED, 0)]
+    for i, (kind, st, amt) in enumerate(kinds):
+        card = ParkingCard(card_code=f"WAIT-{i}", status=CardStatus.AVAILABLE)
+        db_session.add(card)
+        await db_session.flush()
+        db_session.add(ParkingSession(
+            card_id=card.id, card_code=card.card_code, gate_number=2, shift_id=shift.id,
+            operator_id=admin.id, exit_shift_id=shift.id, exit_operator_id=admin.id,
+            entry_time=datetime.utcnow() - timedelta(hours=2), exit_time=datetime.utcnow(),
+            amount_charged=amt, status=st, session_type=kind, is_subscribed=kind == "SUBSCRIBER",
+        ))
+    await db_session.commit()
+
+    res = await async_client.get(f"/ui/admin/shifts/{shift.id}")
+    assert res.status_code == 200
+    assert "أعضاء الجيم (خروج)" not in res.text
+    m = re.search(r"إجمالي كروت الانتظار</p>\s*<p[^>]*>([^<]+)</p>", res.text)
+    assert m and m.group(1).strip() == "٣"  # 3 waiting cars, subscriber excluded
