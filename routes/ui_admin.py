@@ -39,6 +39,7 @@ from services import (
 )
 from utils.time import cairo_now
 from services.shift_export_service import build_shifts_workbook, describe_filters
+from services.occupancy_service import OccupancyService
 
 SHIFT_EXPORT_LIMIT = 5000
 
@@ -770,6 +771,7 @@ async def admin_rates_page(
     pricing_repo = PricingRuleRepository(db)
     rules, total = await pricing_repo.get_all(page=1, size=100)
     rules.sort(key=lambda r: r.created_at, reverse=True)
+    occupancy = await OccupancyService(db).status()
 
     templates = request.app.state.templates
     return templates.TemplateResponse(
@@ -778,6 +780,7 @@ async def admin_rates_page(
             "request": request,
             "user": current_user,
             "rules": rules,
+            "occupancy": occupancy,
         },
     )
 

@@ -27,6 +27,7 @@ from services.session_service import SessionService
 from services.card_service import CardService
 from services.pricing_service import PricingService
 from services.club_service import ClubService
+from services.occupancy_service import OccupancyService
 from services.shift_service import ShiftService
 from services.audit_service import AuditService
 from services.plate_service import PlateService
@@ -276,21 +277,7 @@ async def dashboard_page(
 
     active_rule = await pricing_repo.get_active()
     
-    total_capacity = 50
-    active_count = 5
-    try:
-        from models.parking_session import ParkingSession
-        from sqlalchemy import func
-        active_res = await session_repo.db.execute(
-            select(func.count(ParkingSession.id)).where(ParkingSession.exit_time.is_(None), ParkingSession.is_deleted == False)
-        )
-        active_count = active_res.scalar() or 0
-        from models.parking_card import ParkingCard
-        card_count_res = await session_repo.db.execute(select(func.count(ParkingCard.id)))
-        total_capacity = card_count_res.scalar() or 50
-    except Exception:
-        pass
-    available_spaces = max(total_capacity - active_count, 0)
+    occupancy = await OccupancyService(session_repo.db).status()
     club_status = await ClubService(session_repo.db, get_settings()).status()
     camera_active = False
     if current_user.gate_number == 1:
@@ -309,9 +296,7 @@ async def dashboard_page(
             "sessions": sessions,
             "session_total": total,
             "active_rule": active_rule,
-            "total_capacity": total_capacity,
-            "available_spaces": available_spaces,
-            "active_sessions_count": active_count,
+            "occupancy": occupancy,
         },
     )
 
@@ -1095,9 +1080,10 @@ async def api_operator_recent_sessions(
     shift_service: ShiftService = Depends(get_shift_service),
     session_repo: ParkingSessionRepository = Depends(get_session_repo),
 ):
+    occupancy = await OccupancyService(session_repo.db).status()
     shift = await shift_service.get_active_shift(current_user.id)
     if not shift:
-        return JSONResponse({"sessions": [], "total": 0})
+        return JSONResponse({"sessions": [], "total": 0, "occupancy": occupancy})
     if current_user.gate_number == 1:
         sessions, total = await session_repo.get_by_shift(shift.id, page=1, size=10)
     else:
@@ -1113,7 +1099,7 @@ async def api_operator_recent_sessions(
             "status": "inside" if not s.exit_time else "exited",
             "session_type": s.session_type,
         })
-    return JSONResponse({"sessions": rows, "total": total})
+    return JSONResponse({"sessions": rows, "total": total, "occupancy": occupancy})
 
 
 @router.get("/api/club-status")

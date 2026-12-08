@@ -19,7 +19,7 @@ from services.shift_service import ShiftService
 async def test_report_service_live_stats_and_gate_panel() -> None:
     mock_repo = MagicMock()
     mock_repo.count_active_sessions = AsyncMock(return_value=10)
-    mock_repo.count_total_card_capacity = AsyncMock(return_value=100)
+    mock_repo.get_garage_capacity = AsyncMock(return_value=100)
     mock_repo.sum_revenue_today = AsyncMock(return_value=25000)
     mock_repo.count_open_shifts = AsyncMock(return_value=2)
     mock_repo.count_long_stay_sessions = AsyncMock(return_value=1)

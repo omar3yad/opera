@@ -8,6 +8,7 @@ from models.subscription_plan import SubscriptionPlan
 from models.subscriber import Subscriber
 from models.subscription import SubscriptionStatus, Subscription
 from models.camera import CameraSystem, GateCamera
+from models.garage_settings import GarageSettings, DEFAULT_GARAGE_CAPACITY
 
 __all__ = [
     "User",
@@ -26,4 +27,6 @@ __all__ = [
     "Subscription",
     "CameraSystem",
     "GateCamera",
+    "GarageSettings",
+    "DEFAULT_GARAGE_CAPACITY",
 ]

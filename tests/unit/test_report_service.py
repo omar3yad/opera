@@ -51,7 +51,7 @@ class MockReportRepo:
     async def count_active_sessions(self) -> int:
         return self.active_sessions
 
-    async def count_total_card_capacity(self) -> int:
+    async def get_garage_capacity(self) -> int:
         return self.capacity
 
     async def sum_revenue_today(self, start_utc: datetime, end_utc: datetime) -> int:

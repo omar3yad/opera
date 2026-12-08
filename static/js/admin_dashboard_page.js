@@ -38,7 +38,7 @@
     var l = data.live;
     setText('stat-active-sessions', V.num(l.active));
     setText('stat-open-shifts', V.num(l.open_shifts));
-    setText('tile-active-sub', 'من ' + V.num(l.capacity) + ' كارت (' + V.num(l.capacity ? Math.round((l.active / l.capacity) * 100) : 0) + '٪)');
+    setText('tile-active-sub', 'من ' + V.num(l.capacity) + ' مكان (' + V.num(l.capacity ? Math.round((l.active / l.capacity) * 100) : 0) + '٪)');
     var bar = $('tile-active-bar');
     if (bar) bar.style.width = (l.capacity ? Math.min(100, (l.active / l.capacity) * 100) : 0) + '%';
     var m = $('meters'); V.clear(m);

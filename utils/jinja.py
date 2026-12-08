@@ -223,6 +223,7 @@ def format_audit_action_filter(action: Any) -> str:
         "SUBSCRIPTIONS_BULK_EXPIRED": "انتهاء اشتراكات تلقائي",
         "SHIFT_OPENED": "فتح وردية",
         "SHIFT_CLOSED": "إغلاق وردية",
+        "GARAGE_CAPACITY_UPDATED": "تعديل سعة الجراج",
     }
     return action_map.get(str(action).strip(), str(action))
 

@@ -39,9 +39,13 @@ class ReportService:
     async def get_live_stats(self) -> LiveStatsResponse:
         """Fetches live dashboard KPIs concurrently with graceful fallback."""
         now_dt = datetime.utcnow()
+        try:
+            capacity = int(await self.report_repo.get_garage_capacity() or 0)
+        except Exception as e:
+            logger.error(f"Error fetching garage capacity: {e}")
+            capacity = 0
         results = await asyncio.gather(
             self.report_repo.count_active_sessions(),
-            self.report_repo.count_total_card_capacity(),
             self.report_repo.sum_revenue_today(
                 cairo_today_start(), cairo_date_to_utc_end(cairo_now().date())
             ),
@@ -58,7 +62,7 @@ class ReportService:
             else:
                 clean_results.append(int(r) if r else 0)
 
-        active, capacity, revenue_today, open_shifts, _ = clean_results
+        active, revenue_today, open_shifts, _ = clean_results
         occupancy_pct = round(active * 100 / max(capacity, 1))
 
         return LiveStatsResponse(

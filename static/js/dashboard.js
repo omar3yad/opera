@@ -704,6 +704,19 @@
     if (box) box.classList.add("hidden");
   }
 
+  function renderOccupancy(o) {
+    var pill = document.getElementById("occ-pill");
+    if (!pill || !o) return;
+    var pct = parseInt(o.pct, 10) || 0;
+    setText("occ-pct", pct + "%");
+    setText("occ-inside", String(o.inside));
+    setText("occ-capacity", String(o.capacity));
+    var bar = document.getElementById("occ-bar");
+    if (bar) bar.style.width = Math.min(pct, 100) + "%";
+    var level = o.level === "full" || o.level === "busy" ? o.level : "ok";
+    pill.className = "occ-pill occ-" + level;
+  }
+
   function refreshRecentSessions() {
     refreshClubStatus();
     var xhr = new XMLHttpRequest();
@@ -724,6 +737,7 @@
           return;
         }
 
+        if (data && data.occupancy) renderOccupancy(data.occupancy);
         if (!data || !data.sessions) return;
 
         var countEl = document.getElementById("session-count");

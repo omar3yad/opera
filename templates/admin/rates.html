@@ -38,6 +38,28 @@
   <!-- Notification Toast -->
   <div id="toast-msg" class="hidden rounded-lg p-4 text-sm font-medium transition-all duration-300 shadow-lg"></div>
 
+  <!-- Garage capacity (drives the occupancy shown on the entry/exit screens) -->
+  <div id="garage-capacity-card" class="bg-gray-800/95 border border-gray-700 rounded-xl p-6 shadow-2xl">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <h2 class="text-base font-bold text-white">سعة الجراج</h2>
+        <p class="text-sm text-gray-400 mt-1">عدد الأماكن في الجراج. نسبة الإشغال اللي بتظهر في شاشة الدخول والخروج محسوبة منه.</p>
+        <p class="text-sm text-gray-300 mt-2">
+          جوه الجراج دلوقتي: <b id="occ-inside" class="text-white">{{ occupancy.inside }}</b>
+          من <b id="occ-capacity" class="text-white">{{ occupancy.capacity }}</b>
+          — الإشغال <b id="occ-pct" class="text-emerald-400">{{ occupancy.pct }}٪</b>
+        </p>
+      </div>
+      <form id="capacity-form" class="flex items-center gap-3" onsubmit="saveCapacity(event)">
+        <input id="capacity-input" type="number" min="1" max="100000" step="1" required value="{{ occupancy.capacity }}"
+          class="bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-white text-center font-bold" style="width: 8rem; font-size: 1.1rem;">
+        <span class="text-sm text-gray-400">مكان</span>
+        <button type="submit" id="capacity-save-btn"
+          class="bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-4 py-2 rounded-lg text-sm transition shadow-lg shadow-emerald-600/30 cursor-pointer">حفظ</button>
+      </form>
+    </div>
+  </div>
+
   <!-- Modal / Collapsible Edit Rate Container -->
   <div id="edit-rate-container"
     class="hidden bg-gray-800/95 border border-emerald-500/50 rounded-xl p-6 shadow-2xl backdrop-blur-sm">
@@ -353,6 +375,36 @@
   }
 
   // Toast helper
+  async function saveCapacity(e) {
+    e.preventDefault();
+    const input = document.getElementById('capacity-input');
+    const btn = document.getElementById('capacity-save-btn');
+    const capacity = parseInt(input.value, 10);
+    if (!capacity || capacity < 1) {
+      showToast('اكتب سعة صحيحة (رقم أكبر من صفر)', false);
+      return;
+    }
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/v1/admin/garage/capacity', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ capacity })
+      });
+      if (!res.ok) throw new Error('حدث خطأ أثناء حفظ سعة الجراج');
+      const o = (await res.json()).data;
+      document.getElementById('occ-inside').textContent = o.inside;
+      document.getElementById('occ-capacity').textContent = o.capacity;
+      document.getElementById('occ-pct').textContent = o.pct + '٪';
+      input.value = o.capacity;
+      showToast('تم حفظ سعة الجراج: ' + o.capacity + ' مكان');
+    } catch (err) {
+      showToast(err.message, false);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
   function showToast(message, isSuccess = true) {
     const toast = document.getElementById('toast-msg');
     toast.textContent = message;

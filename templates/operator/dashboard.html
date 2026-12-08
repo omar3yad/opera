@@ -264,6 +264,18 @@
     .exit-currency { font-size: 3.25rem !important; line-height: 1 !important; }
     .exit-currency-sub { font-size: 15px !important; margin-top: 10px; }
 
+    /* Garage occupancy pill in the top bar (green < 70%, amber < 90%, red otherwise) */
+    .occ-pill { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 10px;
+        background: #030712; border: 1px solid #10b981; color: #e2e8f0; font-size: 13px; font-weight: 800; white-space: nowrap; }
+    .occ-label { color: #94a3b8; }
+    .occ-pct { font-size: 20px; font-weight: 900; line-height: 1; color: #34d399; }
+    .occ-track { display: inline-block; width: 70px; height: 8px; border-radius: 999px; background: #1e293b; overflow: hidden; }
+    .occ-bar { display: block; height: 100%; border-radius: 999px; background: #10b981; transition: width .4s; }
+    .occ-count { color: #cbd5e1; font-size: 13px; }
+    .occ-count b { color: #fff; }
+    .occ-busy { border-color: #f59e0b; } .occ-busy .occ-pct { color: #fbbf24; } .occ-busy .occ-bar { background: #f59e0b; }
+    .occ-full { border-color: #ef4444; } .occ-full .occ-pct { color: #f87171; } .occ-full .occ-bar { background: #ef4444; }
+
     /* Details Layout: Side-by-side cells */
     .pos-details-row {
         display: -ms-flexbox !important;
@@ -479,7 +491,17 @@
     <!-- Left side (RTL): Gate Pill + Clock + End Shift Button -->
     {% if shift %}
     <div class="flex items-center gap-2 sm:gap-3">
-        
+
+        <!-- 0. Garage occupancy (cars inside / admin-set capacity); refreshed by dashboard.js -->
+        {% if occupancy %}
+        <div id="occ-pill" class="occ-pill occ-{{ occupancy.level }}" title="نسبة إشغال الجراج">
+            <span class="occ-label">الإشغال</span>
+            <b id="occ-pct" class="occ-pct font-digital">{{ occupancy.pct }}%</b>
+            <span class="occ-track"><span id="occ-bar" class="occ-bar" style="width: {{ [occupancy.pct, 100] | min }}%;"></span></span>
+            <span class="occ-count font-digital"><b id="occ-inside">{{ occupancy.inside }}</b> من <span id="occ-capacity">{{ occupancy.capacity }}</span></span>
+        </div>
+        {% endif %}
+
         <!-- 1. Gate Indicator Pill -->
         {% if user.gate_number == 1 %}
         <div class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-black bg-emerald-950/90 text-emerald-300 border border-emerald-500/50 shadow-sm op-nav-optional" style="background-color: #022c22; color: #6ee7b7;">
@@ -1025,7 +1047,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/dashboard.js?v=20261207_print1"></script>
+<script src="/static/js/dashboard.js?v=20261208_occ1"></script>
 <script>
     if (typeof startClock === 'function') {
         startClock();

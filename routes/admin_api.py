@@ -4,6 +4,7 @@ import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 from sqlalchemy import select, or_, case
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -53,6 +54,7 @@ from services.exceptions import (
 )
 from repositories.club_report_repo import ClubReportRepository
 from services.dashboard_service import build_overview
+from services.occupancy_service import MAX_GARAGE_CAPACITY, OccupancyService
 from utils.csv_export import (
     generate_club_per_day_csv,
     generate_club_per_card_csv,
@@ -687,3 +689,37 @@ async def get_subscription_stats(
     )
     stats = await sub_service.get_dashboard_stats()
     return {"data": stats.model_dump(mode="json")}
+
+
+# ---------------------------------------------------------------------------
+# Garage capacity (admin-editable, drives the occupancy shown at the gates)
+# ---------------------------------------------------------------------------
+
+
+class GarageCapacityUpdate(BaseModel):
+    capacity: int = Field(..., ge=1, le=MAX_GARAGE_CAPACITY)
+
+
+@router.get("/garage/occupancy")
+async def get_garage_occupancy(db: AsyncSession = Depends(get_db)):
+    return {"data": await OccupancyService(db).status()}
+
+
+@router.put("/garage/capacity")
+async def update_garage_capacity(
+    data: GarageCapacityUpdate,
+    current_user: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    service = OccupancyService(db)
+    old, new = await service.set_capacity(data.capacity, current_user.id)
+    await AuditService(db).log(
+        actor_id=current_user.id,
+        action="GARAGE_CAPACITY_UPDATED",
+        entity_type="garage_settings",
+        entity_id=1,
+        before={"capacity": old},
+        after={"capacity": new},
+    )
+    await db.commit()
+    return {"data": await service.status()}

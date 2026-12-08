@@ -26,6 +26,11 @@ class ReportRepository:
         )
         return result.scalar_one_or_none() or 0
 
+    async def get_garage_capacity(self) -> int:
+        """Garage capacity in cars, as the admin set it (garage_settings row 1)."""
+        from services.occupancy_service import OccupancyService
+        return await OccupancyService(self.db).get_capacity()
+
     async def count_total_card_capacity(self) -> int:
         """Counts cards where status != 'DAMAGED'."""
         result = await self.db.execute(
