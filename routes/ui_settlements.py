@@ -39,7 +39,7 @@ KINDS = {
         "report_title": "تقرير الإيرادات",
         "people_label": "الكاشير",
         "items_label": "ورديات",
-        "rule": "الوردية بتتحسب على الشهر اللي اتفتحت فيه، بفلوس العربيات اللي خرجت فيها.",
+        "rule": "تُحتسب الوردية على الشهر الذي فُتحت فيه، بمبالغ السيارات التي خرجت خلالها.",
     },
     "subscriptions": {
         "kind": SETTLEMENT_SUBSCRIPTIONS,
@@ -48,7 +48,7 @@ KINDS = {
         "report_title": "تقرير الاشتراكات",
         "people_label": "المحصّل",
         "items_label": "اشتراكات",
-        "rule": "الاشتراك بيتحسب على الشهر اللي اتدفع فيه، على اسم اللي حصّله.",
+        "rule": "يُحتسب الاشتراك على الشهر الذي دُفع فيه، باسم من حصّله.",
     },
 }
 SLUG_BY_KIND = {v["kind"]: k for k, v in KINDS.items()}
@@ -173,7 +173,7 @@ async def settlement_cancel(
         await db.rollback()
         return RedirectResponse(_page_url(slug, month_value, error=e.message), status_code=303)
     return RedirectResponse(
-        _page_url(slug, month_value, ok="تم إلغاء التسوية — الشهر رجع مفتوح"),
+        _page_url(slug, month_value, ok="تم إلغاء التسوية وأُعيد فتح الشهر"),
         status_code=303,
     )
 
@@ -292,14 +292,14 @@ def _xlsx(meta: dict, month, sheet: dict, settlement, names: dict) -> bytes:
     ws.append([f"{meta['title']} — {month_label(month)}"])
     ws["A1"].font = Font(bold=True, size=14)
     if settlement is not None:
-        status = f"اتسوّى — اعتمدها {names.get(settlement.settled_by, '—')} يوم {utc_to_cairo(settlement.settled_at):%Y-%m-%d %H:%M}"
+        status = f"تمت التسوية — اعتمدها {names.get(settlement.settled_by, '—')} يوم {utc_to_cairo(settlement.settled_at):%Y-%m-%d %H:%M}"
         if settlement.cancelled_at:
-            status = "تسوية ملغية"
+            status = "تسوية ملغاة"
     else:
-        status = "لسه ما اتسوّاش — أرقام السستم بس"
+        status = "لم تتم التسوية بعد — أرقام النظام فقط"
     ws.append([status])
     ws.append([])
-    header = [meta["people_label"], meta["items_label"], "السستم (ج.م)", "الدفتر (ج.م)", "الفرق (ج.م)", "ملاحظة"]
+    header = [meta["people_label"], meta["items_label"], "النظام (ج.م)", "الدفتر (ج.م)", "الفرق (ج.م)", "ملاحظة"]
     ws.append(header)
     hr = ws.max_row
     for c in ws[hr]:
@@ -323,14 +323,14 @@ def _xlsx(meta: dict, month, sheet: dict, settlement, names: dict) -> bytes:
     if shifts:
         ws2 = wb.create_sheet("الورديات")
         ws2.sheet_view.rightToLeft = True
-        ws2.append(["الكاشير", "الوردية", "البوابة", "من", "إلى", "مبلغ السستم (ج.م)"])
+        ws2.append(["الكاشير", "الوردية", "البوابة", "من", "إلى", "مبلغ النظام (ج.م)"])
         for c in ws2[1]:
             c.font, c.fill, c.border = bold, head_fill, box
         for name, sh in shifts:
             ws2.append([
                 name, sh.id, sh.gate_number,
                 f"{utc_to_cairo(sh.started_at):%Y-%m-%d %H:%M}",
-                f"{utc_to_cairo(sh.ended_at):%Y-%m-%d %H:%M}" if sh.ended_at else "لسه مفتوحة",
+                f"{utc_to_cairo(sh.ended_at):%Y-%m-%d %H:%M}" if sh.ended_at else "ما زالت مفتوحة",
                 egp(sh.total_piastres),
             ])
         for row in ws2.iter_rows(min_row=2):

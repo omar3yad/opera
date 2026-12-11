@@ -312,13 +312,13 @@
       function show(ev) {
         var r = blk.getBoundingClientRect();
         showTip(ev.type === 'focus' ? r.left + r.width / 2 : ev.clientX, ev.type === 'focus' ? r.top : ev.clientY,
-          p.name, [{ color: p.color, name: 'عدد العربيات', value: num(p.value) }], nf.format(Math.round(share * 100)) + '٪ من الإجمالي');
+          p.name, [{ color: p.color, name: 'عدد السيارات', value: num(p.value) }], nf.format(Math.round(share * 100)) + '٪ من الإجمالي');
       }
       blk.addEventListener('pointermove', show); blk.addEventListener('focus', show);
       blk.addEventListener('pointerleave', hideTip); blk.addEventListener('blur', hideTip);
     });
     var lg = html('div', 'viz-seg-legend', null, container);
-    var tableNode = buildTable(['النوع', 'عدد العربيات', 'النسبة'], parts.map(function (p) {
+    var tableNode = buildTable(['النوع', 'عدد السيارات', 'النسبة'], parts.map(function (p) {
       return [p.name, num(p.value), nf.format(Math.round((p.value / total) * 100)) + '٪'];
     }));
     parts.forEach(function (p) {

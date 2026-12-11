@@ -114,7 +114,7 @@ async def test_shifts_csv_export():
     chunks = [chunk async for chunk in generator]
     assert len(chunks) == 3
     assert chunks[0] == "\ufeff"
-    assert "رقم الشيفت" in chunks[1]
+    assert "رقم الوردية" in chunks[1]
     assert "الإجمالي المحسوب (جنيه)" in chunks[1]
     # Data row
     assert "Ahmed Operator" in chunks[2]

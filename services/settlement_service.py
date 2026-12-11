@@ -102,11 +102,11 @@ def parse_money_to_piastres(value: str | None) -> int | None:
     try:
         amount = Decimal(s)
     except InvalidOperation:
-        raise SettlementError(f"المبلغ «{value}» مش رقم صحيح")
+        raise SettlementError(f"المبلغ «{value}» ليس رقماً صحيحاً")
     if not amount.is_finite():
-        raise SettlementError(f"المبلغ «{value}» مش رقم صحيح")
+        raise SettlementError(f"المبلغ «{value}» ليس رقماً صحيحاً")
     if amount < 0:
-        raise SettlementError("المبلغ لازم يكون صفر أو أكبر")
+        raise SettlementError("يجب أن يكون المبلغ صفراً أو أكبر")
     return int((amount * 100).to_integral_value())
 
 
@@ -151,10 +151,10 @@ class MonthView:
     def blockers(self) -> list[str]:
         out = []
         if not self.is_finished:
-            out.append("الشهر لسه ما خلصش — التسوية بتتعمل بعد آخر يوم في الشهر.")
+            out.append("الشهر لم ينتهِ بعد — تتم التسوية بعد آخر يوم في الشهر.")
         if self.open_shifts:
             out.append(
-                f"فيه {self.open_shifts} وردية من الشهر ده لسه مفتوحة — لازم تتقفل الأول."
+                f"توجد {self.open_shifts} وردية من هذا الشهر ما زالت مفتوحة — يجب إغلاقها أولاً."
             )
         return out
 
@@ -353,7 +353,7 @@ class SettlementService:
         per-person amounts when no total was typed."""
         view = await self.month_view(kind, month)
         if view.settlement is not None:
-            raise SettlementError(f"{view.label} اتسوّى قبل كده.")
+            raise SettlementError(f"{view.label} تمت تسويته من قبل.")
         if view.blockers:
             raise SettlementError(view.blockers[0])
 
@@ -364,7 +364,7 @@ class SettlementService:
         if total is None:
             entered = [v for v in per_person.values() if v is not None]
             if not entered and view.people:
-                raise SettlementError("اكتب المبلغ اللي في الدفتر (الإجمالي أو لكل واحد).")
+                raise SettlementError("أدخل المبلغ المسجل في الدفتر (الإجمالي أو لكل شخص).")
             total = sum(entered)
 
         now = datetime.utcnow()
@@ -396,7 +396,7 @@ class SettlementService:
         except IntegrityError:
             # Someone settled the same month a moment ago (unique live index).
             await self.db.rollback()
-            raise SettlementError(f"{view.label} اتسوّى قبل كده.")
+            raise SettlementError(f"{view.label} تمت تسويته من قبل.")
 
         # Audit in the same transaction as the settlement.
         if self.audit_service:
@@ -420,12 +420,12 @@ class SettlementService:
     async def cancel(self, settlement_id: int, admin_id: int, reason: str | None) -> MonthlySettlement:
         reason = (reason or "").strip()
         if not reason:
-            raise SettlementError("اكتب سبب إلغاء التسوية.")
+            raise SettlementError("أدخل سبب إلغاء التسوية.")
         settlement = await self.get(settlement_id)
         if settlement is None:
-            raise SettlementError("التسوية مش موجودة.")
+            raise SettlementError("التسوية غير موجودة.")
         if settlement.cancelled_at is not None:
-            raise SettlementError("التسوية دي اتلغت قبل كده.")
+            raise SettlementError("هذه التسوية أُلغيت من قبل.")
         settlement.cancelled_at = datetime.utcnow()
         settlement.cancelled_by = admin_id
         settlement.cancel_reason = reason
@@ -461,8 +461,8 @@ class SettlementService:
             m = utc_to_cairo(paid).date().replace(day=1)
             if m in settled:
                 raise SettledMonthLockedError(
-                    f"مش ممكن: فيه اشتراك مدفوع في {month_label(m)} والشهر ده اتسوّى. "
-                    "لو لازم التعديل، ألغِ التسوية الأول من صفحة تسوية الاشتراكات."
+                    f"غير ممكن: يوجد اشتراك مدفوع في {month_label(m)} وقد تمت تسوية هذا الشهر. "
+                    "إذا لزم التعديل، ألغِ التسوية أولاً من صفحة تسوية الاشتراكات."
                 )
 
 

@@ -116,9 +116,9 @@ def build_shifts_workbook(
 
     # ---------------- Sheet 1: shift by shift ----------------
     ws = wb.active
-    ws.title = "الشيفتات"
+    ws.title = "الورديات"
     headers = [
-        "م", "رقم الشيفت", "العامل", "البوابة", "البداية", "النهاية", "المدة",
+        "م", "رقم الوردية", "العامل", "البوابة", "البداية", "النهاية", "المدة",
         "سيارات خرجت", "منها مشتركين", "كروت مفقودة",
         "الإيراد المحسوب (ج.م)", "النقدية المسلّمة (ج.م)",
         "الفارق (ج.م)", "الحالة", "توقيع العامل",
@@ -127,7 +127,7 @@ def build_shifts_workbook(
     stamp = printed_at.strftime("%Y-%m-%d %H:%M")
     hdr = _title_block(ws, n, [
         (garage_name, 18, True),
-        ("تقرير مراجعة الشيفتات", 14, True),
+        ("تقرير مراجعة الورديات", 14, True),
         (filter_lines, 11, False),
         (f"تاريخ الطباعة: {stamp}   —   بواسطة: {printed_by}", 10, False),
     ])
@@ -184,7 +184,7 @@ def build_shifts_workbook(
     # totals row
     r += 1
     ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=7)
-    ws.cell(row=r, column=1, value=f"الإجمالي ({len(shifts)} شيفت)")
+    ws.cell(row=r, column=1, value=f"الإجمالي ({len(shifts)} وردية)")
     for col, v in ((8, sum_exits), (9, sum_subs), (10, sum_lost),
                    (11, _egp(sum_rev)), (12, _egp(sum_cash)), (13, _egp(sum_diff))):
         ws.cell(row=r, column=col, value=v)
@@ -198,9 +198,9 @@ def build_shifts_workbook(
     r += 2
     ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=n)
     note = ws.cell(row=r, column=1, value=(
-        "ملاحظات: الإيراد المحسوب = مجموع السيارات التي خرجت أثناء الشيفت. "
+        "ملاحظات: الإيراد المحسوب = مجموع السيارات التي خرجت أثناء الوردية. "
         "الفارق = النقدية المسلّمة − الإيراد المحسوب (بالأحمر = عجز، بالأخضر = زيادة). "
-        "الشيفتات المفتوحة لا يُحسب لها فارق."
+        "الورديات المفتوحة لا يُحسب لها فارق."
     ))
     note.font = Font(name=FONT, size=9, italic=True, color="475569")
     note.alignment = Alignment(horizontal="right", vertical="center", wrap_text=True)
@@ -221,13 +221,13 @@ def build_shifts_workbook(
     # ---------------- Sheet 2: per worker ----------------
     ws2 = wb.create_sheet("ملخص العمال")
     headers2 = [
-        "م", "العامل", "عدد الشيفتات", "سيارات خرجت", "كروت مفقودة",
+        "م", "العامل", "عدد الورديات", "سيارات خرجت", "كروت مفقودة",
         "الإيراد المحسوب (ج.م)", "النقدية المسلّمة (ج.م)", "الفارق (ج.م)", "التوقيع",
     ]
     n2 = len(headers2)
     hdr2 = _title_block(ws2, n2, [
         (garage_name, 18, True),
-        ("ملخص الشيفتات حسب العامل", 14, True),
+        ("ملخص الورديات حسب العامل", 14, True),
         (filter_lines, 11, False),
     ])
     _header(ws2, hdr2, headers2)
@@ -281,7 +281,7 @@ def describe_filters(
     parts.append(f"البوابة: {gate}" if gate else "كل البوابات")
     parts.append(f"العامل: {operator}" if operator else "كل العمال")
     if status:
-        parts.append("الشيفتات المفتوحة فقط" if status == "open" else "الشيفتات المغلقة فقط")
+        parts.append("الورديات المفتوحة فقط" if status == "open" else "الورديات المغلقة فقط")
     if overdue:
         parts.append("المتأخرة فقط")
     return "   |   ".join(parts)

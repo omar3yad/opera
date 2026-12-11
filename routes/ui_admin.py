@@ -537,6 +537,8 @@ async def admin_club_report_page(
     from repositories.club_report_repo import ClubReportRepository
     from services.club_service import ClubService
 
+    if not get_settings().CLUB_ENABLED:
+        raise HTTPException(status_code=404, detail="Not found")
     today = cairo_now().date()
     try:
         s_date = date.fromisoformat(start_date) if start_date else today

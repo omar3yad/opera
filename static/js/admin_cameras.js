@@ -66,8 +66,8 @@
     if (masterCard) masterCard.classList.toggle("on", !!ov.system.master_enabled);
     if (masterText) {
       masterText.textContent = ov.system.master_enabled
-        ? "شغال: البوابات المفعّلة بتصوّر العربيات تلقائياً."
-        : "متوقف: مفيش أي تصوير، والبوابات شغالة عادي بالكروت.";
+        ? "مُفعّل: البوابات المفعّلة تصوّر السيارات تلقائياً."
+        : "متوقف: لا يوجد تصوير، والبوابات تعمل بالكروت بشكل طبيعي.";
     }
 
     ov.cameras.forEach(function (c) {
@@ -186,7 +186,7 @@
       text = "نجح الاختبار" + (t.plate ? (" · اللوحة: " + t.plate) : "") +
         (typeof t.confidence === "number" ? (" (" + Math.round(t.confidence * 100) + "%)") : "") + ms;
     }
-    else if (t.status === "NO_PLATE") { cls = "cm-warn"; text = "الصورة اتلقطت بس اللوحة ما اتقرتش" + ms; }
+    else if (t.status === "NO_PLATE") { cls = "cm-warn"; text = "التُقطت الصورة لكن لم تُقرأ اللوحة" + ms; }
     else { cls = "cm-err"; text = "فشل الاختبار: " + (t.error || t.status || "—"); }
     line.innerHTML = "";
     var span = document.createElement("span");

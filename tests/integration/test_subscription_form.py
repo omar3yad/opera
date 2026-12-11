@@ -193,7 +193,7 @@ async def test_new_page_renders_single_form(async_client: AsyncClient, db_sessio
     html = (await async_client.get("/ui/admin/subscribers/new")).text
     assert 'data-mode="new"' in html and f'data-today="{TODAY.isoformat()}"' in html
     assert 'id="f-name"' in html and 'id="f-plate"' in html and 'id="f-card"' in html
-    assert 'name="plan"' in html and "شهري" in html and "سعر مخصوص" in html
+    assert 'name="plan"' in html and "شهري" in html and "سعر خاص" in html
     assert '<option value="S-100">' in html and '<option value="GYM-1">' not in html   # no gym cards
     assert "subscription_form.js" in html
 

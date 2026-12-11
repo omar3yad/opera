@@ -98,7 +98,7 @@
   }
   function planMonths(p) { return Math.max(1, Math.round(((p && p.days) || 30) / 30)); }
 
-  function fromText(d) { return d.getTime() === TODAY.getTime() ? "من النهارده" : "من " + shortHuman(d); }
+  function fromText(d) { return d.getTime() === TODAY.getTime() ? "من اليوم" : "من " + shortHuman(d); }
 
   function periodOptions() {
     var months = planMonths(selectedPlan());
@@ -107,10 +107,10 @@
     var endB = endOfMonth(S, months);
     return [
       { key: "a", start: S, end: endA, title: "لآخر " + MONTHS[endA.getUTCMonth()],
-        sub: fromText(S) + " لـ " + shortHuman(endA) + " · " + daysBetween(S, endA) + " يوم" },
+        sub: fromText(S) + " إلى " + shortHuman(endA) + " · " + daysBetween(S, endA) + " يوم" },
       { key: "b", start: S, end: endB, title: "لآخر " + MONTHS[endB.getUTCMonth()],
-        sub: fromText(S) + " لـ " + shortHuman(endB) + " · " + daysBetween(S, endB) + " يوم" },
-      { key: "custom", title: "تواريخ تانية", sub: "تحدد البداية والنهاية بنفسك" }
+        sub: fromText(S) + " إلى " + shortHuman(endB) + " · " + daysBetween(S, endB) + " يوم" },
+      { key: "custom", title: "تواريخ أخرى", sub: "حدّد البداية والنهاية بنفسك" }
     ];
   }
 
@@ -141,7 +141,7 @@
     });
     var leftText = leftThisMonth === 1 ? "يوم واحد" : leftThisMonth === 2 ? "يومين" : leftThisMonth + " أيام";
     setMsg("m-period-hint", "warn", leftThisMonth <= SHORT_MONTH_DAYS
-      ? "فاضل " + leftText + " بس على آخر الشهر. اتأكد من المدة قبل التأكيد."
+      ? "متبقٍ " + leftText + " فقط على نهاية الشهر. تأكد من المدة قبل التأكيد."
       : "");
     applyPeriod();
   }
@@ -163,12 +163,12 @@
   function period() {
     var s = parseISO($("f-start").value), e = parseISO($("f-end").value);
     if (!s || !e) return { ok: false, msg: "حدد تاريخ البداية والنهاية" };
-    if (e < s) return { ok: false, msg: "تاريخ النهاية لازم يكون بعد البداية" };
+    if (e < s) return { ok: false, msg: "يجب أن يكون تاريخ النهاية بعد البداية" };
     if (MODE === "renew" && s < BASE_START && s.getTime() !== TODAY.getTime()) {
-      return { ok: false, msg: "التجديد يبدأ من النهارده أو بعد نهاية الاشتراك الحالي (" + shortHuman(BASE_START) + ")" };
+      return { ok: false, msg: "يبدأ التجديد من اليوم أو بعد نهاية الاشتراك الحالي (" + shortHuman(BASE_START) + ")" };
     }
     var days = daysBetween(s, e);
-    if (days > 400) return { ok: false, msg: "المدة طويلة جداً (أكتر من 400 يوم)" };
+    if (days > 400) return { ok: false, msg: "المدة طويلة جداً (أكثر من 400 يوم)" };
     return { ok: true, start: s, end: e, days: days };
   }
 
@@ -192,12 +192,12 @@
       if (res.exists) {
         state.plate = { ok: false, dup: res.subscriber };
         mark(input, false);
-        setMsg("m-plate", "bad", "اللوحة دي مسجلة للمشترك «" + res.subscriber.full_name + "».",
+        setMsg("m-plate", "bad", "هذه اللوحة مسجلة للمشترك «" + res.subscriber.full_name + "».",
           { href: "/ui/admin/subscribers/" + res.subscriber.id, text: "افتح ملفه" });
       } else {
         state.plate = { ok: true, dup: null };
         mark(input, true);
-        setMsg("m-plate", "ok", "✓ اللوحة مش مسجلة قبل كده");
+        setMsg("m-plate", "ok", "✓ اللوحة غير مسجلة من قبل");
       }
       refresh();
     }).catch(function () { state.plate = { ok: true, dup: null }; refresh(); });
@@ -208,7 +208,7 @@
     var input = $("f-card");
     state.card = { ok: false, code: code, checking: !!code };
     if (!code) { setMsg("m-card", "", ""); mark(input, null); refresh(); return; }
-    setMsg("m-card", "muted", "بيتأكد من الكارت…");
+    setMsg("m-card", "muted", "جارٍ التحقق من الكارت…");
     refresh();
     getJSON("/api/v1/subscriptions/lookup/card?code=" + encodeURIComponent(code)).then(function (res) {
       if (val("f-card") !== code) return;
@@ -223,7 +223,7 @@
       refresh();
     }).catch(function () {
       state.card = { ok: false, code: code, checking: false };
-      setMsg("m-card", "bad", "تعذر التأكد من الكارت، جرب تاني");
+      setMsg("m-card", "bad", "تعذر التحقق من الكارت، حاول مرة أخرى");
       refresh();
     });
   }, 250);
@@ -237,14 +237,14 @@
     var phone = val("f-phone");
     if (MODE === "new") {
       list.push({ ok: val("f-name").length > 0, text: "اسم العميل" });
-      list.push({ ok: val("f-plate").length > 0 && state.plate.ok, text: state.plate.dup ? "اللوحة مسجلة قبل كده" : "رقم اللوحة" });
-      if (phone) list.push({ ok: /^[0-9+\-\s]{6,20}$/.test(phone), text: "رقم موبايل صحيح" });
+      list.push({ ok: val("f-plate").length > 0 && state.plate.ok, text: state.plate.dup ? "اللوحة مسجلة من قبل" : "رقم اللوحة" });
+      if (phone) list.push({ ok: /^[0-9+\-\s]{6,20}$/.test(phone), text: "رقم هاتف صحيح" });
     }
-    list.push({ ok: state.card.ok, text: state.card.checking ? "بيتأكد من الكارت…" : (state.card.same ? "نفس الكارت" : "كارت متاح") });
+    list.push({ ok: state.card.ok, text: state.card.checking ? "جارٍ التحقق من الكارت…" : (state.card.same ? "نفس الكارت" : "كارت متاح") });
     list.push({ ok: !!p, text: "الباقة" });
     list.push({ ok: per.ok, text: per.ok ? "المدة" : per.msg });
     list.push({ ok: !isNaN(amount) && amount >= 0 && amount <= 1000000, text: "المبلغ المدفوع" });
-    list.push({ ok: !!val("f-collector"), text: "العامل اللي استلم" });
+    list.push({ ok: !!val("f-collector"), text: "العامل المستلم" });
     return list;
   }
 
@@ -264,7 +264,7 @@
       setSum("s-name", val("f-name"));
       setSum("s-plate", val("f-plate"));
       var phone = val("f-phone");
-      setMsg("m-phone", "bad", phone && !/^[0-9+\-\s]{6,20}$/.test(phone) ? "رقم الموبايل مش صحيح" : "");
+      setMsg("m-phone", "bad", phone && !/^[0-9+\-\s]{6,20}$/.test(phone) ? "رقم الهاتف غير صحيح" : "");
     } else {
       setSum("s-name", root.querySelector(".sf-who b").textContent);
       setSum("s-plate", root.querySelector(".sf-who .sf-mono").textContent);
@@ -277,9 +277,9 @@
     setMsg("m-period", "bad", per.ok ? "" : ($("box-dates").classList.contains("sf-hidden") ? "" : per.msg));
 
     if (p && p.price !== null && !isNaN(amount) && Math.abs(amount - p.price) > 0.001) {
-      setMsg("m-amount", "warn", "سعر الباقة " + money(p.price) + ". المبلغ ده مختلف عنه.");
+      setMsg("m-amount", "warn", "سعر الباقة " + money(p.price) + ". هذا المبلغ مختلف عنه.");
     } else if (!isNaN(amount) && amount === 0) {
-      setMsg("m-amount", "warn", "المبلغ صفر: الاشتراك هيتسجل مجاني.");
+      setMsg("m-amount", "warn", "المبلغ صفر: سيُسجل الاشتراك مجاناً.");
     } else setMsg("m-amount", "", "");
 
     var list = checks();
@@ -312,7 +312,7 @@
   function errorText(data, fallback) {
     if (!data) return fallback;
     if (typeof data.detail === "string") return data.detail;
-    if (Array.isArray(data.detail)) return "في بيانات ناقصة أو مش صحيحة، راجع الحقول المعلّمة.";
+    if (Array.isArray(data.detail)) return "توجد بيانات ناقصة أو غير صحيحة، راجع الحقول المحددة.";
     return fallback;
   }
   function setBusy(btn, on) {
@@ -384,11 +384,11 @@
         mark($("f-card"), false); setMsg("m-card", "bad", errorText(res.data, ""));
       }
       if (field === "plate") { state.plate.ok = false; mark($("f-plate"), false); setMsg("m-plate", "bad", errorText(res.data, "")); }
-      showError(errorText(res.data, "حصل خطأ، الاشتراك ما اتسجلش. جرب تاني."));
+      showError(errorText(res.data, "حدث خطأ ولم يُسجل الاشتراك. حاول مرة أخرى."));
       refresh();
     }).catch(function () {
       setBusy(btn, false);
-      showError("مفيش اتصال بالسيرفر، الاشتراك ما اتسجلش. جرب تاني.");
+      showError("لا يوجد اتصال بالخادم ولم يُسجل الاشتراك. حاول مرة أخرى.");
       refresh();
     });
   }
@@ -396,7 +396,7 @@
   function onSaveOnly() {
     if (state.submitting) return;
     if (!val("f-name") || !val("f-plate") || !state.plate.ok) {
-      showError("اكتب اسم العميل ورقم لوحة مش مسجلة قبل كده الأول.");
+      showError("أدخل اسم العميل ورقم لوحة غير مسجل من قبل أولاً.");
       return;
     }
     showError("");
@@ -408,9 +408,9 @@
     }).then(function (res) {
       if (res.ok && res.data.data) { window.location.href = "/ui/admin/subscribers/" + res.data.data.id + "?created=0"; return; }
       setBusy(btn, false);
-      showError(errorText(res.data, "حصل خطأ أثناء حفظ العميل."));
+      showError(errorText(res.data, "حدث خطأ أثناء حفظ العميل."));
       refresh();
-    }).catch(function () { setBusy(btn, false); showError("مفيش اتصال بالسيرفر."); refresh(); });
+    }).catch(function () { setBusy(btn, false); showError("لا يوجد اتصال بالخادم."); refresh(); });
   }
 
   // ------------------------------------------------------------ wiring

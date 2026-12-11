@@ -133,13 +133,13 @@
     {% else %}<span>مشترك جديد</span>{% endif %}
   </div>
   <h1 class="sf-title">{% if mode == 'new' %}مشترك جديد{% elif mode == 'renew' %}تجديد اشتراك {{ subscriber.full_name }}{% else %}اشتراك جديد لـ {{ subscriber.full_name }}{% endif %}</h1>
-  <p class="sf-sub">{% if mode == 'new' %}اكتب بيانات العميل، وامسح الكارت، واختار الباقة. كل حاجة بتتحفظ مرة واحدة لما تدوس تأكيد.{% elif mode == 'renew' %}اختار الباقة والمدة واستلم المبلغ. الكارت بيفضل زي ما هو إلا لو غيرته.{% else %}امسح الكارت واختار الباقة والمدة.{% endif %}</p>
+  <p class="sf-sub">{% if mode == 'new' %}أدخل بيانات العميل، وامسح الكارت، واختر الباقة. يُحفظ كل شيء دفعة واحدة عند الضغط على تأكيد.{% elif mode == 'renew' %}اختر الباقة والمدة واستلم المبلغ. يبقى الكارت كما هو ما لم تغيّره.{% else %}امسح الكارت واختر الباقة والمدة.{% endif %}</p>
 
   <div id="sf-error" class="sf-alert sf-alert-bad sf-hidden" role="alert" style="margin-top:14px"></div>
 
   {% if not plans %}
   <div class="sf-alert sf-alert-warn" style="margin-top:14px">
-    مفيش باقات اشتراك متسجلة. تقدر تكمل بسعر مخصوص، أو تضيف الباقات الأول من <a href="/ui/admin/plans">أسعار الاشتراكات</a>.
+    لا توجد باقات اشتراك مسجلة. يمكنك المتابعة بسعر خاص، أو إضافة الباقات أولاً من <a href="/ui/admin/plans">أسعار الاشتراكات</a>.
   </div>
   {% endif %}
 
@@ -148,7 +148,7 @@
       <!-- 1. Customer -->
       <section class="sf-sec" id="sec-who">
         <div class="sf-sec-h"><span class="sf-num">1</span>
-          <div><h2 class="sf-sec-t">العميل</h2><p class="sf-sec-d">{% if mode == 'new' %}الاسم ورقم العربية{% elif mode == 'renew' %}الاشتراك الحالي{% else %}مشترك مسجل{% endif %}</p></div>
+          <div><h2 class="sf-sec-t">العميل</h2><p class="sf-sec-d">{% if mode == 'new' %}الاسم ورقم السيارة{% elif mode == 'renew' %}الاشتراك الحالي{% else %}مشترك مسجل{% endif %}</p></div>
         </div>
         {% if mode == 'new' %}
         <div class="sf-row">
@@ -194,10 +194,10 @@
           <div><span>الفترة</span><b class="sf-mono" style="font-size:12.5px">{{ subscription.start_date.strftime('%d/%m') }} ← {{ subscription.end_date.strftime('%d/%m/%Y') }}</b></div>
           <div><span>الحالة</span><b>
             {% if subscription.status.value == 'PENDING' %}<span class="sf-chip info">مدفوع مقدماً</span>
-            {% elif days_left < 0 %}<span class="sf-chip bad">خلص من {{ -days_left }} يوم</span>
-            {% elif days_left == 0 %}<span class="sf-chip warn">بيخلص النهارده</span>
-            {% elif days_left <= 7 %}<span class="sf-chip warn">فاضل {{ days_left }} يوم</span>
-            {% else %}<span class="sf-chip ok">شغال · فاضل {{ days_left }} يوم</span>{% endif %}
+            {% elif days_left < 0 %}<span class="sf-chip bad">انتهى منذ {{ -days_left }} يوم</span>
+            {% elif days_left == 0 %}<span class="sf-chip warn">ينتهي اليوم</span>
+            {% elif days_left <= 7 %}<span class="sf-chip warn">متبقٍ {{ days_left }} يوم</span>
+            {% else %}<span class="sf-chip ok">ساري · متبقٍ {{ days_left }} يوم</span>{% endif %}
           </b></div>
         </div>
         {% endif %}
@@ -222,8 +222,8 @@
           <input id="f-card" class="sf-in sf-mono sf-big" maxlength="50" list="sf-cards" placeholder="امسح الكارت هنا"
                  value="{{ (prefill.card_code or '') if mode != 'renew' else '' }}" inputmode="text" autocapitalize="characters" spellcheck="false">
           <datalist id="sf-cards">{% for c in card_codes %}<option value="{{ c }}"></option>{% endfor %}</datalist>
-          <div class="sf-msg muted" id="m-card">{% if prefill.card_code %}ده الكارت اللي كان مع العميل قبل كده.{% endif %}</div>
-          <div class="sf-hint">{{ card_codes | length }} كارت متاح دلوقتي.
+          <div class="sf-msg muted" id="m-card">{% if prefill.card_code %}هذا هو الكارت الذي كان مع العميل سابقاً.{% endif %}</div>
+          <div class="sf-hint">{{ card_codes | length }} كارت متاح حالياً.
             {% if mode == 'renew' and current_card and not card_problem %}<button type="button" class="sf-more" id="btn-same-card" style="margin-inline-start:8px">رجوع لنفس الكارت</button>{% endif %}
           </div>
         </div>
@@ -232,7 +232,7 @@
       <!-- 3. Plan & period -->
       <section class="sf-sec" id="sec-plan">
         <div class="sf-sec-h"><span class="sf-num">3</span>
-          <div><h2 class="sf-sec-t">الباقة والمدة</h2><p class="sf-sec-d">الاشتراك بيخلص آخر يوم في الشهر</p></div>
+          <div><h2 class="sf-sec-t">الباقة والمدة</h2><p class="sf-sec-d">ينتهي الاشتراك في آخر يوم من الشهر</p></div>
         </div>
         <span class="sf-lbl">الباقة<span class="sf-req">*</span></span>
         <div class="sf-tiles" role="radiogroup" aria-label="الباقة">
@@ -248,9 +248,9 @@
           </label>
           {% endfor %}
           <label class="sf-tile">
-            <input type="radio" name="plan" value="" data-price="" data-days="30" data-label="سعر مخصوص" {% if not first_plan_id %}checked{% endif %}>
+            <input type="radio" name="plan" value="" data-price="" data-days="30" data-label="سعر خاص" {% if not first_plan_id %}checked{% endif %}>
             <span class="sf-tile-b">
-              <span class="sf-tile-t">سعر مخصوص</span>
+              <span class="sf-tile-t">سعر خاص</span>
               <span class="sf-tile-p" style="color:#c7d2fe">—</span>
               <span class="sf-tile-s">تكتب المبلغ بنفسك</span>
             </span>
@@ -267,7 +267,7 @@
             <input id="f-start" type="date" class="sf-in sf-mono">
           </div>
           <div class="sf-f">
-            <label for="f-end">لحد</label>
+            <label for="f-end">حتى</label>
             <input id="f-end" type="date" class="sf-in sf-mono">
           </div>
         </div>
@@ -277,7 +277,7 @@
       <!-- 4. Payment -->
       <section class="sf-sec" id="sec-pay">
         <div class="sf-sec-h"><span class="sf-num">4</span>
-          <div><h2 class="sf-sec-t">الدفع</h2><p class="sf-sec-d">المبلغ اللي اتدفع والعامل اللي استلمه</p></div>
+          <div><h2 class="sf-sec-t">الدفع</h2><p class="sf-sec-d">المبلغ المدفوع والعامل الذي استلمه</p></div>
         </div>
         <div class="sf-row">
           <div class="sf-f">
@@ -286,13 +286,13 @@
             <div class="sf-msg" id="m-amount"></div>
           </div>
           <div class="sf-f">
-            <label for="f-collector">استلم الفلوس<span class="sf-req">*</span></label>
+            <label for="f-collector">مستلم المبلغ<span class="sf-req">*</span></label>
             <select id="f-collector" class="sf-in">
               {% for op in operators %}
               <option value="{{ op.id }}" {% if op.id == user.id %}selected{% endif %}>{{ op.full_name or op.username }}</option>
               {% endfor %}
             </select>
-            <div class="sf-hint">المبلغ بيتحسب في تقرير الإيرادات باسمه.</div>
+            <div class="sf-hint">يُحتسب المبلغ في تقرير الإيرادات باسمه.</div>
           </div>
         </div>
         <button type="button" class="sf-more" data-toggle="box-paynotes">+ ملاحظة على الدفع</button>
@@ -316,7 +316,7 @@
           <span class="sf-spin"></span><span>{% if mode == 'renew' %}تأكيد التجديد{% else %}تأكيد الاشتراك وتفعيل الكارت{% endif %}</span>
         </button>
         {% if mode == 'new' %}
-        <button type="button" id="sf-save-only" class="sf-btn sf-btn-2" title="يسجل العميل من غير اشتراك أو كارت">حفظ العميل بس من غير اشتراك</button>
+        <button type="button" id="sf-save-only" class="sf-btn sf-btn-2" title="يسجل العميل دون اشتراك أو كارت">حفظ العميل فقط دون اشتراك</button>
         {% endif %}
         <ul class="sf-todo" id="sf-todo" aria-live="polite"></ul>
       </div>

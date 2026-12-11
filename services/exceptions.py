@@ -186,7 +186,7 @@ class InvalidSubscriptionPeriodError(Exception):
 
 class ClubCardNotAllowedError(CardNotAvailableError):
     """Subclasses CardNotAvailableError so existing 409 handlers catch it."""
-    def __init__(self, message: str = "ده كارت جيم — مينفعش يتربط باشتراك."):
+    def __init__(self, message: str = "هذا كارت جيم — لا يمكن ربطه باشتراك."):
         self.message = message
         super().__init__(message)
 

@@ -47,7 +47,7 @@ with sync_playwright() as p:
     start = sami_end + timedelta(days=1)
     page.goto(f"{BASE}/ui/admin/subscribers/{ids['سامي فؤاد']}/renew")
     ok("renew title", "تجديد اشتراك سامي فؤاد" in page.content())
-    ok("status chip: 5 days left", "فاضل 5 يوم" in page.content())
+    ok("status chip: 5 days left", "متبقٍ 5 يوم" in page.content())
     ok("same card shown", page.locator("#box-samecard").is_visible() and "3300" in page.inner_text("#box-samecard"))
     ok("card input hidden by default", not page.locator("#box-newcard").is_visible())
     ok("start = day after current end", page.input_value("#f-start") == start.isoformat(), page.input_value("#f-start"))

@@ -75,7 +75,7 @@
           refreshRecentSessions();
           scheduleEntryReset();
         } else {
-          showError("لم يتم حفظ رقم العربية. حاول مرة أخرى.");
+          showError("لم يتم حفظ رقم السيارة. حاول مرة أخرى.");
         }
       }
     };
@@ -528,15 +528,15 @@
   // Edge camera plate capture (long-poll; XHR only for legacy browsers)
   // ---------------------------------------------------------------------
   var CAPTURE_MESSAGES = {
-    PENDING: "جاري تصوير العربية وقراءة اللوحة…",
+    PENDING: "جارٍ تصوير السيارة وقراءة اللوحة…",
     SUCCESS: "تمت قراءة اللوحة",
-    NO_PLATE: "اتصورت العربية بس اللوحة ما اتقرتش، اكتبها بإيدك",
-    FAILED: "الكاميرا ما ردتش، كمّل عادي",
-    TIMEOUT: "الكاميرا اتأخرت، كمّل عادي",
-    OFFLINE: "جهاز الكاميرات مش متصل، كمّل عادي"
+    NO_PLATE: "صُوّرت السيارة لكن لم تُقرأ اللوحة، اكتبها يدوياً",
+    FAILED: "لم تستجب الكاميرا، تابع بشكل طبيعي",
+    TIMEOUT: "تأخرت الكاميرا، تابع بشكل طبيعي",
+    OFFLINE: "جهاز الكاميرات غير متصل، تابع بشكل طبيعي"
   };
   var CAPTURE_BADGE = { PENDING: "", SUCCESS: "ok", NO_PLATE: "warn", FAILED: "err", TIMEOUT: "warn", OFFLINE: "err" };
-  var CAPTURE_BADGE_TEXT = { PENDING: "بتصوّر…", SUCCESS: "تم", NO_PLATE: "بدون لوحة", FAILED: "خطأ", TIMEOUT: "تأخير", OFFLINE: "غير متصلة" };
+  var CAPTURE_BADGE_TEXT = { PENDING: "جارٍ التصوير…", SUCCESS: "تم", NO_PLATE: "بدون لوحة", FAILED: "خطأ", TIMEOUT: "تأخير", OFFLINE: "غير متصلة" };
 
   function startPlateCapture(data) {
     captureToken++;

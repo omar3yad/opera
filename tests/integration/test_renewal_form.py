@@ -82,7 +82,7 @@ async def test_renew_active_continues_after_end_and_is_audited(async_client: Asy
 
     # renewing the old one again would overlap the paid period
     again = await _renew(async_client, sid)
-    assert again.status_code == 409 and "متجدد بالفعل" in again.json()["detail"]
+    assert again.status_code == 409 and "مجدد بالفعل" in again.json()["detail"]
     # renewing the latest (PENDING) one chains after it
     chain = await _renew(async_client, new["id"])
     assert chain.status_code == 201, chain.text
@@ -226,7 +226,7 @@ async def test_renew_page_active(async_client: AsyncClient, db_session: AsyncSes
     assert 'data-mode="renew"' in html and f'data-subscription-id="{s.id}"' in html
     assert f'data-renew-start="{(TODAY + timedelta(days=6)).isoformat()}"' in html
     assert 'data-current-card="R-1"' in html and 'data-card-problem=""' in html
-    assert "نفس الكارت" in html and "فاضل 5 يوم" in html and "تجديد اشتراك سامي" in html
+    assert "نفس الكارت" in html and "متبقٍ 5 يوم" in html and "تجديد اشتراك سامي" in html
     assert "subscription_form.js?v=5" in html
 
 
@@ -236,7 +236,7 @@ async def test_renew_page_expired_card_taken_and_pending(async_client: AsyncClie
     w = await _world(db_session, admin.id)
     await _sub(db_session, w, E, -60, -30, card="R-OTHER")
     html = (await async_client.get(f"/ui/admin/subscribers/{w.sub.id}/renew")).text
-    assert f'data-renew-start="{TODAY.isoformat()}"' in html and "خلص من 30 يوم" in html
+    assert f'data-renew-start="{TODAY.isoformat()}"' in html and "انتهى منذ 30 يوم" in html
     assert 'data-card-problem="1"' in html and "منى" in html     # must pick another card
 
     p = await _sub(db_session, w, P, 5, 35, card="R-2")

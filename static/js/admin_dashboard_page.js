@@ -43,7 +43,7 @@
     if (bar) bar.style.width = (l.capacity ? Math.min(100, (l.active / l.capacity) * 100) : 0) + '%';
     var m = $('meters'); V.clear(m);
     V.meter(m, { name: 'الجراج كله', value: l.active, limit: l.capacity, accent: C.blue });
-    if (window.PGMS_CLUB_ENABLED) V.meter(m, { name: 'عربيات الجيم', value: l.club_active, limit: l.club_limit, accent: C.aqua });
+    if (window.PGMS_CLUB_ENABLED) V.meter(m, { name: 'سيارات الجيم', value: l.club_active, limit: l.club_limit, accent: C.aqua });
   }
 
   // ----------------------------------------------------------------- charts
@@ -67,13 +67,14 @@
     painters.hourly = V.mountToggle($('card-hourly'), function (holder) {
       var peak = data.peak_hour;
       setText('hourly-note', peak === null ? 'لا توجد حركة في الفترة' :
-        'أكتر ساعة دخول: ' + V.hourLabel(peak) + ' — مجموع ' + V.num(data.hourly[peak]) + ' عربية');
+        'ساعة الذروة: ' + V.hourLabel(peak) + ' — مجموع ' + V.num(data.hourly[peak]) + ' سيارة');
       return V.hourly(holder, data.hourly, peak, { height: 250 });
     });
     painters.mix = V.mountToggle($('card-mix'), function (holder) {
       var mix = data.mix;
       setText('mix-note', 'آخر ' + V.num(data.range.days) + ' يوم');
-      return V.segmented(holder, ['REGULAR', 'SUBSCRIBER', 'CLUB'].map(function (k) {
+      var kinds = window.PGMS_CLUB_ENABLED ? ['REGULAR', 'SUBSCRIBER', 'CLUB'] : ['REGULAR', 'SUBSCRIBER'];
+      return V.segmented(holder, kinds.map(function (k) {
         return { name: V.TYPE[k].name, value: mix[k] || 0, color: V.TYPE[k].color };
       }));
     });
@@ -112,7 +113,7 @@
   }
   function renderExpiring() {
     var box = $('expiring-list'); V.clear(box);
-    if (!data.expiring.length) { V.html('p', 'dv-empty', 'مفيش اشتراكات هتنتهي خلال ٧ أيام', box); return; }
+    if (!data.expiring.length) { V.html('p', 'dv-empty', 'لا توجد اشتراكات تنتهي خلال ٧ أيام', box); return; }
     data.expiring.forEach(function (e) {
       var row = V.html('div', 'dv-exp', null, box);
       var left = V.html('div', null, null, row);

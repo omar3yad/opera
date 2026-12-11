@@ -148,10 +148,12 @@
 
     <div id="panel-alert" class="hidden p-4 rounded-xl text-sm mb-4"></div>
 
+    {% if club_enabled %}
     <label class="flex items-center gap-2 mb-4 text-sm text-teal-300 font-semibold cursor-pointer">
       <input type="checkbox" id="new-cards-club" class="w-4 h-4 accent-teal-500">
-      <span>الكروت دي كروت جيم (دخول مجاني)</span>
+      <span>هذه الكروت كروت جيم (دخول مجاني)</span>
     </label>
+    {% endif %}
 
     <!-- Form 1: Range Creation -->
     <form id="range-form" class="tab-content space-y-4">
@@ -279,7 +281,7 @@
       <span class="font-bold text-teal-300">كروت الجيم</span>
       <span class="text-gray-300">عدد الكروت: <b class="text-white font-mono">{{ counts.club }}</b></span>
       <span class="text-gray-300">داخل الجراج الآن: <b class="text-teal-300 font-mono">{{ club_status.active }} / {{ club_status.limit }}</b></span>
-      <span class="text-xs text-gray-400">حد عربيات الجيم جوه الجراج: {{ club_status.limit }} (بيتغير من إعدادات السيرفر)</span>
+      <span class="text-xs text-gray-400">حد سيارات الجيم داخل الجراج: {{ club_status.limit }} (يُغيَّر من إعدادات الخادم)</span>
     </div>
     <details class="group">
       <summary class="cursor-pointer text-sm text-teal-300 hover:text-teal-200 font-semibold select-none">تحويل مجموعة كروت (جيم / عادي)</summary>

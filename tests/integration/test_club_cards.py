@@ -5,10 +5,17 @@ import pytest
 from sqlalchemy import select
 
 
+@pytest.fixture
+def club_reports_on(monkeypatch):
+    """The gym report pages answer 404 unless CLUB_ENABLED is on."""
+    monkeypatch.setattr(get_settings(), "CLUB_ENABLED", True)
+
+
 @pytest.fixture(autouse=True)
 def _club_ui_enabled(monkeypatch):
     """Gym/club UI is hidden by default in Opera (CLUB_ENABLED=False); these
     tests cover the feature itself, so switch its UI on."""
+    from config import get_settings
     from main import templates
     monkeypatch.setitem(templates.env.globals, "club_enabled", True)
 
@@ -130,7 +137,7 @@ async def test_club_capacity_limit(async_client, db_session, auth_service, club_
     res = await async_client.post("/ui/operator/api/scan", json={"card_code": "C103"})
     data = res.json()
     assert data["success"] is False
-    assert "الأقصى لعربيات الجيم" in data["error"]
+    assert "الأقصى لسيارات الجيم" in data["error"]
 
     # nothing was created for the refused card, and it is still free
     db_session.expire_all()
@@ -316,7 +323,7 @@ async def test_entry_dashboard_shows_club_counter(async_client, db_session, auth
     await _setup_entry(db_session, auth_service, async_client)
     html = (await async_client.get("/ui/operator/dashboard")).text
     assert 'id="pe-club-active"' in html and 'id="entry-club-pill"' in html
-    assert "عربيات الجيم" in html and "نادي" not in html.replace("جراج الأوبرا", "")
+    assert "سيارات الجيم" in html and "نادي" not in html.replace("جراج الأوبرا", "")
 
 
 @pytest.mark.asyncio
@@ -459,7 +466,7 @@ async def test_admin_card_type_conflict_while_inside(async_client, db_session, a
     await _admin(db_session, auth_service, async_client)
     res = await async_client.patch("/api/v1/cards/A002/type", json={"card_type": "CLUB"})
     assert res.status_code == 409
-    assert "مينفعش" in res.json()["detail"]
+    assert "لا يمكن" in res.json()["detail"]
 
 
 @pytest.mark.asyncio
@@ -504,7 +511,7 @@ async def test_admin_cards_page_filters_by_type(async_client, db_session, auth_s
 
     html = (await async_client.get("/ui/admin/cards?card_type=CLUB")).text
     assert "CLUBX1" in html and "REGX1" not in html
-    assert "حد عربيات الجيم" in html
+    assert "حد سيارات الجيم" in html
 
     html = (await async_client.get("/ui/admin/cards?status=available")).text
     assert "CLUBX1" in html and "REGX1" in html
@@ -567,7 +574,7 @@ async def test_sessions_page_session_type_filter(async_client, db_session, auth_
 
 
 @pytest.mark.asyncio
-async def test_club_report_page_and_csv(async_client, db_session, auth_service):
+async def test_club_report_page_and_csv(club_reports_on, async_client, db_session, auth_service):
     admin = await _admin(db_session, auth_service, async_client)
     await _mixed_sessions(db_session, admin.id)
     await _card(db_session, "K9", "CLUB")  # club card with zero visits
@@ -584,13 +591,13 @@ async def test_club_report_page_and_csv(async_client, db_session, auth_service):
 
 
 @pytest.mark.asyncio
-async def test_club_report_lists_cars_inside(async_client, db_session, auth_service):
+async def test_club_report_lists_cars_inside(club_reports_on, async_client, db_session, auth_service):
     await _setup_entry(db_session, auth_service, async_client)
     await _card(db_session, "K7", "CLUB")
     assert (await async_client.post("/ui/operator/api/scan", json={"card_code": "K7"})).json()["success"]
     await _admin(db_session, auth_service, async_client)
     html = (await async_client.get("/ui/admin/reports/club")).text
-    assert "K7" in html and "عربيات الجيم داخل الجراج الآن" in html
+    assert "K7" in html and "سيارات الجيم داخل الجراج الآن" in html
 
 
 @pytest.mark.asyncio
@@ -681,7 +688,7 @@ async def test_session_type_filter_on_admin_sessions_page(db_session, async_clie
 
 
 @pytest.mark.asyncio
-async def test_club_report_page_and_csv(db_session, async_client, auth_service):
+async def test_club_report_page_and_csv(club_reports_on, db_session, async_client, auth_service):
     await _mixed_day(db_session, auth_service, async_client)
     await _card(db_session, "UNUSED", "CLUB")  # club card with 0 visits must still be listed
     await _admin(db_session, auth_service, async_client)
@@ -800,3 +807,19 @@ async def test_sidebar_groups_open_on_active_child(db_session, async_client, aut
     assert "open" not in html[i - 40:i]
     for label in ("المشتركين", "أسعار الاشتراكات", "تقرير الاشتراكات", "تقرير أعضاء الجيم", "تقرير الإيرادات"):
         assert label in html
+
+
+
+@pytest.mark.asyncio
+async def test_club_hidden_when_disabled(async_client, db_session, auth_service, monkeypatch):
+    """CLUB_ENABLED=false (Opera): no gym report pages, no gym option when adding cards or filtering."""
+    from main import templates
+    monkeypatch.setitem(templates.env.globals, "club_enabled", False)
+    monkeypatch.setattr(get_settings(), "CLUB_ENABLED", False)
+    from tests.integration.test_ui_admin_routes import setup_admin
+    await setup_admin(db_session, auth_service, async_client)
+
+    assert (await async_client.get("/ui/admin/reports/club")).status_code == 404
+    assert (await async_client.get("/api/v1/admin/reports/club/export/csv?type=per_day")).status_code == 404
+    assert 'id="new-cards-club"' not in (await async_client.get("/ui/admin/cards")).text
+    assert 'value="CLUB"' not in (await async_client.get("/ui/admin/sessions")).text

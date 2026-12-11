@@ -109,8 +109,8 @@
 
   {% if not ov.token_configured %}
   <div class="cm-banner cm-banner-warn">
-    مفتاح الربط <span class="cm-mono">EDGE_API_TOKEN</span> لسه مش مضبوط على السيرفر، فجهاز الجراج مش هيقدر يتصل.
-    الإعدادات بتتحفظ عادي، والكاميرات هتشتغل أول ما المفتاح يتضبط.
+    مفتاح الربط <span class="cm-mono">EDGE_API_TOKEN</span> غير مضبوط على الخادم بعد، لذا لن يتمكن جهاز الجراج من الاتصال.
+    تُحفظ الإعدادات بشكل طبيعي، وستعمل الكاميرات فور ضبط المفتاح.
   </div>
   {% endif %}
 
@@ -119,7 +119,7 @@
     <div>
       <h2 class="cm-h2">نظام الكاميرات</h2>
       <div class="cm-muted" id="cm-master-text" style="margin-top:4px">
-        {% if sys.master_enabled %}شغال: البوابات المفعّلة بتصوّر العربيات تلقائياً.{% else %}متوقف: مفيش أي تصوير، والبوابات شغالة عادي بالكروت.{% endif %}
+        {% if sys.master_enabled %}مُفعّل: البوابات المفعّلة تصوّر السيارات تلقائياً.{% else %}متوقف: لا يوجد تصوير، والبوابات تعمل بالكروت بشكل طبيعي.{% endif %}
       </div>
     </div>
     <label class="cm-switch cm-switch-lg" title="تشغيل/إيقاف كل الكاميرات">
@@ -189,7 +189,7 @@
       </div>
       <div class="cm-test-line" data-role="test-line">
         {% if c.last_test_status == 'SUCCESS' %}<span class="cm-ok">آخر اختبار ناجح{% if c.last_test_plate %} · اللوحة: {{ c.last_test_plate }}{% endif %}{% if c.last_test_ms %} · {{ c.last_test_ms|int }}ms{% endif %}</span>
-        {% elif c.last_test_status == 'NO_PLATE' %}<span class="cm-warn">الصورة اتلقطت بس اللوحة ما اتقرتش</span>
+        {% elif c.last_test_status == 'NO_PLATE' %}<span class="cm-warn">التُقطت الصورة لكن لم تُقرأ اللوحة</span>
         {% elif c.last_test_status in ('ERROR', 'TIMEOUT') %}<span class="cm-err">فشل آخر اختبار: {{ c.last_test_error or '—' }}</span>
         {% endif %}
       </div>
@@ -214,7 +214,7 @@
           <label>رابط صورة الكاميرا (Snapshot URL)</label>
           <input class="cm-input cm-mono" name="snapshot_url" value="{{ c.snapshot_url or '' }}" maxlength="500"
             placeholder="http://192.168.1.100/ISAPI/Streaming/channels/101/picture">
-          <div class="cm-hint">الرابط على شبكة الجراج الداخلية. جهاز الجراج هو اللي بيفتحه، مش السيرفر.</div>
+          <div class="cm-hint">الرابط على شبكة الجراج الداخلية. جهاز الجراج هو الذي يفتحه، وليس الخادم.</div>
         </div>
         <div class="cm-2">
           <div class="cm-field">
@@ -233,7 +233,7 @@
         <div class="cm-field">
           <label>كلمة السر</label>
           <input class="cm-input cm-mono" type="password" name="password" maxlength="200" autocomplete="new-password"
-            placeholder="{{ '•••••••• (محفوظة، سيبها فاضية عشان متتغيرش)' if c.password else 'بدون كلمة سر' }}">
+            placeholder="{{ '•••••••• (محفوظة، اتركها فارغة لعدم تغييرها)' if c.password else 'بدون كلمة سر' }}">
           {% if c.password %}
           <label class="cm-hint" style="display:flex;gap:6px;align-items:center;margin-top:6px">
             <input type="checkbox" name="clear_password"> مسح كلمة السر المحفوظة
@@ -269,13 +269,13 @@
       <div class="cm-field">
         <label>مهلة الالتقاط (بالثواني)</label>
         <input class="cm-input" type="number" name="capture_timeout_s" min="1" max="15" step="0.5" value="{{ sys.capture_timeout_s }}">
-        <div class="cm-hint">لو الكاميرا ما ردتش في الوقت ده، العامل بيكمل عادي ويكتب اللوحة بإيده.</div>
+        <div class="cm-hint">إذا لم تستجب الكاميرا خلال هذا الوقت، يتابع العامل بشكل طبيعي ويكتب اللوحة يدوياً.</div>
       </div>
       <div class="cm-field">
         <label class="cm-switch">
           <input type="checkbox" name="save_exit_snapshot" {% if sys.save_exit_snapshot %}checked{% endif %}>
           <span class="cm-track"></span>
-          <span class="cm-muted">حفظ صورة العربية عند الخروج</span>
+          <span class="cm-muted">حفظ صورة السيارة عند الخروج</span>
         </label>
       </div>
       <div><button type="submit" class="cm-btn cm-btn-save"><span class="cm-spin"></span><span>حفظ الإعدادات</span></button></div>
@@ -287,10 +287,10 @@
     <details>
       <summary>طريقة ربط جهاز الجراج (مرة واحدة)</summary>
       <ol>
-        <li>على السيرفر، ضيف في <code>.env</code> سطر <code>EDGE_API_TOKEN=</code> ومعاه مفتاح عشوائي (32 حرف أو أكتر)، وبعدها أعد تشغيل الخدمة.</li>
+        <li>على الخادم، أضف في <code>.env</code> سطر <code>EDGE_API_TOKEN=</code> ومعه مفتاح عشوائي (32 حرفاً أو أكثر)، ثم أعد تشغيل الخدمة.</li>
         <li>على كمبيوتر الجراج: انسخ فولدر <code>edge_agent/</code> وثبّت <code>pip install -r edge_agent/requirements.txt</code>.</li>
-        <li>اعمل <code>edge_agent/.env</code> فيه <code>EDGE_SERVER_URL=wss://{{ request.url.hostname }}/ws/edge</code> و<code>EDGE_API_TOKEN</code> بنفس المفتاح.</li>
-        <li>شغّل <code>python -m edge_agent.agent</code> كخدمة. روابط الكاميرات وبيانات دخولها بتوصل للجهاز من الصفحة دي على طول.</li>
+        <li>أنشئ <code>edge_agent/.env</code> وفيه <code>EDGE_SERVER_URL=wss://{{ request.url.hostname }}/ws/edge</code> و<code>EDGE_API_TOKEN</code> بنفس المفتاح.</li>
+        <li>شغّل <code>python -m edge_agent.agent</code> كخدمة. تصل روابط الكاميرات وبيانات دخولها إلى الجهاز من هذه الصفحة مباشرة.</li>
         <li>اضبط رابط كل كاميرا، واضغط «اختبار الالتقاط»، ولما الصورة تظهر شغّل الكاميرا وبعدها شغّل نظام الكاميرات.</li>
       </ol>
     </details>

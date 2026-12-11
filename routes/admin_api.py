@@ -585,6 +585,9 @@ async def export_club_report_csv(
     end_date: date | None = Query(None),
     db: AsyncSession = Depends(get_db),
 ):
+    from config import get_settings
+    if not get_settings().CLUB_ENABLED:
+        raise HTTPException(status_code=404, detail="Not found")
     today = cairo_now().date()
     s_date = start_date or today
     e_date = end_date or today

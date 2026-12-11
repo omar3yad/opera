@@ -1,6 +1,6 @@
 {% extends "admin/base_admin.html" %}
 
-{% block title %}تفاصيل الشيفت #{{ shift.id | to_arabic_indic }} — garage4u{% endblock %}
+{% block title %}تفاصيل الوردية #{{ shift.id | to_arabic_indic }} — garage4u{% endblock %}
 
 {% block content %}
 <div class="space-y-6">
@@ -11,9 +11,9 @@
         <svg class="w-4 h-4 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"></path>
         </svg>
-        <span>العودة إلى الشيفتات</span>
+        <span>العودة إلى الورديةات</span>
       </a>
-      <h1 class="text-xl font-bold text-white">تفاصيل الشيفت #{{ shift.id | to_arabic_indic }}</h1>
+      <h1 class="text-xl font-bold text-white">تفاصيل الوردية #{{ shift.id | to_arabic_indic }}</h1>
     </div>
 
     <div class="flex items-center gap-3 flex-wrap">
@@ -80,18 +80,18 @@
     <h2 class="text-base font-bold text-white mb-4">الملخص المالي والإحصائي</h2>
     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 text-center">
       <div class="bg-gray-900/50 p-3 rounded-lg border border-gray-700/40">
-        <p class="text-xs text-gray-400">إجمالي عمليات الشيفت</p>
+        <p class="text-xs text-gray-400">إجمالي عمليات الوردية</p>
         <p class="text-lg font-bold text-white mt-1">{{ summary.total_sessions | to_arabic_indic }}</p>
       </div>
       <div class="bg-gray-900/50 p-3 rounded-lg border border-gray-700/40">
         <p class="text-xs text-gray-400">عمليات مكتملة (خروج)</p>
         <p class="text-lg font-bold text-emerald-400 mt-1">{{ summary.completed_sessions | to_arabic_indic }}</p>
       </div>
-      <div class="bg-gray-900/50 p-3 rounded-lg border border-amber-500/40" title="السيارات بالساعة اللي خرجت في الشيفت (من غير المشتركين)">
+      <div class="bg-gray-900/50 p-3 rounded-lg border border-amber-500/40" title="السيارات بالساعة التي خرجت في الوردية (دون المشتركين)">
         <p class="text-xs text-gray-400">إجمالي كروت الانتظار</p>
         <p class="text-lg font-bold text-amber-400 mt-1">{{ summary.regular_sessions | to_arabic_indic }}</p>
       </div>
-      <div class="bg-gray-900/50 p-3 rounded-lg border border-purple-500/40" title="سيارات المشتركين اللي خرجت في الشيفت">
+      <div class="bg-gray-900/50 p-3 rounded-lg border border-purple-500/40" title="سيارات المشتركين التي خرجت في الوردية">
         <p class="text-xs text-gray-400">إجمالي كروت الاشتراكات</p>
         <p class="text-lg font-bold text-purple-400 mt-1">{{ summary.subscriber_sessions | to_arabic_indic }}</p>
       </div>
@@ -142,7 +142,7 @@
   <!-- Sessions List Table -->
   <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl shadow overflow-hidden">
     <div class="p-4 border-b border-gray-700 flex items-center justify-between">
-      <h2 class="font-bold text-white text-base">سجل حركات الشيفت (دخول وخروج)</h2>
+      <h2 class="font-bold text-white text-base">سجل حركات الوردية (دخول وخروج)</h2>
       <span class="text-xs text-gray-400">إجمالي سجلات الجدول: {{ total_sessions | to_arabic_indic }}</span>
     </div>
     <div class="overflow-x-auto">
@@ -181,7 +181,7 @@
           </tr>
           {% else %}
           <tr>
-            <td colspan="9" class="p-6 text-center text-gray-400">لا توجد حركات مسجلة لهذا الشيفت</td>
+            <td colspan="9" class="p-6 text-center text-gray-400">لا توجد حركات مسجلة لهذه الوردية</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -234,7 +234,7 @@
       </div>
       <div>
         <label class="block text-xs font-medium text-gray-300 mb-1">سبب الإغلاق الإداري / ملاحظات</label>
-        <textarea id="admin-note-input" rows="3" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-red-500" placeholder="أدخل سبب إغلاق الشيفت إدارياً..."></textarea>
+        <textarea id="admin-note-input" rows="3" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-red-500" placeholder="أدخل سبب إغلاق الوردية إدارياً..."></textarea>
       </div>
       <div class="flex items-center justify-end gap-3 pt-2">
         <button type="button" id="cancel-modal-btn" class="bg-gray-800 hover:bg-gray-700 text-gray-300 px-4 py-2 rounded-lg text-sm transition">إلغاء</button>
@@ -284,7 +284,7 @@
 
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.detail || 'فشل إغلاق الشيفت');
+          throw new Error(errData.detail || 'فشل إغلاق الوردية');
         }
 
         window.location.reload();

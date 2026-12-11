@@ -623,7 +623,7 @@
                 </form>
                 {% if club_enabled %}
                 <div id="pe-clubline" class="pe-clubline{% if club_status and club_status.active >= club_status.limit %} pe-full{% endif %}">
-                    <span>عربيات الجيم جوه:</span>
+                    <span>سيارات الجيم بالداخل:</span>
                     <b id="pe-club-active" class="font-digital">{{ club_status.active if club_status else 0 }}</b>
                     <span>/</span>
                     <b id="pe-club-limit" class="font-digital">{{ club_status.limit if club_status else 0 }}</b>
@@ -648,7 +648,7 @@
                         <span id="pe-expired-name">—</span>
                         — <span id="pe-expired-plan">—</span>
                     </p>
-                    <p class="pe-muted">الاشتراك ده خلص. ممكن تدخّله كزائر عادي (هيدفع عند الخروج).</p>
+                    <p class="pe-muted">انتهى هذا الاشتراك. يمكنك إدخاله كزائر عادي (يدفع عند الخروج).</p>
                 </div>
                 <div class="pe-row">
                     <button type="button" onclick="confirmRegularEntry()" class="pe-btn pe-btn-warn">دخول كزائر عادي</button>
@@ -681,7 +681,7 @@
                 <div id="entry-club-pill" class="hidden pe-club">
                     <div><b>عضو جيم</b> <span class="pe-badge-club">مجاني</span></div>
                 </div>
-                <label class="pe-label" for="plate-manual-input">رقم العربية (اختياري)</label>
+                <label class="pe-label" for="plate-manual-input">رقم السيارة (اختياري)</label>
                 <div class="pe-row">
                     <input id="plate-manual-input" type="text" autocomplete="off" placeholder="مثال: ص ب ع 1234"
                         onfocus="stopAutoReset()"
@@ -689,8 +689,8 @@
                         class="pe-input pe-input-sm">
                     <button type="button" class="pe-btn pe-btn-ghost" onclick="saveManualPlate(document.getElementById('plate-manual-input').value)">حفظ</button>
                 </div>
-                <div id="pe-plate-saved" class="hidden pe-ok">تم حفظ رقم العربية</div>
-                <button type="button" onclick="resetCustomerDisplay()" class="pe-btn pe-btn-next">الكارت اللي بعده</button>
+                <div id="pe-plate-saved" class="hidden pe-ok">تم حفظ رقم السيارة</div>
+                <button type="button" onclick="resetCustomerDisplay()" class="pe-btn pe-btn-next">الكارت التالي</button>
             </div>
         </div>
 
@@ -703,10 +703,10 @@
                     <span id="pe-cam-badge" class="pe-cam-badge">جاهزة</span>
                 </div>
                 <div class="pe-cam-frame">
-                    <img id="entry-capture-img" class="hidden" alt="صورة العربية عند الدخول">
+                    <img id="entry-capture-img" class="hidden" alt="صورة السيارة عند الدخول">
                     <div id="camera-standby-view" class="pe-cam-idle">
                         <svg width="42" height="42" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
-                        <span>الصورة هتظهر هنا بعد مسح الكارت</span>
+                        <span>ستظهر الصورة هنا بعد مسح الكارت</span>
                     </div>
                 </div>
                 <div class="pe-cam-plate">
@@ -799,7 +799,7 @@
                             </div>
                             <div id="exit-gym-note" class="hidden"
                                 style="margin-top:10px; background:#042f2e; border:2px solid #14b8a6; border-radius:12px; padding:8px 18px; color:#99f6e4; font-size:18px; font-weight:900;">
-                                عضو جيم — الخروج مجاني، مفيش حساب
+                                عضو جيم — الخروج مجاني، دون حساب
                             </div>
                         </div>
 
@@ -955,7 +955,7 @@
                     <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"
                         style="width: 8px; height: 8px; background-color: #34d399;"></span>
                     <h3 class="font-black text-sm sm:text-base text-white">
-                        {% if user.gate_number == 1 %}آخر العربيات اللي دخلت في الوردية{% else %}سجل العمليات
+                        {% if user.gate_number == 1 %}آخر السيارات التي دخلت في الوردية{% else %}سجل العمليات
                         الأحدث بالوردية{% endif %}
                     </h3>
                 </div>
@@ -975,7 +975,7 @@
                             <th class="py-2 px-3">النوع</th>
                             <th class="py-2 px-3">وقت الدخول</th>
                             {% if user.gate_number == 1 %}
-                            <th class="py-2 px-3">رقم العربية</th>
+                            <th class="py-2 px-3">رقم السيارة</th>
                             <th class="py-2 px-3">الحالة</th>
                             {% else %}
                             <th class="py-2 px-3">وقت الخروج</th>

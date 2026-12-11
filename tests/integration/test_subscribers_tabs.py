@@ -86,7 +86,7 @@ async def test_subscribers_page_tabs_and_actions(db_session: AsyncSession, auth_
     res = await async_client.get("/ui/admin/subscribers?status=expiring")
     assert res.status_code == 200
     html = res.text
-    assert "هيخلص خلال أسبوع" in html and 'aria-current="page"' in html
+    assert "ينتهي خلال أسبوع" in html and 'aria-current="page"' in html
     assert "مشترك expiring" in html and "مشترك active" not in html
     assert 'class="sub-checkbox' in html            # bulk renew lives here now
     assert 'id="batchRenewModal"' in html

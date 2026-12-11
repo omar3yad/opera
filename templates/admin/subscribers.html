@@ -58,7 +58,7 @@
         <div>
             <h1 class="text-2xl font-bold text-white">{{ t("subscriptions.subscriber.title") if t is defined else
                 "المشتركين" }}</h1>
-            <p class="text-sm text-gray-400 mt-1">كل مشترك وحالة اشتراكه. من هنا تضيف مشترك، أو تجدد لواحد أو لمجموعة مرة واحدة.</p>
+            <p class="text-sm text-gray-400 mt-1">جميع المشتركين وحالة اشتراكاتهم. من هنا يمكنك إضافة مشترك، أو التجديد لمشترك واحد أو لمجموعة دفعة واحدة.</p>
         </div>
         <div class="flex items-center gap-3">
             {% if not is_clerk %}
@@ -86,14 +86,14 @@
     {% if my_today %}
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
         <div style="background:linear-gradient(135deg,#0f766e,#14b8a6);border-radius:16px;padding:16px 18px;color:#fff">
-            <div style="font-size:13px;opacity:.9;font-weight:600">اشتراكات جددتها النهارده</div>
+            <div style="font-size:13px;opacity:.9;font-weight:600">الاشتراكات التي جددتها اليوم</div>
             <div style="font-size:32px;font-weight:800;line-height:1.2;margin-top:4px">{{ my_today.count }}</div>
             <div style="font-size:12px;opacity:.8">{{ my_today.date.strftime('%d/%m/%Y') }}</div>
         </div>
         <div style="background:#111827;border:1px solid #1f2937;border-radius:16px;padding:16px 18px;color:#fff">
-            <div style="font-size:13px;color:#9ca3af;font-weight:600">إجمالي اللي استلمته النهارده</div>
+            <div style="font-size:13px;color:#9ca3af;font-weight:600">إجمالي ما استلمته اليوم</div>
             <div style="font-size:32px;font-weight:800;line-height:1.2;margin-top:4px;color:#5eead4">{{ my_today.total_piastres | format_egp }} <span style="font-size:15px;color:#9ca3af">ج.م</span></div>
-            <div style="font-size:12px;color:#6b7280">فلوس التجديدات اللي اتسجلت باسمك</div>
+            <div style="font-size:12px;color:#6b7280">مبالغ التجديدات المسجلة باسمك</div>
         </div>
     </div>
     {% endif %}
@@ -101,7 +101,7 @@
     {% set tabs = [
         ('', 'الكل', tab_counts.all, ''),
         ('active', 'جاري', tab_counts.active, ''),
-        ('expiring', 'هيخلص خلال أسبوع', tab_counts.expiring, 'warn'),
+        ('expiring', 'ينتهي خلال أسبوع', tab_counts.expiring, 'warn'),
         ('expired', 'منتهي', tab_counts.expired, 'bad'),
         ('no_subscription', 'بدون اشتراك', tab_counts.no_subscription, ''),
         ('cancelled', 'ملغي', tab_counts.cancelled, ''),
@@ -116,9 +116,9 @@
             {% endfor %}
         </nav>
         {% if tab == 'expiring' %}
-        <p class="sb-hint">دول اللي اشتراكهم بيخلص في خلال 7 أيام ولسه ما جددوش. علّم عليهم وجدد لهم مرة واحدة من الشريط اللي هيظهر تحت.</p>
+        <p class="sb-hint">مشتركون ينتهي اشتراكهم خلال 7 أيام ولم يجددوا بعد. حدّدهم وجدّد لهم دفعة واحدة من الشريط الذي يظهر بالأسفل.</p>
         {% elif tab == 'expired' %}
-        <p class="sb-hint">اشتراكهم خلص. لو دفعوا، علّم عليهم واضغط «تجديد المحددين».</p>
+        <p class="sb-hint">انتهى اشتراكهم. إذا دفعوا، حدّدهم واضغط «تجديد المحددين».</p>
         {% endif %}
     </div>
 
@@ -154,10 +154,10 @@
             </div>
         </form>
         {% if not is_clerk %}
-        <label class="sb-scanbox" title="بيحدد المشترك ده للتجديد الجماعي من غير ما تدوّر عليه">
+        <label class="sb-scanbox" title="يحدد هذا المشترك للتجديد الجماعي دون الحاجة للبحث عنه">
             <svg class="w-5 h-5 text-indigo-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg>
             <input type="text" id="quickScanInput" autocomplete="off"
-                placeholder="امسح كارت المشترك هنا عشان يتعلّم عليه للتجديد الجماعي (Enter)">
+                placeholder="امسح كارت المشترك هنا لتحديده للتجديد الجماعي (Enter)">
         </label>
         {% endif %}
     </div>
@@ -188,7 +188,7 @@
                         <th class="w-12 text-center">
                             {% if not is_clerk %}
                             <input type="checkbox" id="selectAllSubs" class="sb-cb" onchange="onMasterToggle(this)"
-                                title="تحديد كل اللي في الصفحة دي للتجديد">
+                                title="تحديد كل مشتركي هذه الصفحة للتجديد">
                             {% endif %}
                         </th>
                         <th>الاسم الكامل / الشركة</th>
@@ -390,12 +390,12 @@
         const txt = document.getElementById('selectAllBarText');
         const btn = document.getElementById('selectAllBarBtn');
         if (state === 'page' && SB_TOTAL > onPage) {
-            txt.textContent = `اتحدد ${onPage} اللي في الصفحة دي.`;
-            btn.textContent = `تحديد كل الـ ${SB_TOTAL} مشترك في النتايج`;
+            txt.textContent = `تم تحديد ${onPage} في هذه الصفحة.`;
+            btn.textContent = `تحديد جميع النتائج (${SB_TOTAL} مشترك)`;
             btn.style.display = '';
             bar.style.display = 'flex';
         } else if (state === 'all') {
-            txt.textContent = `اتحدد كل اللي في النتايج: ${selectedSubs.size} اشتراك (الملغي واللي من غير اشتراك مش بيتحددوا).`;
+            txt.textContent = `تم تحديد جميع النتائج: ${selectedSubs.size} اشتراك (لا يُحدَّد الملغي ومن ليس له اشتراك).`;
             btn.style.display = 'none';
             bar.style.display = 'flex';
         } else {
@@ -406,7 +406,7 @@
     async function selectAllMatching() {
         const btn = document.getElementById('selectAllBarBtn');
         btn.disabled = true;
-        btn.textContent = 'جاري التحديد...';
+        btn.textContent = 'جارٍ التحديد...';
         const params = new URLSearchParams(window.location.search);
         params.delete('page'); params.delete('size');
         try {
@@ -418,7 +418,7 @@
             syncCheckboxStates();
             renderSelectAllBar('all');
         } catch (e) {
-            showToast('❌ تعذر تحديد الكل، حاول تاني', true);
+            showToast('❌ تعذر تحديد الكل، حاول مرة أخرى', true);
             renderSelectAllBar('page');
         } finally {
             btn.disabled = false;

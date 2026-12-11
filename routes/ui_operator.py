@@ -853,7 +853,7 @@ async def api_operator_scan(
     shift = await shift_service.get_active_shift(current_user.id)
     if not shift:
         return JSONResponse(
-            {"success": False, "error": "لا يوجد شيفت مفتوح حالياً. يرجى بدء الشيفت أولاً للتمكن من تسجيل العمليات."},
+            {"success": False, "error": "لا توجد وردية مفتوحة حالياً. يرجى بدء الوردية أولاً للتمكن من تسجيل العمليات."},
             status_code=400,
         )
 

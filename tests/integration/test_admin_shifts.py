@@ -316,7 +316,7 @@ async def test_export_shifts_xlsx(
     assert res.status_code == 200
     assert "spreadsheetml" in res.headers["content-type"]
     wb = openpyxl.load_workbook(io.BytesIO(res.content))
-    ws = wb["الشيفتات"]
+    ws = wb["الورديات"]
     rows = [r for r in ws.iter_rows(values_only=True) if r[1] == closed.id]
     assert len(rows) == 1
     row = rows[0]
