@@ -23,9 +23,29 @@
 
         <div class="flex-1"></div>
 
+        <!-- Total money for ALL filtered subscriptions (not just this page) -->
+        <div class="flex items-center gap-3 bg-emerald-950/40 border border-emerald-600/40 rounded-xl px-4 py-2"
+            title="مجموع المبالغ لكل الاشتراكات المطابقة للفلتر (كل الصفحات)">
+            <div class="w-9 h-9 rounded-lg bg-emerald-600/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <rect x="2" y="6" width="20" height="12" rx="2" />
+                    <circle cx="12" cy="12" r="2.5" />
+                </svg>
+            </div>
+            <div class="leading-tight">
+                <div class="text-[11px] text-emerald-300/80">إجمالي المبالغ</div>
+                <div class="text-xl font-extrabold text-emerald-400 font-mono">{{ total_amount_piastres | format_egp }}
+                    <span class="text-xs font-semibold text-emerald-300/80">ج.م</span></div>
+            </div>
+            <div class="h-8 w-px bg-emerald-700/40"></div>
+            <div class="leading-tight text-center">
+                <div class="text-[11px] text-gray-400">عدد الاشتراكات</div>
+                <div class="text-lg font-bold text-white font-mono">{{ total | to_arabic_indic }}</div>
+            </div>
+        </div>
+
         <!-- Right Quick Stats & Page Size -->
         <div class="flex items-center gap-3 text-xs text-gray-400">
-            <span>الإجمالي: <strong class="text-white font-mono font-bold">{{ total | to_arabic_indic }}</strong></span>
             <div class="h-4 w-px bg-gray-800"></div>
             <div class="flex items-center gap-1.5">
                 <span>عرض:</span>
@@ -40,7 +60,7 @@
             <div class="h-4 w-px bg-gray-800"></div>
             <!-- Export CSV Button -->
             <a id="exportCsvBtn"
-                href="/api/v1/subscriptions/export/csv?{% if status %}status={{ status }}&{% endif %}{% if plan_id %}plan_id={{ plan_id }}&{% endif %}{% if operator_id %}operator_id={{ operator_id }}&{% endif %}{% if card_code %}card_code={{ card_code }}&{% endif %}{% if month %}month={{ month }}&{% endif %}"
+                href="/api/v1/subscriptions/export/csv?{% if status %}status={{ status }}&{% endif %}{% if plan_id %}plan_id={{ plan_id }}&{% endif %}{% if operator_id %}operator_id={{ operator_id }}&{% endif %}{% if card_code %}card_code={{ card_code }}&{% endif %}{% if date_from %}date_from={{ date_from }}&{% endif %}{% if date_to %}date_to={{ date_to }}&{% endif %}"
                 class="inline-flex items-center gap-1.5 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/40 text-xs font-semibold px-2.5 py-1 rounded-lg transition"
                 title="تصدير النتائج المفلترة كملف CSV">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -68,12 +88,16 @@
                 </div>
             </div>
 
-            <!-- Month Filter -->
-            <div class="min-w-[145px] flex items-center gap-1.5 bg-gray-800 border border-gray-700 rounded-lg px-2.5 py-1">
-                <span class="text-gray-400 text-xs whitespace-nowrap">الشهر:</span>
-                <input type="month" name="month" value="{{ month }}" onchange="this.form.submit()"
-                    title="تصفية حسب شهر الاشتراك"
-                    class="border-none text-xs text-white focus:outline-none focus:ring-0 p-0 font-mono cursor-pointer w-full"
+            <!-- Payment-day filter (from / to), like the revenue report -->
+            <div class="flex items-center gap-1.5 bg-gray-800 border border-gray-700 rounded-lg px-2.5 py-1"
+                title="تصفية حسب يوم الدفع">
+                <span class="text-gray-400 text-xs whitespace-nowrap">من:</span>
+                <input type="date" name="date_from" value="{{ date_from }}" onchange="this.form.submit()"
+                    class="border-none text-xs text-white focus:outline-none focus:ring-0 p-0 font-mono cursor-pointer"
+                    style="background-color: #1c2634; color-scheme: dark;">
+                <span class="text-gray-400 text-xs whitespace-nowrap mr-1">إلى:</span>
+                <input type="date" name="date_to" value="{{ date_to }}" onchange="this.form.submit()"
+                    class="border-none text-xs text-white focus:outline-none focus:ring-0 p-0 font-mono cursor-pointer"
                     style="background-color: #1c2634; color-scheme: dark;">
             </div>
 
@@ -131,9 +155,9 @@
         <div class="flex items-center gap-2">
             <span>نتائج البحث: <strong class="text-white font-mono font-bold">{{ total | to_arabic_indic }}</strong>
                 اشتراك</span>
-            {% if month %}
+            {% if date_from or date_to %}
             <span class="inline-flex items-center gap-1 bg-indigo-950/60 text-indigo-300 border border-indigo-700/50 px-2 py-0.5 rounded text-[10px] font-mono">
-                📅 شهر: {{ month }}
+                📅 دفع {% if date_from %}من {{ date_from }}{% endif %} {% if date_to %}إلى {{ date_to }}{% endif %}
             </span>
             {% endif %}
         </div>
@@ -152,6 +176,7 @@
                         <th class="p-4">رقم اللوحة</th>
                         <th class="p-4">كود الكارت</th>
                         <th class="p-4">الباقة</th>
+                        <th class="p-4">النوع</th>
                         <th class="p-4">تاريخ البدء</th>
                         <th class="p-4">تاريخ الانتهاء</th>
                         <th class="p-4">المبلغ</th>
@@ -187,6 +212,13 @@
                             {% endif %}
                         </td>
                         <td class="p-4 font-medium">{{ item.plan.label if item.plan else "—" }}</td>
+                        <td class="p-4">
+                            {% if item.subscription.previous_subscription_id or (item.subscription.renewal_count or 0) > 0 %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-sky-900/50 text-sky-300 border border-sky-700/50 whitespace-nowrap">تجديد</span>
+                            {% else %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-violet-900/50 text-violet-300 border border-violet-700/50 whitespace-nowrap">اشتراك جديد</span>
+                            {% endif %}
+                        </td>
                         <td class="p-4 font-mono text-xs">{{ item.subscription.start_date | cairo_date }}</td>
                         <td class="p-4 font-mono text-xs">{{ item.subscription.end_date | cairo_date }}</td>
                         <td class="p-4 font-mono font-bold text-green-400"><span>{{
@@ -252,7 +284,7 @@
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="11" class="p-8 text-center text-gray-500">
+                        <td colspan="12" class="p-8 text-center text-gray-500">
                             لا توجد اشتراكات مسجلة مطابقة للشروط.
                         </td>
                     </tr>
@@ -265,7 +297,7 @@
         {% if total_pages > 1 %}
         <div class="p-4 border-t border-gray-800 flex items-center justify-between text-xs">
             {% if page > 1 %}
-            <a href="/ui/admin/reports/subscriptions?page={{ page - 1 }}&size={{ size }}{% if status %}&status={{ status }}{% endif %}{% if plan_id %}&plan_id={{ plan_id }}{% endif %}{% if operator_id %}&operator_id={{ operator_id }}{% endif %}{% if card_code %}&card_code={{ card_code }}{% endif %}{% if month %}&month={{ month }}{% endif %}"
+            <a href="/ui/admin/reports/subscriptions?page={{ page - 1 }}&size={{ size }}{% if status %}&status={{ status }}{% endif %}{% if plan_id %}&plan_id={{ plan_id }}{% endif %}{% if operator_id %}&operator_id={{ operator_id }}{% endif %}{% if card_code %}&card_code={{ card_code }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}"
                 class="bg-gray-800 hover:bg-gray-700 text-white px-3 py-1.5 rounded-lg transition">
                 السابق
             </a>
@@ -276,7 +308,7 @@
             <span class="text-gray-400">{{ page | to_arabic_indic }} / {{ total_pages | to_arabic_indic }}</span>
 
             {% if page < total_pages %} <a
-                href="/ui/admin/reports/subscriptions?page={{ page + 1 }}&size={{ size }}{% if status %}&status={{ status }}{% endif %}{% if plan_id %}&plan_id={{ plan_id }}{% endif %}{% if operator_id %}&operator_id={{ operator_id }}{% endif %}{% if card_code %}&card_code={{ card_code }}{% endif %}{% if month %}&month={{ month }}{% endif %}"
+                href="/ui/admin/reports/subscriptions?page={{ page + 1 }}&size={{ size }}{% if status %}&status={{ status }}{% endif %}{% if plan_id %}&plan_id={{ plan_id }}{% endif %}{% if operator_id %}&operator_id={{ operator_id }}{% endif %}{% if card_code %}&card_code={{ card_code }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}"
                 class="bg-gray-800 hover:bg-gray-700 text-white px-3 py-1.5 rounded-lg transition">
                 التالي
                 </a>

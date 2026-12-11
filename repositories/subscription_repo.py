@@ -198,7 +198,13 @@ class SubscriptionRepository:
         end_date: date | None = None,
         page: int = 1,
         size: int = 20,
-    ) -> tuple[list[Subscription], int]:
+        paid_from: date | None = None,
+        paid_to: date | None = None,
+        with_amount: bool = False,
+    ):
+        """Return (items, total), or (items, total, amount_piastres) when
+        with_amount=True — the amount is summed over ALL matching rows,
+        not just the current page."""
         query = select(Subscription)
         count_query = select(func.count()).select_from(Subscription)
         if status is not None:
@@ -225,6 +231,16 @@ class SubscriptionRepository:
         elif end_date is not None:
             query = query.where(Subscription.start_date <= end_date)
             count_query = count_query.where(Subscription.start_date <= end_date)
+        # Payment-day filter (Cairo days), same rule as the revenue report.
+        if paid_from is not None or paid_to is not None:
+            from utils.time import cairo_date_to_utc_start, cairo_date_to_utc_end
+            paid_col = func.coalesce(Subscription.paid_at, Subscription.created_at)
+            if paid_from is not None:
+                query = query.where(paid_col >= cairo_date_to_utc_start(paid_from))
+                count_query = count_query.where(paid_col >= cairo_date_to_utc_start(paid_from))
+            if paid_to is not None:
+                query = query.where(paid_col < cairo_date_to_utc_end(paid_to))
+                count_query = count_query.where(paid_col < cairo_date_to_utc_end(paid_to))
         if card_code and card_code.strip():
             code_pattern = f"%{card_code.strip()}%"
             card_subquery = (
@@ -237,9 +253,18 @@ class SubscriptionRepository:
         count_res = await self.db.execute(count_query)
         total = count_res.scalar_one()
 
+        amount = None
+        if with_amount:
+            amount_query = count_query.with_only_columns(
+                func.coalesce(func.sum(Subscription.amount_paid_piastres), 0)
+            )
+            amount = int((await self.db.execute(amount_query)).scalar_one() or 0)
+
         offset = (page - 1) * size
         query = query.order_by(Subscription.created_at.desc()).offset(offset).limit(size)
         result = await self.db.execute(query)
+        if with_amount:
+            return list(result.scalars().all()), total, amount
         return list(result.scalars().all()), total
 
     async def get_for_export(
@@ -250,6 +275,8 @@ class SubscriptionRepository:
         collected_by: int | None = None,
         start_date: date | None = None,
         end_date: date | None = None,
+        paid_from: date | None = None,
+        paid_to: date | None = None,
     ) -> list[dict[str, Any]]:
         clauses = []
         params: dict[str, Any] = {}
@@ -273,6 +300,14 @@ class SubscriptionRepository:
         elif end_date is not None:
             clauses.append("s.start_date <= :end_date")
             params["end_date"] = end_date
+        if paid_from is not None or paid_to is not None:
+            from utils.time import cairo_date_to_utc_start, cairo_date_to_utc_end
+            if paid_from is not None:
+                clauses.append("COALESCE(s.paid_at, s.created_at) >= :paid_from_utc")
+                params["paid_from_utc"] = cairo_date_to_utc_start(paid_from)
+            if paid_to is not None:
+                clauses.append("COALESCE(s.paid_at, s.created_at) < :paid_to_utc")
+                params["paid_to_utc"] = cairo_date_to_utc_end(paid_to)
         if card_code and card_code.strip():
             clauses.append("c.card_code ILIKE :card_code")
             params["card_code"] = f"%{card_code.strip()}%"

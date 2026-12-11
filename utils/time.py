@@ -90,6 +90,28 @@ def parse_month_param(month_str: str | None) -> tuple[date, date] | None:
         return None
 
 
+def parse_day_range(
+    date_from: str | None, date_to: str | None, month: str | None = None
+) -> tuple[date | None, date | None]:
+    """Day range for report filters: 'YYYY-MM-DD' from/to (either may be empty).
+    An old-style 'YYYY-MM' month (bookmarks, old links) is used only when no
+    day is given. Invalid values are ignored; a reversed range is swapped."""
+    def _d(s: str | None) -> date | None:
+        try:
+            return date.fromisoformat(s.strip()) if s and s.strip() else None
+        except (ValueError, TypeError):
+            return None
+
+    d_from, d_to = _d(date_from), _d(date_to)
+    if d_from is None and d_to is None:
+        month_range = parse_month_param(month)
+        if month_range:
+            return month_range
+    if d_from and d_to and d_from > d_to:
+        d_from, d_to = d_to, d_from
+    return d_from, d_to
+
+
 __all__ = [
     "CAIRO_TZ",
     "cairo_now",
@@ -101,4 +123,5 @@ __all__ = [
     "cairo_date_str",
     "cairo_date_str_full",
     "parse_month_param",
+    "parse_day_range",
 ]

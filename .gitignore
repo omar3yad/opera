@@ -16,3 +16,15 @@ venv/
 media/
 "@ | Out-File -FilePath .gitignore -Encoding utf8
 edge_agent/.env
+
+# Backups & Database Dumps
+Backups-oldsystem/
+*.sql
+*.zip
+*.tsv
+*.xlsx
+*.csv
+
+# Media & Runtime Logs (إن لم تكن مضافة بالفعل)
+media/
+*.log

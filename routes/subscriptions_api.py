@@ -595,14 +595,16 @@ async def export_subscriptions_csv(
     operator_id: _OptStr = Query(None),
     card_code: _OptStr = Query(None),
     month: _OptStr = Query(None),
+    date_from: _OptStr = Query(None),
+    date_to: _OptStr = Query(None),
     current_user: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
+    from utils.time import parse_day_range
     parsed_plan_id = _parse_int(plan_id)
     parsed_status = _parse_subscription_status(status)
     parsed_operator_id = _parse_int(operator_id)
-    month_range = parse_month_param(month)
-    start_date, end_date = month_range if month_range else (None, None)
+    paid_from, paid_to = parse_day_range(date_from, date_to, month)
 
     sub_repo = SubscriptionRepository(db)
     rows = await sub_repo.get_for_export(
@@ -610,12 +612,15 @@ async def export_subscriptions_csv(
         plan_id=parsed_plan_id,
         card_code=card_code,
         collected_by=parsed_operator_id,
-        start_date=start_date,
-        end_date=end_date,
+        paid_from=paid_from,
+        paid_to=paid_to,
     )
 
     generator = generate_subscriptions_csv(rows)
-    m_slug = month.strip() if month and month.strip() else "all"
+    if paid_from or paid_to:
+        m_slug = f"{paid_from or 'start'}_to_{paid_to or 'now'}"
+    else:
+        m_slug = "all"
     today_str = date.today().isoformat()
     filename = f"subscriptions_{m_slug}_{today_str}.csv"
 

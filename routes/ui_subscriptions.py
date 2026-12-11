@@ -539,28 +539,33 @@ async def admin_subscriptions_page(
     operator_id: _OptStr = Query(None),
     card_code: _OptStr = Query(None),
     month: _OptStr = Query(None),
+    date_from: _OptStr = Query(None),
+    date_to: _OptStr = Query(None),
     page: int = Query(1, ge=1),
     size: int = Query(30, ge=1, le=500),
     current_user: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
+    from utils.time import parse_day_range
     parsed_plan_id = _parse_int(plan_id)
     parsed_status = _parse_subscription_status(status)
     parsed_operator_id = _parse_int(operator_id)
-    month_range = parse_month_param(month)
-    start_date, end_date = month_range if month_range else (None, None)
+    # Filter by payment day (from/to), like the revenue report. An old ?month=
+    # link still works: it becomes that month's first and last day.
+    paid_from, paid_to = parse_day_range(date_from, date_to, month)
 
     sub_repo = SubscriptionRepository(db)
     plan_repo = SubscriptionPlanRepository(db)
     subscriber_repo = SubscriberRepository(db)
 
-    subscriptions, total = await sub_repo.get_filtered(
+    subscriptions, total, total_amount = await sub_repo.get_filtered(
+        with_amount=True,
         status=parsed_status,
         plan_id=parsed_plan_id,
         card_code=card_code,
         collected_by=parsed_operator_id,
-        start_date=start_date,
-        end_date=end_date,
+        paid_from=paid_from,
+        paid_to=paid_to,
         page=page,
         size=size,
     )
@@ -618,6 +623,7 @@ async def admin_subscriptions_page(
             "user": current_user,
             "subscriptions": enriched_items,
             "total": total,
+            "total_amount_piastres": total_amount,
             "page": page,
             "size": size,
             "total_pages": total_pages,
@@ -627,7 +633,8 @@ async def admin_subscriptions_page(
             "card_code": card_code or "",
             "operators": operators,
             "operator_id": parsed_operator_id,
-            "month": month or "",
+            "date_from": paid_from.isoformat() if paid_from else "",
+            "date_to": paid_to.isoformat() if paid_to else "",
         },
     )
 

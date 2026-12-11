@@ -158,6 +158,44 @@ async def db_availability_middleware(request: Request, call_next):
             )
     return await call_next(request)
 
+# Sliding session: while a logged-in screen keeps talking to the server
+# (the operator dashboard polls every few seconds), re-issue the token so it
+# never expires mid-shift. It still expires after JWT_EXPIRE_HOURS of no activity.
+SESSION_REFRESH_AFTER_SECONDS = 30 * 60
+
+@app.middleware("http")
+async def sliding_session_middleware(request: Request, call_next):
+    response = await call_next(request)
+    try:
+        token = request.cookies.get("pgms_token")
+        if not token or not request.url.path.startswith("/ui/") or response.status_code >= 400:
+            return response
+        # Login / logout / end-shift set or clear the cookie themselves: leave those alone.
+        for name, value in response.raw_headers:
+            if name.lower() == b"set-cookie" and value.startswith(b"pgms_token="):
+                return response
+        from services.auth_service import AuthService, AuthenticationError
+        import time
+        auth_service = AuthService(settings)
+        try:
+            payload = auth_service.decode_token(token)
+        except AuthenticationError:
+            return response
+        if time.time() - payload.iat < SESSION_REFRESH_AFTER_SECONDS:
+            return response
+        new_token = auth_service.create_access_token(int(payload.sub), payload.role)
+        response.set_cookie(
+            key="pgms_token",
+            value=new_token,
+            max_age=settings.JWT_EXPIRE_HOURS * 3600,
+            httponly=True,
+            samesite="strict",
+            secure=settings.ENVIRONMENT in ("staging", "production"),
+        )
+    except Exception as e:
+        logger.error("Sliding session refresh failed: %s", str(e))
+    return response
+
 # Exception handlers
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException):
