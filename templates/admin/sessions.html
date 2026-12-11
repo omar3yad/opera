@@ -88,7 +88,7 @@
           <option value="">الكل</option>
           <option value="REGULAR" {% if filters.session_type=='REGULAR' %}selected{% endif %}>انتظار</option>
           <option value="SUBSCRIBER" {% if filters.session_type=='SUBSCRIBER' %}selected{% endif %}>مشترك</option>
-          <option value="CLUB" {% if filters.session_type=='CLUB' %}selected{% endif %}>عضو جيم</option>
+          {% if club_enabled %}<option value="CLUB" {% if filters.session_type=='CLUB' %}selected{% endif %}>عضو جيم</option>{% endif %}
         </select>
       </div>
 

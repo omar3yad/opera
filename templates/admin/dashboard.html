@@ -178,7 +178,7 @@
         <section class="dv-card">
           <div class="dv-tile-label">متوسط مدة الوقوف اليوم</div>
           <div class="dv-tile-val" id="tile-stay">—</div>
-          <div class="dv-tile-sub">للعربيات اللي خرجت اليوم</div>
+          <div class="dv-tile-sub">للسيارات التي خرجت اليوم</div>
         </section>
         <section class="dv-card">
           <div class="dv-tile-label">{{ t("admin.dashboard.open_shifts") }}</div>
@@ -207,14 +207,14 @@
         <div class="dv-card-head">
           <div>
             <h2 class="dv-card-title">الإشغال الحالي</h2>
-            <div class="dv-card-note">لحظي — بيتحدث كل دقيقة</div>
+            <div class="dv-card-note">لحظي — يُحدَّث كل دقيقة</div>
           </div>
         </div>
         <div id="meters"></div>
         <div style="margin-top:6px;padding-top:14px;border-top:1px solid rgba(75,85,99,.45)" id="card-mix">
           <div class="dv-card-head" style="margin-bottom:2px">
             <div>
-              <h3 class="dv-card-title" style="font-size:14px">أنواع العربيات الداخلة</h3>
+              <h3 class="dv-card-title" style="font-size:14px">أنواع السيارات الداخلة</h3>
               <div class="dv-card-note" id="mix-note"></div>
             </div>
             <button type="button" class="dv-link-btn" data-table-toggle aria-pressed="false">عرض كجدول</button>
@@ -232,7 +232,7 @@
         <div class="dv-card-head">
           <div>
             <h2 class="dv-card-title">حركة الدخول والخروج</h2>
-            <div class="dv-card-note">عدد العربيات يومياً</div>
+            <div class="dv-card-note">عدد السيارات يومياً</div>
           </div>
           <button type="button" class="dv-link-btn" data-table-toggle aria-pressed="false">عرض كجدول</button>
         </div>
@@ -276,7 +276,7 @@
             <h2 class="dv-card-title">الاشتراكات</h2>
             <div class="dv-card-note">نظرة سريعة وأقرب تواريخ الانتهاء</div>
           </div>
-          <a href="/ui/admin/subscribers?status=expiring" class="dv-link-btn" style="text-decoration:none">اللي هيخلصوا قريب</a>
+          <a href="/ui/admin/subscribers?status=expiring" class="dv-link-btn" style="text-decoration:none">تنتهي قريباً</a>
         </div>
         {% if sub_stats %}
         <div class="dv-statgrid">

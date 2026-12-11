@@ -632,9 +632,9 @@ async def admin_subscriber_renew_page(
     sub_service = SubscriptionService(db, sub_repo, SubscriptionPlanRepository(db), None, None)
     card_problem = await sub_service.renewal_blocker(target)
     if card_problem is None and card is not None and card.status in (CardStatus.LOST, CardStatus.DAMAGED):
-        card_problem = f"الكارت {card.card_code} مسجل {'مفقود' if card.status == CardStatus.LOST else 'تالف'}، اختار كارت تاني"
+        card_problem = f"الكارت {card.card_code} مسجل {'مفقود' if card.status == CardStatus.LOST else 'تالف'}، اختر كارتاً آخر"
     if card is None and card_problem is None:
-        card_problem = "مفيش كارت مربوط بالاشتراك ده، اختار كارت"
+        card_problem = "لا يوجد كارت مرتبط بهذا الاشتراك، اختر كارتاً"
 
     today = cairo_now().date()
     renew_start = target.end_date + timedelta(days=1) if target.end_date >= today else today
@@ -723,7 +723,7 @@ async def public_subscription_receipt(token: str, request: Request, db: AsyncSes
     sub = await SubscriptionRepository(db).get_by_id(sid) if sid else None
     if not sub:
         return HTMLResponse("<!DOCTYPE html><meta charset=utf-8><p dir=rtl style='font-family:sans-serif;text-align:center;margin-top:20vh'>"
-                            "اللينك ده مش صحيح.</p>", status_code=404)
+                            "هذا الرابط غير صحيح.</p>", status_code=404)
     ctx = await _invoice_context(db, sub)
     resp = request.app.state.templates.TemplateResponse(
         request, "admin/subscription_invoice.html", {**ctx, "user": None, "public": True})
@@ -750,10 +750,10 @@ def _date_presets(today: date) -> list[dict[str, str]]:
     week_start = today - timedelta(days=(today.weekday() + 2) % 7)  # week starts Saturday
     return [
         {"label": "اليوم", "from": today.isoformat(), "to": today.isoformat()},
-        {"label": "امبارح", "from": (today - timedelta(days=1)).isoformat(), "to": (today - timedelta(days=1)).isoformat()},
-        {"label": "الأسبوع ده", "from": week_start.isoformat(), "to": today.isoformat()},
-        {"label": "الشهر ده", "from": month_start.isoformat(), "to": today.isoformat()},
-        {"label": "الشهر اللي فات", "from": last_month_start.isoformat(), "to": last_month_end.isoformat()},
+        {"label": "أمس", "from": (today - timedelta(days=1)).isoformat(), "to": (today - timedelta(days=1)).isoformat()},
+        {"label": "هذا الأسبوع", "from": week_start.isoformat(), "to": today.isoformat()},
+        {"label": "هذا الشهر", "from": month_start.isoformat(), "to": today.isoformat()},
+        {"label": "الشهر الماضي", "from": last_month_start.isoformat(), "to": last_month_end.isoformat()},
     ]
 
 

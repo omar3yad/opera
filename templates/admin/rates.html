@@ -43,9 +43,9 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
         <h2 class="text-base font-bold text-white">سعة الجراج</h2>
-        <p class="text-sm text-gray-400 mt-1">عدد الأماكن في الجراج. نسبة الإشغال اللي بتظهر في شاشة الدخول والخروج محسوبة منه.</p>
+        <p class="text-sm text-gray-400 mt-1">عدد الأماكن في الجراج. تُحسب منه نسبة الإشغال التي تظهر في شاشتي الدخول والخروج.</p>
         <p class="text-sm text-gray-300 mt-2">
-          جوه الجراج دلوقتي: <b id="occ-inside" class="text-white">{{ occupancy.inside }}</b>
+          داخل الجراج الآن: <b id="occ-inside" class="text-white">{{ occupancy.inside }}</b>
           من <b id="occ-capacity" class="text-white">{{ occupancy.capacity }}</b>
           — الإشغال <b id="occ-pct" class="text-emerald-400">{{ occupancy.pct }}٪</b>
         </p>

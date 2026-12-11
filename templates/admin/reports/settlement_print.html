@@ -61,22 +61,22 @@
       اعتمدها: {{ names.get(s.settled_by, '—') }}<br>
       بتاريخ: {{ s.settled_at | cairo_datetime }}
       {% else %}
-      لسه ما اتسوّاش<br>
+      لم تتم التسوية بعد<br>
       نسخة مراجعة
       {% endif %}
     </div>
   </div>
 
   {% if not s %}
-  <div class="draft">نسخة مراجعة — أرقام السستم بس. اكتب رقم الدفتر والفرق بإيدك قدام كل اسم.</div>
+  <div class="draft">نسخة مراجعة — أرقام النظام فقط. اكتب رقم الدفتر والفرق يدوياً أمام كل اسم.</div>
   {% elif s.cancelled_at %}
   <div class="cancelled">
-    التسوية دي اتلغت — لغاها {{ names.get(s.cancelled_by, '—') }} يوم {{ s.cancelled_at | cairo_datetime }}. السبب: {{ s.cancel_reason }}
+    أُلغيت هذه التسوية — ألغاها {{ names.get(s.cancelled_by, '—') }} يوم {{ s.cancelled_at | cairo_datetime }}. السبب: {{ s.cancel_reason }}
   </div>
   {% endif %}
 
   <div class="boxes">
-    <div class="box"><small>السستم</small><strong class="num">{{ sheet.system_total | format_egp }}</strong> ج.م</div>
+    <div class="box"><small>النظام</small><strong class="num">{{ sheet.system_total | format_egp }}</strong> ج.م</div>
     <div class="box"><small>الدفتر</small>{% if sheet.book_total is not none %}<strong class="num">{{ sheet.book_total | format_egp }}</strong> ج.م{% else %}<strong>&nbsp;</strong>{% endif %}</div>
     <div class="box"><small>الفرق</small><strong>{% if s %}{{ diff(sheet.diff_total) }}{% else %}&nbsp;{% endif %}</strong></div>
   </div>
@@ -86,7 +86,7 @@
       <tr>
         <th>{{ meta.people_label }}</th>
         <th>{{ meta.items_label }}</th>
-        <th>السستم</th>
+        <th>النظام</th>
         <th>الدفتر</th>
         <th>الفرق</th>
         <th>ملاحظة</th>
@@ -107,7 +107,7 @@
         <td>{{ l.note }}</td>
       </tr>
       {% else %}
-      <tr><td colspan="6" style="text-align:center">مكانش فيه فلوس في الشهر ده.</td></tr>
+      <tr><td colspan="6" style="text-align:center">لم تكن هناك مبالغ في هذا الشهر.</td></tr>
       {% endfor %}
     </tbody>
     <tfoot>
@@ -135,14 +135,14 @@
     {% for l in sheet.rows if l.shifts %}
     <h3>{{ l.name }} — {{ l.shifts | length }} وردية — {{ l.system | format_egp }} ج.م</h3>
     <table>
-      <thead><tr><th>الوردية</th><th>البوابة</th><th>من</th><th>إلى</th><th>مبلغ السستم</th></tr></thead>
+      <thead><tr><th>الوردية</th><th>البوابة</th><th>من</th><th>إلى</th><th>مبلغ النظام</th></tr></thead>
       <tbody>
         {% for sh in l.shifts %}
         <tr>
           <td class="num">#{{ sh.id }}</td>
           <td class="num">{{ sh.gate_number }}</td>
           <td>{{ sh.started_at | cairo_datetime }}</td>
-          <td>{{ sh.ended_at | cairo_datetime if sh.ended_at else 'لسه مفتوحة' }}</td>
+          <td>{{ sh.ended_at | cairo_datetime if sh.ended_at else 'ما زالت مفتوحة' }}</td>
           <td class="num">{{ sh.total_piastres | format_egp }}</td>
         </tr>
         {% endfor %}

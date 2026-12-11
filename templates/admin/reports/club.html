@@ -8,7 +8,7 @@
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div>
       <h1 class="text-2xl font-bold text-white">تقرير أعضاء الجيم</h1>
-      <p class="text-sm text-gray-400 mt-1">دخول وخروج أعضاء الجيم (مجاني) — الحد الأقصى جوه الجراج {{ club_status.limit | to_arabic_indic }} عربية</p>
+      <p class="text-sm text-gray-400 mt-1">دخول وخروج أعضاء الجيم (مجاني) — الحد الأقصى داخل الجراج {{ club_status.limit | to_arabic_indic }} سيارة</p>
     </div>
   </div>
 
@@ -58,7 +58,7 @@
   <!-- Currently inside -->
   <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl shadow overflow-hidden">
     <div class="p-4 border-b border-gray-700">
-      <h2 class="text-base font-bold text-white">عربيات الجيم داخل الجراج الآن</h2>
+      <h2 class="text-base font-bold text-white">سيارات الجيم داخل الجراج الآن</h2>
     </div>
     <div class="overflow-x-auto">
       <table class="w-full text-right text-sm">
@@ -81,7 +81,7 @@
             <td class="p-3 text-gray-300">{{ r.minutes_so_far | format_duration }}</td>
           </tr>
           {% else %}
-          <tr><td colspan="5" class="p-4 text-center text-gray-400">مفيش عربيات جيم جوه الجراج دلوقتي</td></tr>
+          <tr><td colspan="5" class="p-4 text-center text-gray-400">لا توجد سيارات جيم داخل الجراج حالياً</td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -145,7 +145,7 @@
             <td class="p-3 text-gray-400 text-xs">{{ r.last_entry | format_datetime if r.last_entry else "—" }}</td>
           </tr>
           {% else %}
-          <tr><td colspan="4" class="p-4 text-center text-gray-400">لسه مفيش كروت جيم. حوّل كروت من "إدارة الكروت".</td></tr>
+          <tr><td colspan="4" class="p-4 text-center text-gray-400">لا توجد كروت جيم بعد. يمكنك تحويل كروت من "إدارة الكروت".</td></tr>
           {% endfor %}
         </tbody>
       </table>

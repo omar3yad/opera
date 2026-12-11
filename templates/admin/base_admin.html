@@ -191,7 +191,7 @@
         {% set is_clerk = user is defined and user and user.role.value == 'subscriptions' %}
         {% if not is_clerk %}
         {{ nav_link('/ui/admin/dashboard', t("admin.nav.dashboard", "لوحة التحكم"), 'dash', p == '/ui/admin/dashboard') }}
-        {{ nav_link('/ui/admin/shifts', t("admin.nav.shifts", "الشيفتات"), 'shifts', p.startswith('/ui/admin/shifts')) }}
+        {{ nav_link('/ui/admin/shifts', t("admin.nav.shifts", "الورديات"), 'shifts', p.startswith('/ui/admin/shifts')) }}
         {{ nav_link('/ui/admin/sessions', t("admin.nav.sessions", "دخول وخروج"), 'sessions', p.startswith('/ui/admin/sessions')) }}
 
         {% call nav_group('reports', t("admin.nav.reports", "التقارير"), 'reports', on_reports) %}

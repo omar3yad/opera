@@ -9,7 +9,7 @@
 {%- set next_sort = (key ~ '_asc') if is_desc else ('' if is_asc else key ~ '_desc') -%}
 <th class="px-4 py-3 whitespace-nowrap" aria-sort="{{ 'descending' if is_desc else ('ascending' if is_asc else 'none') }}">
     <a href="{{ url_with(sort=next_sort) }}"
-        title="{% if is_desc %}الأحدث الأول. دوس للأقدم الأول{% elif is_asc %}الأقدم الأول. دوس لإلغاء الترتيب{% else %}ترتيب حسب {{ label }}{% endif %}"
+        title="{% if is_desc %}الأحدث أولاً. اضغط لعرض الأقدم أولاً{% elif is_asc %}الأقدم أولاً. اضغط لإلغاء الترتيب{% else %}ترتيب حسب {{ label }}{% endif %}"
         class="inline-flex items-center gap-1.5 hover:text-white transition select-none {% if is_desc or is_asc %}text-indigo-300{% endif %}">
         <span>{{ label }}</span>
         <span class="inline-flex flex-col leading-none text-[9px]" aria-hidden="true">
@@ -24,7 +24,7 @@
 {% macro filter_chip(label, remove_url) -%}
 <span class="inline-flex items-center gap-1 bg-indigo-950/60 text-indigo-200 border border-indigo-700/50 pr-2 pl-1 py-0.5 rounded-full text-[11px]">
     {{ label }}
-    <a href="{{ remove_url }}" title="شيل الفلتر ده" aria-label="شيل الفلتر: {{ label }}"
+    <a href="{{ remove_url }}" title="إزالة هذا الفلتر" aria-label="إزالة الفلتر: {{ label }}"
         class="w-4 h-4 inline-flex items-center justify-center rounded-full text-indigo-300 hover:bg-indigo-700 hover:text-white">×</a>
 </span>
 {%- endmacro %}
@@ -52,7 +52,7 @@
             </div>
             <div>
                 <h1 class="text-sm font-bold text-white leading-tight">تقرير الاشتراكات</h1>
-                <p class="text-[11px] text-gray-400">كل اشتراك اتدفع: المبلغ، والفترة، والعامل اللي حصّل. التجديد والحذف بيتموا من صفحة <a href="/ui/admin/subscribers" class="text-indigo-400 hover:text-indigo-300 underline">المشتركين</a>.</p>
+                <p class="text-[11px] text-gray-400">كل اشتراك مدفوع: المبلغ والفترة والعامل الذي حصّله. يتم التجديد والحذف من صفحة <a href="/ui/admin/subscribers" class="text-indigo-400 hover:text-indigo-300 underline">المشتركين</a>.</p>
             </div>
         </div>
 
@@ -75,13 +75,13 @@
             <!-- New vs renewal: click to filter -->
             <div class="flex flex-col gap-1 text-[11px]">
                 <a href="{{ url_with(kind='' if kind == 'new' else 'new') }}"
-                    title="{{ 'شيل فلتر النوع' if kind == 'new' else 'اعرض الاشتراكات الجديدة بس' }}"
+                    title="{{ 'إزالة فلتر النوع' if kind == 'new' else 'عرض الاشتراكات الجديدة فقط' }}"
                     class="flex items-center justify-between gap-3 rounded px-1.5 py-0.5 hover:bg-violet-900/40 {% if kind == 'new' %}ring-1 ring-violet-500{% endif %}">
                     <span class="text-violet-300">● جديد <b class="font-mono text-white">{{ summary.new.count | format_thousands }}</b></span>
                     <span class="font-mono text-gray-300">{{ summary.new.amount | format_egp }} ج.م</span>
                 </a>
                 <a href="{{ url_with(kind='' if kind == 'renewal' else 'renewal') }}"
-                    title="{{ 'شيل فلتر النوع' if kind == 'renewal' else 'اعرض التجديدات بس' }}"
+                    title="{{ 'إزالة فلتر النوع' if kind == 'renewal' else 'عرض التجديدات فقط' }}"
                     class="flex items-center justify-between gap-3 rounded px-1.5 py-0.5 hover:bg-sky-900/40 {% if kind == 'renewal' %}ring-1 ring-sky-500{% endif %}">
                     <span class="text-sky-300">● تجديد <b class="font-mono text-white">{{ summary.renewal.count | format_thousands }}</b></span>
                     <span class="font-mono text-gray-300">{{ summary.renewal.amount | format_egp }} ج.م</span>
@@ -121,7 +121,7 @@
             {% for row in summary.plans %}
             {%- set on = plan_id == row.plan_id -%}
             <a href="{{ url_with(plan_id='' if on else row.plan_id) }}"
-                title="{{ 'شيل فلتر الباقة' if on else 'اعرض الباقة دي بس' }}"
+                title="{{ 'إزالة فلتر الباقة' if on else 'عرض هذه الباقة فقط' }}"
                 class="inline-flex items-center gap-2 text-xs rounded-lg px-2.5 py-1 border transition
                        {{ 'bg-indigo-600/30 border-indigo-500 text-white' if on else 'bg-gray-800/70 border-gray-700 text-gray-300 hover:border-gray-500' }}">
                 <span class="font-semibold">{{ row.label }}</span>
@@ -331,10 +331,10 @@
                     <tr>
                         <td colspan="12" class="p-10 text-center text-gray-500">
                             {% if has_filters %}
-                            مفيش اشتراكات مطابقة للبحث ده.
-                            <a href="/ui/admin/reports/subscriptions" class="text-indigo-400 hover:text-indigo-300 underline mr-1">اعرض الكل</a>
+                            لا توجد اشتراكات مطابقة لهذا البحث.
+                            <a href="/ui/admin/reports/subscriptions" class="text-indigo-400 hover:text-indigo-300 underline mr-1">عرض الكل</a>
                             {% else %}
-                            لسه مفيش اشتراكات مسجلة.
+                            لا توجد اشتراكات مسجلة بعد.
                             {% endif %}
                         </td>
                     </tr>

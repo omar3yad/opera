@@ -130,7 +130,7 @@ class SubscriptionService:
             ).limit(1)
         )
         if reserved.scalar() is not None:
-            raise CardNotAvailableError(f"الكارت رقم '{card.card_code}' محجوز لاشتراك تاني")
+            raise CardNotAvailableError(f"الكارت رقم '{card.card_code}' محجوز لاشتراك آخر")
 
         # Check subscriber existence
         sub_res = await self.db.execute(
@@ -156,7 +156,7 @@ class SubscriptionService:
             end_date = date(data.start_date.year, data.start_date.month, last_day_num)
 
         if end_date < data.start_date:
-            raise InvalidSubscriptionPeriodError("تاريخ النهاية لازم يكون بعد تاريخ البداية")
+            raise InvalidSubscriptionPeriodError("يجب أن يكون تاريخ النهاية بعد تاريخ البداية")
 
         status = SubscriptionStatus.ACTIVE if data.start_date <= today else SubscriptionStatus.PENDING
 
@@ -224,12 +224,12 @@ class SubscriptionService:
         latest = await self.subscription_repo.get_latest_for_subscriber(old_sub.subscriber_id)
         if latest is not None and latest.id != old_sub.id:
             if latest.status == SubscriptionStatus.PENDING:
-                return f"المشترك متجدد بالفعل لحد {latest.end_date:%Y/%m/%d}"
-            return "فيه اشتراك أحدث للمشترك ده، التجديد بيكون من آخر اشتراك"
+                return f"اشتراك المشترك مجدد بالفعل حتى {latest.end_date:%Y/%m/%d}"
+            return "يوجد اشتراك أحدث لهذا المشترك، ويكون التجديد من آخر اشتراك"
         if old_sub.card_id:
             other = await self._card_holder(old_sub.card_id, exclude_subscriber_id=old_sub.subscriber_id)
             if other is not None:
-                return f"الكارت بتاع الاشتراك ده بقى مع المشترك «{other}»، اختار كارت تاني"
+                return f"كارت هذا الاشتراك أصبح مع المشترك «{other}»، اختر كارتاً آخر"
         return None
 
     async def _card_holder(self, card_id: int, exclude_subscriber_id: int | None = None) -> str | None:
@@ -260,12 +260,12 @@ class SubscriptionService:
         if old_sub is None:
             raise SubscriptionNotFoundError("الاشتراك غير موجود")
         if old_sub.status not in (SubscriptionStatus.ACTIVE, SubscriptionStatus.EXPIRED, SubscriptionStatus.PENDING):
-            raise SubscriptionNotActiveError("الاشتراك ده ملغي، اعمل اشتراك جديد بدل التجديد")
+            raise SubscriptionNotActiveError("هذا الاشتراك ملغي، أنشئ اشتراكاً جديداً بدلاً من التجديد")
         latest = await self.subscription_repo.get_latest_for_subscriber(old_sub.subscriber_id)
         if latest is not None and latest.id != old_sub.id:
             raise SubscriptionNotActiveError(
-                f"المشترك متجدد بالفعل لحد {latest.end_date:%Y/%m/%d}" if latest.status == SubscriptionStatus.PENDING
-                else "فيه اشتراك أحدث للمشترك ده، التجديد بيكون من آخر اشتراك")
+                f"اشتراك المشترك مجدد بالفعل حتى {latest.end_date:%Y/%m/%d}" if latest.status == SubscriptionStatus.PENDING
+                else "يوجد اشتراك أحدث لهذا المشترك، ويكون التجديد من آخر اشتراك")
 
         # Plan
         if data.use_custom_plan:
@@ -275,7 +275,7 @@ class SubscriptionService:
             if plan is None:
                 raise PlanNotFoundError("الباقة غير موجودة")
             if not plan.is_active:
-                raise PlanNotActiveError(f"باقة «{plan.label}» متوقفة، اختار باقة تانية")
+                raise PlanNotActiveError(f"باقة «{plan.label}» متوقفة، اختر باقة أخرى")
 
         # Period
         today = cairo_now().date()
@@ -291,13 +291,13 @@ class SubscriptionService:
             import calendar
             new_end = date(new_start.year, new_start.month, calendar.monthrange(new_start.year, new_start.month)[1])
         if new_end < new_start:
-            raise InvalidSubscriptionPeriodError("تاريخ النهاية لازم يكون بعد تاريخ البداية")
+            raise InvalidSubscriptionPeriodError("يجب أن يكون تاريخ النهاية بعد تاريخ البداية")
         if new_start > today and new_start <= old_sub.end_date:
             raise InvalidSubscriptionPeriodError(
-                f"التجديد لازم يبدأ بعد نهاية الاشتراك الحالي ({old_sub.end_date:%Y/%m/%d}) أو من النهارده")
+                f"يجب أن يبدأ التجديد بعد نهاية الاشتراك الحالي ({old_sub.end_date:%Y/%m/%d}) أو من اليوم")
         if old_sub.status == SubscriptionStatus.PENDING and new_start <= old_sub.end_date:
             raise InvalidSubscriptionPeriodError(
-                f"فيه فترة مدفوعة لحد {old_sub.end_date:%Y/%m/%d}، التجديد لازم يبدأ بعدها")
+                f"توجد فترة مدفوعة حتى {old_sub.end_date:%Y/%m/%d}، ويجب أن يبدأ التجديد بعدها")
         new_status = SubscriptionStatus.ACTIVE if new_start <= today else SubscriptionStatus.PENDING
 
         # Card: the same one by default, or a replacement
@@ -320,11 +320,11 @@ class SubscriptionService:
             if card.status != CardStatus.AVAILABLE:
                 raise CardNotAvailableError(f"الكارت رقم '{card.card_code}' غير متاح أو مستخدم بالفعل")
         if card is None:
-            raise CardNotFoundError("مفيش كارت للاشتراك ده، اختار كارت")
+            raise CardNotFoundError("لا يوجد كارت لهذا الاشتراك، اختر كارتاً")
         if card.card_type == "CLUB":
             raise ClubCardNotAllowedError()
         if card.status in (CardStatus.LOST, CardStatus.DAMAGED):
-            raise CardNotAvailableError(f"الكارت رقم '{card.card_code}' مسجل {'مفقود' if card.status == CardStatus.LOST else 'تالف'}، اختار كارت تاني")
+            raise CardNotAvailableError(f"الكارت رقم '{card.card_code}' مسجل {'مفقود' if card.status == CardStatus.LOST else 'تالف'}، اختر كارتاً آخر")
         holder = await self._card_holder(card.id, exclude_subscriber_id=old_sub.subscriber_id)
         if holder is not None:
             raise CardNotAvailableError(f"الكارت رقم '{card.card_code}' مع المشترك «{holder}»")

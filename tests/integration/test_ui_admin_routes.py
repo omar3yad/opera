@@ -79,7 +79,7 @@ async def test_shifts_page_renders(
     await setup_admin(db_session, auth_service, async_client)
     res = await async_client.get("/ui/admin/shifts")
     assert res.status_code == 200
-    assert "الشيفتات" in res.text
+    assert "الورديات" in res.text
     today_str = cairo_now().date().isoformat()
     assert f'name="start_date" value="{today_str}"' in res.text
     assert f'name="end_date" value="{today_str}"' in res.text
@@ -202,7 +202,7 @@ async def test_print_view_shift_renders(
     )
     assert res.status_code == 200
     assert "window.print()" in res.text
-    assert f"#{shift.id}" in res.text or "تقرير إغلاق الشيفت" in res.text
+    assert f"#{shift.id}" in res.text or "تقرير إغلاق الوردية" in res.text
 
 
 @pytest.mark.asyncio
@@ -328,7 +328,7 @@ async def test_admin_shift_detail_shows_exit_sessions(
     res = await async_client.get(f"/ui/admin/shifts/{exit_shift.id}")
     assert res.status_code == 200
     assert "EXIT-CARD-999" in res.text
-    assert "لا توجد حركات مسجلة لهذا الشيفت" not in res.text
+    assert "لا توجد حركات مسجلة لهذه الوردية" not in res.text
 
     # 2. Check CSV export for exit_shift
     csv_res = await async_client.get(f"/api/v1/admin/shifts/{exit_shift.id}/export/csv")

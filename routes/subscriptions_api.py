@@ -286,9 +286,9 @@ async def lookup_card(
         return {"ok": False, "state": "empty", "message": ""}
     card = (await db.execute(select(ParkingCard).where(ParkingCard.card_code == code).limit(1))).scalars().first()
     if card is None:
-        return {"ok": False, "state": "not_found", "message": "الكارت ده مش متسجل في النظام. ضيفه الأول من صفحة الكروت."}
+        return {"ok": False, "state": "not_found", "message": "هذا الكارت غير مسجل في النظام. أضفه أولاً من صفحة الكروت."}
     if card.card_type == "CLUB":
-        return {"ok": False, "state": "club", "message": "ده كارت جيم، مينفعش يتربط باشتراك."}
+        return {"ok": False, "state": "club", "message": "هذا كارت جيم، ولا يمكن ربطه باشتراك."}
     holder = (await db.execute(
         select(Subscriber.id, Subscriber.full_name)
         .join(Subscription, Subscription.subscriber_id == Subscriber.id)
@@ -297,13 +297,13 @@ async def lookup_card(
         .limit(1)
     )).first()
     if holder is not None:
-        return {"ok": False, "state": "taken", "message": f"الكارت ده مع المشترك «{holder.full_name}».",
+        return {"ok": False, "state": "taken", "message": f"هذا الكارت مع المشترك «{holder.full_name}».",
                 "subscriber_id": holder.id}
     if card.status == CardStatus.IN_USE:
-        return {"ok": False, "state": "inside", "message": "الكارت ده مستخدم دلوقتي (عربية جوه الجراج بيه)."}
+        return {"ok": False, "state": "inside", "message": "هذا الكارت مستخدم حالياً (سيارة داخل الجراج به)."}
     if card.status != CardStatus.AVAILABLE:
         label = {"lost": "مفقود", "damaged": "تالف"}.get(card.status.value, card.status.value)
-        return {"ok": False, "state": card.status.value, "message": f"الكارت ده حالته: {label}."}
+        return {"ok": False, "state": card.status.value, "message": f"حالة هذا الكارت: {label}."}
     return {"ok": True, "state": "available", "message": "الكارت متاح", "card_code": card.card_code}
 
 

@@ -1,6 +1,6 @@
 <div style="margin-top: 12px;">
   <!-- Shift Details Header -->
-  <div class="section-title">بيانات الشيفت #{{ data.shift.id | to_arabic_indic }}</div>
+  <div class="section-title">بيانات الوردية #{{ data.shift.id | to_arabic_indic }}</div>
   <table style="margin-bottom: 16px;">
     <tbody>
       <tr>
@@ -29,7 +29,7 @@
   <table style="margin-bottom: 16px;">
     <thead>
       <tr>
-        <th>إجمالي عمليات الشيفت</th>
+        <th>إجمالي عمليات الوردية</th>
         <th>عمليات مكتملة (خروج)</th>
         <th>كروت مفقودة</th>
         <th>سيارات بالداخل (دخول)</th>
@@ -54,7 +54,7 @@
   </table>
 
   <!-- Sessions Table -->
-  <div class="section-title">سجل حركات الشيفت - دخول وخروج ({{ data.total_sessions | to_arabic_indic }} حركة)</div>
+  <div class="section-title">سجل حركات الوردية - دخول وخروج ({{ data.total_sessions | to_arabic_indic }} حركة)</div>
   <table>
     <thead>
       <tr>
@@ -84,7 +84,7 @@
       </tr>
       {% else %}
       <tr>
-        <td colspan="9" style="text-align: center; color: #777;">لا توجد جلسات في هذا الشيفت</td>
+        <td colspan="9" style="text-align: center; color: #777;">لا توجد جلسات في هذه الوردية</td>
       </tr>
       {% endfor %}
     </tbody>

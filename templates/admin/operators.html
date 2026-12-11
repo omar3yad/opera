@@ -63,7 +63,7 @@
             class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
             <option value="operator" selected>عامل بوابة (Operator)</option>
             <option value="admin">مسؤول نظام (Admin)</option>
-            <option value="subscriptions">موظف اشتراكات (تجديد بس)</option>
+            <option value="subscriptions">موظف اشتراكات (تجديد فقط)</option>
           </select>
         </div>
 
@@ -104,8 +104,8 @@
             <th class="p-3">الدور</th>
             <th class="p-3">نوع العامل / الصلاحية</th>
             <th class="p-3">حالة الحساب</th>
-            <th class="p-3">حالة الشيفت</th>
-            <th class="p-3">آخر شيفت</th>
+            <th class="p-3">حالة الوردية</th>
+            <th class="p-3">آخر وردية</th>
             <th class="p-3">الإجراءات</th>
           </tr>
         </thead>
@@ -150,7 +150,7 @@
               {% if item.active_shift %}
               <span
                 class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-emerald-900/60 text-emerald-300 border border-emerald-700/50">
-                شيفت مفتوح (#{{ item.active_shift.id | to_arabic_indic }})
+                وردية مفتوحة (#{{ item.active_shift.id | to_arabic_indic }})
               </span>
               {% else %}
               <span class="text-xs text-gray-500">لا يوجد</span>

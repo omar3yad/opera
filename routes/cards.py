@@ -279,7 +279,7 @@ async def update_card_type(
     except CardTypeChangeNotAllowedError:
         raise HTTPException(
             status_code=409,
-            detail="مينفعش تغيير نوع الكارت وهو داخل الجراج أو عليه اشتراك.",
+            detail="لا يمكن تغيير نوع الكارت وهو داخل الجراج أو عليه اشتراك.",
             headers={"X-Error-Code": "CARD_TYPE_CHANGE_NOT_ALLOWED"},
         )
     return {"data": ParkingCardResponse.model_validate(card).model_dump(mode="json")}

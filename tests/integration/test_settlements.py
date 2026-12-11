@@ -180,7 +180,7 @@ async def test_settle_parking_via_page_then_cancel(
     assert lines["محمود"].difference_piastres == 0
 
     page = await async_client.get(f"/ui/admin/reports/revenue/settlement?month={m}")
-    assert "اتسوّى" in page.text and "عجز 24" in page.text
+    assert "تمت تسوية" in page.text and "عجز 24" in page.text
 
     printed = await async_client.get(f"/ui/admin/settlements/{s.id}/print")
     assert printed.status_code == 200 and "المحاسب" in printed.text
@@ -249,7 +249,7 @@ async def test_subscriptions_settlement_and_lock(
 
     # A subscription paid in the settled month can't be deleted...
     res = await async_client.delete(f"/api/v1/subscriptions/{s1.id}")
-    assert res.status_code == 409 and "اتسوّى" in res.json()["detail"]
+    assert res.status_code == 409 and "تمت تسوية" in res.json()["detail"]
     res = await async_client.delete(f"/api/v1/subscriptions/subscribers/{s1.subscriber_id}")
     assert res.status_code == 409
     # ...but one from an open month can.

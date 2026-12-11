@@ -67,7 +67,7 @@ async def test_dashboard_no_shift_shows_banner(async_client, db_session, auth_se
     
     response = await async_client.get("/ui/operator/dashboard")
     assert response.status_code == 200
-    assert "افتح شيفتك أولاً" in response.text
+    assert "افتح ورديتك أولاً" in response.text
 
 @pytest.mark.asyncio
 async def test_entry_page_renders(async_client, db_session, auth_service):

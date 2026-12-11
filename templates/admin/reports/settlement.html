@@ -26,7 +26,7 @@
     <div class="flex flex-wrap items-end justify-between gap-3">
       <div>
         <h1 class="text-2xl font-bold text-white">{{ meta.title }}</h1>
-        <p class="text-sm text-gray-400 mt-1">قارن رقم السستم بالمكتوب في دفتر المحاسب، واعتمد الشهر. {{ meta.rule }}</p>
+        <p class="text-sm text-gray-400 mt-1">قارن رقم النظام بالمسجل في دفتر المحاسب، ثم اعتمد الشهر. {{ meta.rule }}</p>
       </div>
       <div class="self-start">{% with tab_slug=meta.slug, tab_active='settlement' %}{% include "admin/reports/_settlement_tabs.html" %}{% endwith %}</div>
     </div>
@@ -44,8 +44,8 @@
     <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
       <div class="flex items-center gap-4 text-xs text-gray-400">
         <span class="font-semibold text-gray-300">الشهر</span>
-        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>اتسوّى</span>
-        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span>مستني تسوية</span>
+        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>تمت التسوية</span>
+        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span>بانتظار التسوية</span>
         <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-gray-500"></span>الشهر الحالي</span>
       </div>
       <form method="GET" class="flex items-center gap-2 text-xs">
@@ -59,7 +59,7 @@
         {%- set dot = 'bg-emerald-400' if m.status == 'settled' else ('bg-amber-400' if m.status == 'pending' else 'bg-gray-500') -%}
         <a href="?month={{ m.value }}"
            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm transition {{ 'bg-indigo-600 border-indigo-500 text-white shadow' if m.selected else 'border-gray-800 bg-gray-800/50 text-gray-300 hover:bg-gray-800 hover:text-white' }}"
-           title="{{ 'اتسوّى' if m.status == 'settled' else ('لسه ما اتسوّاش' if m.status == 'pending' else 'الشهر الحالي') }}">
+           title="{{ 'تمت التسوية' if m.status == 'settled' else ('لم تتم التسوية بعد' if m.status == 'pending' else 'الشهر الحالي') }}">
           <span class="w-2 h-2 rounded-full {{ dot }}"></span>
           <span class="font-semibold">{{ m.label }}</span>
           <span class="text-[11px] opacity-60">{{ m.year }}</span>
@@ -74,9 +74,9 @@
     <div class="flex items-center gap-3">
       <div class="w-10 h-10 rounded-full bg-emerald-600/20 border border-emerald-500/50 flex items-center justify-center text-emerald-300 text-xl">✓</div>
       <div>
-        <div class="text-lg font-bold text-emerald-200">{{ month_label }} اتسوّى</div>
+        <div class="text-lg font-bold text-emerald-200">تمت تسوية {{ month_label }}</div>
         <div class="text-xs text-emerald-300/80">
-          اعتمدها {{ names.get(s.settled_by, '—') }} يوم {{ s.settled_at | cairo_datetime }} — الشهر مقفول ومحدش يقدر يعدّل فلوسه.
+          اعتمدها {{ names.get(s.settled_by, '—') }} يوم {{ s.settled_at | cairo_datetime }} — الشهر مغلق ولا يمكن تعديل مبالغه.
         </div>
       </div>
     </div>
@@ -92,8 +92,8 @@
 
   <form id="cancelBox" method="POST" action="/ui/admin/settlements/{{ s.id }}/cancel"
         class="hidden rounded-xl border border-red-700/60 bg-red-950/30 p-4 space-y-3"
-        onsubmit="return confirm('متأكد؟ الشهر هيرجع مفتوح وتقدر تسوّيه تاني.');">
-    <div class="text-sm text-red-200 font-semibold">إلغاء التسوية بيرجّع الشهر مفتوح. التسوية القديمة بتفضل محفوظة في السجل.</div>
+        onsubmit="return confirm('هل أنت متأكد؟ سيُعاد فتح الشهر ويمكنك تسويته مرة أخرى.');">
+    <div class="text-sm text-red-200 font-semibold">إلغاء التسوية يعيد فتح الشهر، وتبقى التسوية الملغاة محفوظة في السجل.</div>
     <input name="reason" required maxlength="500" placeholder="سبب الإلغاء (مطلوب)"
       class="w-full bg-gray-900 border border-gray-700 text-gray-100 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500">
     <button type="submit" class="bg-red-700 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-bold cursor-pointer">تأكيد الإلغاء</button>
@@ -101,7 +101,7 @@
 
   <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
     <div class="bg-gray-900 border border-gray-800 rounded-xl p-4">
-      <div class="text-xs text-gray-400">السستم</div>
+      <div class="text-xs text-gray-400">النظام</div>
       <div class="text-2xl font-extrabold text-white font-mono mt-1">{{ money(s.system_total_piastres) }}</div>
       <div class="text-[11px] text-gray-500 mt-1">{{ s.item_count }} {{ meta.items_label }}</div>
     </div>
@@ -121,7 +121,7 @@
         <tr>
           <th class="p-3">{{ meta.people_label }}</th>
           <th class="p-3">{{ meta.items_label }}</th>
-          <th class="p-3">السستم</th>
+          <th class="p-3">النظام</th>
           <th class="p-3">الدفتر</th>
           <th class="p-3">الفرق</th>
           <th class="p-3">ملاحظة</th>
@@ -138,7 +138,7 @@
           <td class="p-3 text-gray-300">{{ l.note or '' }}</td>
         </tr>
         {% else %}
-        <tr><td colspan="6" class="p-6 text-center text-gray-500">مكانش فيه فلوس في الشهر ده.</td></tr>
+        <tr><td colspan="6" class="p-6 text-center text-gray-500">لم تكن هناك مبالغ في هذا الشهر.</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -160,19 +160,19 @@
     <!-- Live summary -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
       <div class="bg-gray-900 border border-gray-800 rounded-xl p-4">
-        <div class="text-xs text-gray-400">السستم</div>
+        <div class="text-xs text-gray-400">النظام</div>
         <div class="text-2xl font-extrabold text-white font-mono mt-1 whitespace-nowrap">{{ money(view.system_total_piastres) }}</div>
         <div class="text-[11px] text-gray-500 mt-1">{{ view.item_count }} {{ meta.items_label }} · {{ view.people | length }} {{ meta.people_label }}</div>
       </div>
       <div class="bg-gray-900 border border-gray-800 rounded-xl p-4">
         <div class="text-xs text-gray-400">الدفتر</div>
         <div id="sumBook" class="text-2xl font-extrabold text-gray-500 font-mono mt-1 whitespace-nowrap">—</div>
-        <div id="sumFilled" class="text-[11px] text-gray-500 mt-1">لسه مفيش أرقام</div>
+        <div id="sumFilled" class="text-[11px] text-gray-500 mt-1">لم تُدخل أرقام بعد</div>
       </div>
       <div id="sumDiffCard" class="bg-gray-900 border border-gray-800 rounded-xl p-4 transition">
         <div class="text-xs text-gray-400">الفرق</div>
         <div id="sumDiff" class="text-2xl mt-1 whitespace-nowrap"><span class="text-gray-500">—</span></div>
-        <div class="text-[11px] text-gray-500 mt-1">الدفتر ناقص السستم</div>
+        <div class="text-[11px] text-gray-500 mt-1">الدفتر ناقص النظام</div>
       </div>
     </div>
 
@@ -180,11 +180,11 @@
       <div class="px-4 py-3 border-b border-gray-800 flex flex-wrap items-center justify-between gap-2">
         <div>
           <div class="text-white font-bold">{{ meta.title }} — {{ month_label }}</div>
-          <div class="text-xs text-gray-400 mt-0.5">اكتب رقم الدفتر لكل واحد، أو الإجمالي بس في آخر صف.</div>
+          <div class="text-xs text-gray-400 mt-0.5">أدخل رقم الدفتر لكل شخص، أو الإجمالي فقط في الصف الأخير.</div>
         </div>
         <div class="flex items-center gap-2">
           <a href="/ui/admin/reports/{{ meta.slug }}/settlement/print?month={{ month_value }}" target="_blank"
-             title="ورقة فيها أرقام السستم وخانات فاضية للدفتر"
+             title="ورقة بأرقام النظام وخانات فارغة للدفتر"
              class="flex items-center gap-1.5 bg-gray-800 hover:bg-gray-700 text-gray-100 border border-gray-700 px-3 py-1.5 rounded-lg text-xs font-semibold">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V3h12v6M6 18H4a1 1 0 01-1-1v-6a2 2 0 012-2h14a2 2 0 012 2v6a1 1 0 01-1 1h-2M6 14h12v7H6z"/></svg>
             طباعة
@@ -201,7 +201,7 @@
           <tr>
             <th class="px-4 py-2.5">{{ meta.people_label }}</th>
             <th class="px-3 py-2.5 w-20">{{ meta.items_label }}</th>
-            <th class="px-3 py-2.5 w-36">السستم</th>
+            <th class="px-3 py-2.5 w-36">النظام</th>
             <th class="px-3 py-2.5 w-44">الدفتر</th>
             <th class="px-3 py-2.5 w-36">الفرق</th>
             <th class="px-4 py-2.5">ملاحظة</th>
@@ -239,7 +239,7 @@
                 <thead class="text-gray-500">
                   <tr>
                     <th class="px-10 py-2">الوردية</th><th class="px-3 py-2">البوابة</th>
-                    <th class="px-3 py-2">من</th><th class="px-3 py-2">إلى</th><th class="px-3 py-2">مبلغ السستم</th>
+                    <th class="px-3 py-2">من</th><th class="px-3 py-2">إلى</th><th class="px-3 py-2">مبلغ النظام</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-800/60">
@@ -248,7 +248,7 @@
                     <td class="px-10 py-1.5"><a href="/ui/admin/shifts/{{ sh.id }}" target="_blank" class="text-indigo-400 hover:text-indigo-300 font-mono">#{{ sh.id }}</a></td>
                     <td class="px-3 py-1.5 text-gray-300">{{ sh.gate_number }}</td>
                     <td class="px-3 py-1.5 text-gray-300">{{ sh.started_at | cairo_datetime }}</td>
-                    <td class="px-3 py-1.5 {{ 'text-amber-400 font-semibold' if sh.ended_at is none else 'text-gray-300' }}">{{ sh.ended_at | cairo_datetime if sh.ended_at else 'لسه مفتوحة' }}</td>
+                    <td class="px-3 py-1.5 {{ 'text-amber-400 font-semibold' if sh.ended_at is none else 'text-gray-300' }}">{{ sh.ended_at | cairo_datetime if sh.ended_at else 'ما زالت مفتوحة' }}</td>
                     <td class="px-3 py-1.5 font-mono text-gray-200">{{ sh.total_piastres | format_egp }}</td>
                   </tr>
                   {% endfor %}
@@ -258,7 +258,7 @@
           </tr>
           {% endif %}
           {% else %}
-          <tr><td colspan="6" class="p-6 text-center text-gray-500">مفيش فلوس متسجلة في الشهر ده.</td></tr>
+          <tr><td colspan="6" class="p-6 text-center text-gray-500">لا توجد مبالغ مسجلة في هذا الشهر.</td></tr>
           {% endfor %}
         </tbody>
         <tfoot class="bg-gray-800/40 border-t-2 border-gray-700">
@@ -294,13 +294,13 @@
 
   {% if view.history %}
   <div class="bg-gray-900 border border-gray-800 rounded-xl p-4">
-    <div class="text-sm font-bold text-gray-300 mb-2">تسويات اتلغت للشهر ده</div>
+    <div class="text-sm font-bold text-gray-300 mb-2">تسويات ملغاة لهذا الشهر</div>
     <ul class="space-y-1.5 text-xs text-gray-400">
       {% for h in view.history %}
       <li>
         <a href="/ui/admin/settlements/{{ h.id }}/print" target="_blank" class="text-indigo-400 hover:text-indigo-300">تسوية #{{ h.id }}</a>
         — اعتمدها {{ names.get(h.settled_by, '—') }} ({{ h.settled_at | cairo_datetime }})،
-        ولغاها {{ names.get(h.cancelled_by, '—') }} ({{ h.cancelled_at | cairo_datetime }}):
+        وألغاها {{ names.get(h.cancelled_by, '—') }} ({{ h.cancelled_at | cairo_datetime }}):
         <span class="text-gray-300">{{ h.cancel_reason }}</span>
       </li>
       {% endfor %}
@@ -369,7 +369,7 @@
     const sf = document.getElementById('sumFilled');
     if (sf) sf.textContent = document.getElementById('bookTotal')?.value !== ''
       ? 'من خانة الإجمالي'
-      : (filled ? `اتكتب ${filled} من ${rows.length}` : 'لسه مفيش أرقام');
+      : (filled ? `أُدخل ${filled} من ${rows.length}` : 'لم تُدخل أرقام بعد');
     const sd = document.getElementById('sumDiff');
     if (sd) sd.innerHTML = diffHtml(d);
     const card = document.getElementById('sumDiffCard');
@@ -386,10 +386,10 @@
     const sys = parseInt(document.getElementById('systemTotal').dataset.system, 10);
     const book = bookTotalPiastres();
     const rows = document.querySelectorAll('.person-row').length;
-    if (book === null && rows > 0) { alert('اكتب المبلغ اللي في الدفتر (الإجمالي أو لكل واحد).'); return false; }
+    if (book === null && rows > 0) { alert('أدخل المبلغ المسجل في الدفتر (الإجمالي أو لكل شخص).'); return false; }
     const b = book ?? 0, d = b - sys;
     const diffTxt = d === 0 ? 'مطابق' : (d < 0 ? 'عجز ' + fmt(-d) : 'زيادة ' + fmt(d));
-    return confirm(`اعتماد تسوية {{ month_label }}؟\n\nالسستم: ${fmt(sys)}\nالدفتر: ${fmt(b)}\nالفرق: ${diffTxt}\n\nبعد الاعتماد الشهر بيتقفل.`);
+    return confirm(`اعتماد تسوية {{ month_label }}؟\n\nالنظام: ${fmt(sys)}\nالدفتر: ${fmt(b)}\nالفرق: ${diffTxt}\n\nبعد الاعتماد يُغلق الشهر.`);
   }
 </script>
 {% endblock %}

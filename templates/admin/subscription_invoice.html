@@ -115,10 +115,10 @@
     <button type="button" class="btn-print" onclick="window.print()">🖨 طباعة / حفظ PDF</button>
     {% else %}
     <button type="button" class="btn-print" onclick="window.print()">🖨 طباعة الإيصال</button>
-    <a class="btn-wa" id="wa-send" href="#" target="_blank" rel="noopener">📲 ابعت للعميل واتساب</a>
-    <button type="button" class="btn-back" id="share-link">🔗 نسخ / مشاركة اللينك</button>
+    <a class="btn-wa" id="wa-send" href="#" target="_blank" rel="noopener">📲 إرسال للعميل عبر واتساب</a>
+    <button type="button" class="btn-back" id="share-link">🔗 نسخ / مشاركة الرابط</button>
     {% if subscriber %}<a class="btn-back" href="/ui/admin/subscribers/{{ subscriber.id }}">رجوع لملف المشترك</a>{% endif %}
-    <span class="toast" id="toast">اتنسخ اللينك ✓</span>
+    <span class="toast" id="toast">تم نسخ الرابط ✓</span>
     {% endif %}
   </div>
 
@@ -203,7 +203,7 @@
     </main>
 
     <footer class="ftr">
-      <span>شكراً لاختيارك <b>{{ garage_name }}</b> — احتفظ بالإيصال ده لحد نهاية الاشتراك.{% if contact_phone %} للاستفسار: <b class="ltr">{{ contact_phone }}</b>{% endif %}</span>
+      <span>شكراً لاختيارك <b>{{ garage_name }}</b> — احتفظ بهذا الإيصال حتى نهاية الاشتراك.{% if contact_phone %} للاستفسار: <b class="ltr">{{ contact_phone }}</b>{% endif %}</span>
       <span>طُبع {{ printed_at.strftime('%d/%m/%Y %I:%M') }} {{ 'م' if printed_at.hour >= 12 else 'ص' }}{% if user %} — {{ user.full_name or user.username }}{% endif %}</span>
     </footer>
   </div>
@@ -213,14 +213,14 @@
   (function () {
     var link = location.origin + {{ share_path | tojson }};
     var name = {{ (subscriber.full_name if subscriber else '') | tojson }};
-    var text = "أهلاً " + name + "، ده إيصال اشتراكك في {{ garage_name }}:\n" + link;
+    var text = "أهلاً " + name + "، هذا إيصال اشتراكك في {{ garage_name }}:\n" + link;
     var wa = document.getElementById("wa-send");
     wa.href = "https://wa.me/{{ wa_phone }}?text=" + encodeURIComponent(text);
     document.getElementById("share-link").addEventListener("click", function () {
       if (navigator.share) { navigator.share({ title: "إيصال اشتراك", text: text }).catch(function () {}); return; }
       var done = function () { var t = document.getElementById("toast"); t.classList.add("on"); setTimeout(function () { t.classList.remove("on"); }, 2000); };
       if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(link).then(done); }
-      else { window.prompt("انسخ اللينك:", link); }
+      else { window.prompt("انسخ الرابط:", link); }
     });
   })();
   </script>
