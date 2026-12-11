@@ -249,6 +249,7 @@ from routes.ui_admin import router as ui_admin_router
 from routes.ui_subscriptions import router as ui_subscriptions_router, public_router as public_receipt_router
 from routes.edge_ws import router as edge_ws_router
 from routes.ui_cameras import router as ui_cameras_router
+from routes.ui_settlements import router as ui_settlements_router
 
 # Include routers
 app.include_router(auth_router)
@@ -266,6 +267,7 @@ app.include_router(ui_subscriptions_router)
 app.include_router(public_receipt_router)
 app.include_router(edge_ws_router)
 app.include_router(ui_cameras_router)
+app.include_router(ui_settlements_router)
 
 @app.get("/")
 async def root_redirect():

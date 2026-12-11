@@ -32,6 +32,22 @@
   .sb-scan:focus { outline: none; border-color: #818cf8; }
   tr.sb-selected { background: rgba(49, 46, 129, 0.35); }
   .sb-cb { width: 16px; height: 16px; cursor: pointer; accent-color: #6366f1; }
+  .sb-in { width: 100%; background: #1f2937; border: 1px solid #374151; border-radius: 10px; padding: 9px 12px; font-size: 13px; color: #fff; }
+  .sb-in::placeholder { color: #6b7280; }
+  .sb-in:focus { outline: none; border-color: #6366f1; }
+  .sb-scanbox { display: flex; align-items: center; gap: 10px; background: #0b1020; border: 1px dashed #4338ca; border-radius: 10px; padding: 0 12px; }
+  .sb-scanbox:focus-within { border-style: solid; border-color: #818cf8; }
+  .sb-scanbox input { flex: 1; background: transparent; border: 0; padding: 9px 0; color: #fff; font-size: 13px; }
+  .sb-scanbox input:focus { outline: none; }
+  .sb-scanbox input::placeholder { color: #818cf8; opacity: .75; }
+  .sb-table th { position: sticky; top: 0; z-index: 1; background: #1a2232; padding: 11px 14px; font-size: 12px; font-weight: 700; color: #9ca3af; white-space: nowrap; }
+  .sb-table td { padding: 10px 14px; }
+  .sb-table tbody tr:hover { background: rgba(31, 41, 55, .55); }
+  .sb-pill { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid; white-space: nowrap; }
+  .sb-selbar { display: none; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; padding: 9px 14px; font-size: 13px;
+    background: rgba(49, 46, 129, .35); border-bottom: 1px solid #3730a3; color: #c7d2fe; }
+  .sb-selbar button { color: #fff; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; cursor: pointer; }
+  .sb-selbar button:disabled { opacity: .6; cursor: wait; }
 </style>
 {% endblock %}
 
@@ -84,7 +100,7 @@
 
     {% set tabs = [
         ('', 'الكل', tab_counts.all, ''),
-        ('active', 'شغال', tab_counts.active, ''),
+        ('active', 'جاري', tab_counts.active, ''),
         ('expiring', 'هيخلص خلال أسبوع', tab_counts.expiring, 'warn'),
         ('expired', 'منتهي', tab_counts.expired, 'bad'),
         ('no_subscription', 'بدون اشتراك', tab_counts.no_subscription, ''),
@@ -106,84 +122,84 @@
         {% endif %}
     </div>
 
-    <div class="bg-gray-900 border border-gray-800 rounded-xl p-4 shadow-sm">
+    <div class="bg-gray-900 border border-gray-800 rounded-xl p-4 shadow-sm space-y-3">
         <form id="subscribersFilterForm" method="GET" action="/ui/admin/subscribers"
-            class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
+            class="flex flex-col lg:flex-row gap-3">
             {% if expiring_days %}
             <input type="hidden" name="expiring_days" value="{{ expiring_days }}">
             {% endif %}
-            <div>
-                <input type="text" name="search" value="{{ search }}"
-                    placeholder="بحث بالاسم أو الشركة أو اللوحة أو الكارت..."
-                    class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3.5 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500">
-            </div>
-            <div class="relative">
-                <div
-                    style="position: absolute; right: 12px; top: 0; bottom: 0; display: flex; align-items: center; pointer-events: none;">
-                    <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <rect x="2" y="5" width="20" height="14" rx="2" stroke-width="1.8" />
-                        <line x1="2" y1="10" x2="22" y2="10" stroke-width="1.8" />
-                    </svg>
-                </div>
-                <input type="text" name="card_code" value="{{ card_code }}" placeholder="كود / رقم الكارت..."
-                    style="padding-right: 36px; padding-left: 14px;"
-                    class="w-full bg-gray-800 border border-gray-700 rounded-lg py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 font-mono">
-            </div>
             <input type="hidden" name="status" value="{{ tab }}">
-            <div>
-                <input type="text" id="quickScanInput" class="sb-scan" autocomplete="off"
-                    placeholder="امسح كارت المشترك عشان يتعلم عليه للتجديد (Enter)"
-                    title="بيحدد المشترك ده للتجديد الجماعي من غير ما تدوّر عليه">
+            {% if size != 30 %}<input type="hidden" name="size" value="{{ size }}">{% endif %}
+            <div class="relative lg:flex-[2]">
+                <svg class="w-4 h-4 text-gray-500 absolute top-1/2 -translate-y-1/2 pointer-events-none" style="right:12px" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.2-5.2M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z"/></svg>
+                <input type="text" name="search" value="{{ search }}" placeholder="بحث بالاسم أو الشركة أو اللوحة أو الكارت..."
+                    class="sb-in" style="padding-right:36px">
             </div>
-            <div>
-                <select name="plan_id" onchange="this.form.submit()"
-                    class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3.5 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
-                    <option value="">كل الباقات</option>
-                    {% for p in plans %}
-                    <option value="{{ p.id }}" {% if plan_id==p.id %}selected{% endif %}>{{ p.label }}</option>
-                    {% endfor %}
-                </select>
+            <div class="relative lg:flex-1">
+                <svg class="w-4 h-4 text-gray-500 absolute top-1/2 -translate-y-1/2 pointer-events-none" style="right:12px" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2" stroke-width="1.8"/><line x1="2" y1="10" x2="22" y2="10" stroke-width="1.8"/></svg>
+                <input type="text" name="card_code" value="{{ card_code }}" placeholder="كود الكارت"
+                    class="sb-in font-mono" style="padding-right:36px">
             </div>
+            <select name="plan_id" onchange="this.form.submit()" class="sb-in lg:flex-1">
+                <option value="">كل الباقات</option>
+                {% for p in plans %}
+                <option value="{{ p.id }}" {% if plan_id==p.id %}selected{% endif %}>{{ p.label }}</option>
+                {% endfor %}
+            </select>
             <div class="flex gap-2">
                 <button type="submit"
-                    class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-lg px-4 py-2 transition">
-                    تصفية
-                </button>
+                    class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold rounded-lg px-6 py-2 transition cursor-pointer">تصفية</button>
                 <a href="/ui/admin/subscribers{% if tab %}?status={{ tab }}{% endif %}"
-                    class="bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm font-medium rounded-lg px-3 py-2 flex items-center justify-center transition">
-                    إعادة تعيين
-                </a>
+                    class="bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm font-medium rounded-lg px-4 py-2 flex items-center justify-center transition whitespace-nowrap">مسح</a>
             </div>
         </form>
+        {% if not is_clerk %}
+        <label class="sb-scanbox" title="بيحدد المشترك ده للتجديد الجماعي من غير ما تدوّر عليه">
+            <svg class="w-5 h-5 text-indigo-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg>
+            <input type="text" id="quickScanInput" autocomplete="off"
+                placeholder="امسح كارت المشترك هنا عشان يتعلّم عليه للتجديد الجماعي (Enter)">
+        </label>
+        {% endif %}
     </div>
 
-    <div class="flex items-center justify-between text-xs text-gray-400 px-1">
-        <span>إجمالي النتائج: <strong class="text-white font-mono font-bold">{{ total | to_arabic_indic
-                }}</strong></span>
-        <span>الصفحة <strong class="text-white font-mono">{{ page | to_arabic_indic }}</strong> من <strong
-                class="text-white font-mono">{{ total_pages | to_arabic_indic }}</strong></span>
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-400 px-1">
+        <span>النتائج: <strong class="text-white font-mono font-bold">{{ total }}</strong> مشترك</span>
+        <div class="flex items-center gap-3">
+            <label class="flex items-center gap-1.5">عرض
+                <select onchange="changePageSize(this.value)" class="bg-gray-800 border border-gray-700 text-gray-200 rounded-lg px-2 py-1 focus:outline-none focus:border-indigo-500">
+                    {% for n in [30, 100, 300] %}<option value="{{ n }}" {{ 'selected' if size == n }}>{{ n }}</option>{% endfor %}
+                </select>
+            </label>
+            <span>صفحة <strong class="text-white font-mono">{{ page }}</strong> من <strong class="text-white font-mono">{{ total_pages }}</strong></span>
+        </div>
     </div>
 
     <div class="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden shadow-sm">
         <div class="overflow-x-auto">
-            <table class="w-full text-right text-sm text-gray-300">
-                <thead class="bg-gray-800/80 text-gray-400 font-semibold border-b border-gray-800">
+            {% if not is_clerk %}
+            <div id="selectAllBar" class="sb-selbar">
+                <span id="selectAllBarText"></span>
+                <button type="button" id="selectAllBarBtn" onclick="selectAllMatching()"></button>
+            </div>
+            {% endif %}
+            <table class="sb-table w-full text-right text-sm text-gray-300">
+                <thead>
                     <tr>
-                        <th class="p-4 w-12 text-center">
+                        <th class="w-12 text-center">
                             {% if not is_clerk %}
-                            <input type="checkbox" id="selectAllSubs" class="sb-cb" onchange="toggleSelectAll(this)"
+                            <input type="checkbox" id="selectAllSubs" class="sb-cb" onchange="onMasterToggle(this)"
                                 title="تحديد كل اللي في الصفحة دي للتجديد">
                             {% endif %}
                         </th>
-                        <th class="p-4">الاسم الكامل / الشركة</th>
-                        <th class="p-4">رقم اللوحة</th>
-                        <th class="p-4">كود الكارت</th>
-                        <th class="p-4">الهاتف</th>
-                        <th class="p-4">الباقة الحالية</th>
-                        <th class="p-4">الحالة</th>
-                        <th class="p-4">تاريخ الانتهاء</th>
-                        <th class="p-4">المتبقي</th>
-                        <th class="p-4 text-center">الإجراءات</th>
+                        <th>الاسم الكامل / الشركة</th>
+                        <th>رقم اللوحة</th>
+                        <th>كود الكارت</th>
+                        <th>الهاتف</th>
+                        <th>الباقة الحالية</th>
+                        <th>الحالة</th>
+                        <th>تاريخ الانتهاء</th>
+                        <th>المتبقي</th>
+                        <th class="text-center">الإجراءات</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-800/60">
@@ -191,8 +207,8 @@
                     {% set cur = sub.active_subscription %}
                     <tr onclick="window.location.href='/ui/admin/subscribers/{{ sub.id }}'"
                         {% if cur %}id="row_sub_{{ cur.id }}"{% endif %}
-                        class="hover:bg-gray-800/50 cursor-pointer transition">
-                        <td class="p-4 text-center" onclick="event.stopPropagation()">
+                        class="cursor-pointer transition">
+                        <td class="text-center" onclick="event.stopPropagation()">
                             {% if cur and cur.status.value != 'CANCELLED' and not is_clerk %}
                             <input type="checkbox" class="sub-checkbox sb-cb" value="{{ cur.id }}"
                                 data-name="{{ sub.full_name }}" data-plate="{{ sub.plate_number or '' }}"
@@ -203,7 +219,7 @@
                                 onchange="onSubCheckboxChange()" aria-label="تحديد {{ sub.full_name }} للتجديد">
                             {% endif %}
                         </td>
-                        <td class="p-4">
+                        <td >
                             <div class="font-bold text-white flex items-center gap-2">
                                 <svg class="w-4 h-4 text-indigo-400 shrink-0" fill="none" stroke="currentColor"
                                     stroke-width="2" viewBox="0 0 24 24">
@@ -225,14 +241,14 @@
                             </div>
                             {% endif %}
                         </td>
-                        <td class="p-4 font-mono font-semibold text-indigo-300">{{ sub.plate_number }}</td>
-                        <td class="p-4">
+                        <td class="font-mono font-semibold text-indigo-300">{{ sub.plate_number }}</td>
+                        <td >
                             {% set cc = sub.card_code or (sub.active_subscription.card_code if sub.active_subscription
                             else None) %}
                             {% if cc %}
                             <span
-                                class="inline-flex items-center gap-1.5 font-mono font-bold text-amber-300 bg-amber-950/40 border border-amber-800/50 px-2.5 py-0.5 rounded-lg text-xs border-gray-700"">
-                                <svg class=" w-4 h-4 text-amber-400" fill="none" stroke="currentColor"
+                                class="inline-flex items-center gap-1.5 font-mono font-bold text-amber-300 bg-amber-950/40 border border-amber-800/50 px-2.5 py-0.5 rounded-lg text-xs">
+                                <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor"
                                 viewBox="0 0 24 24">
                                 <rect x="2" y="5" width="20" height="14" rx="2" stroke-width="1.8" />
                                 <line x1="2" y1="10" x2="22" y2="10" stroke-width="1.8" />
@@ -243,57 +259,57 @@
                             <span class="text-gray-500 font-mono text-xs">—</span>
                             {% endif %}
                         </td>
-                        <td class="p-4 text-gray-400 font-mono">{{ sub.phone_number or "—" }}</td>
-                        <td class="p-4">
+                        <td class="text-gray-400 font-mono">{{ sub.phone_number or "—" }}</td>
+                        <td >
                             {% if sub.active_subscription and sub.active_subscription.plan_label %}
                             <span class="text-white font-medium">{{ sub.active_subscription.plan_label }}</span>
                             {% else %}
                             <span class="text-gray-500">لا يوجد</span>
                             {% endif %}
                         </td>
-                        <td class="p-4">
+                        <td >
                             {% if sub.active_subscription %}
                             {% if sub.active_subscription.status.value == 'ACTIVE' %}
                             <span
-                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-900/60 text-emerald-300 border border-emerald-700/50">
+                                class="sb-pill bg-emerald-900/60 text-emerald-300 border border-emerald-700/50">
                                 نشط
                             </span>
                             {% elif sub.active_subscription.status.value == 'EXPIRED' %}
                             <span
-                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-900/60 text-red-300 border border-red-700/50">
+                                class="sb-pill bg-red-900/60 text-red-300 border border-red-700/50">
                                 منتهي
                             </span>
                             {% elif sub.active_subscription.status.value == 'PENDING' %}
                             <span
-                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-700/50">
+                                class="sb-pill bg-amber-900/60 text-amber-200 border border-amber-700/50">
                                 معلق
                             </span>
                             {% elif sub.active_subscription.status.value == 'CANCELLED' %}
                             <span
-                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-800 text-gray-400 border border-gray-700">
+                                class="sb-pill bg-gray-800 text-gray-400 border border-gray-700">
                                 ملغي
                             </span>
                             {% else %}
                             <span
-                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-800 text-gray-400 border border-gray-700">
+                                class="sb-pill bg-gray-800 text-gray-400 border border-gray-700">
                                 {{ sub.active_subscription.status.value }}
                             </span>
                             {% endif %}
                             {% else %}
                             <span
-                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-800 text-gray-500 border border-gray-700">
+                                class="sb-pill bg-gray-800 text-gray-500 border border-gray-700">
                                 بدون اشتراك
                             </span>
                             {% endif %}
                         </td>
-                        <td class="p-4 font-mono text-xs">
+                        <td class="font-mono text-xs">
                             {% if sub.active_subscription and sub.active_subscription.end_date %}
                             {{ sub.active_subscription.end_date | cairo_date }}
                             {% else %}
                             <span class="text-gray-600">—</span>
                             {% endif %}
                         </td>
-                        <td class="p-4 font-medium">
+                        <td class="font-medium">
                             {% if sub.active_subscription and sub.active_subscription.end_date %}
                             {% set rem = sub.active_subscription.end_date | days_remaining %}
                             <span
@@ -303,7 +319,7 @@
                                     <span class="text-gray-600">—</span>
                                     {% endif %}
                         </td>
-                        <td class="p-4 text-center" onclick="event.stopPropagation()">
+                        <td class="text-center" onclick="event.stopPropagation()">
                             <div class="sb-acts">
                             {% if not cur or cur.status.value == 'CANCELLED' %}
                                 {% if not is_clerk %}<a href="/ui/admin/subscribers/{{ sub.id }}/subscribe" class="sb-act sb-new">+ اشتراك جديد</a>{% endif %}
@@ -322,7 +338,7 @@
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="10" class="p-8 text-center text-gray-500">
+                        <td colspan="10" class="text-center text-gray-500" style="padding:40px">
                             لا توجد نتائج مطابقة لبحثك.
                         </td>
                     </tr>
@@ -360,6 +376,60 @@
 {% if not is_clerk %}{% include "admin/_bulk_renew.html" %}{% endif %}
 
 <script>
+    const SB_TOTAL = {{ total | int }};
+
+    function onMasterToggle(master) {
+        toggleSelectAll(master);
+        renderSelectAllBar(master.checked ? 'page' : null);
+    }
+
+    function renderSelectAllBar(state) {
+        const bar = document.getElementById('selectAllBar');
+        if (!bar) return;
+        const onPage = document.querySelectorAll('.sub-checkbox').length;
+        const txt = document.getElementById('selectAllBarText');
+        const btn = document.getElementById('selectAllBarBtn');
+        if (state === 'page' && SB_TOTAL > onPage) {
+            txt.textContent = `اتحدد ${onPage} اللي في الصفحة دي.`;
+            btn.textContent = `تحديد كل الـ ${SB_TOTAL} مشترك في النتايج`;
+            btn.style.display = '';
+            bar.style.display = 'flex';
+        } else if (state === 'all') {
+            txt.textContent = `اتحدد كل اللي في النتايج: ${selectedSubs.size} اشتراك (الملغي واللي من غير اشتراك مش بيتحددوا).`;
+            btn.style.display = 'none';
+            bar.style.display = 'flex';
+        } else {
+            bar.style.display = 'none';
+        }
+    }
+
+    async function selectAllMatching() {
+        const btn = document.getElementById('selectAllBarBtn');
+        btn.disabled = true;
+        btn.textContent = 'جاري التحديد...';
+        const params = new URLSearchParams(window.location.search);
+        params.delete('page'); params.delete('size');
+        try {
+            const res = await fetch('/ui/admin/subscribers/selectable?' + params.toString());
+            if (!res.ok) throw new Error();
+            const data = await res.json();
+            data.items.forEach(item => selectedSubs.set(String(item.id), item));
+            savePersistentSubs();
+            syncCheckboxStates();
+            renderSelectAllBar('all');
+        } catch (e) {
+            showToast('❌ تعذر تحديد الكل، حاول تاني', true);
+            renderSelectAllBar('page');
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    if (typeof clearAllSelections === 'function') {
+        const _clearAll = clearAllSelections;
+        clearAllSelections = function () { _clearAll(); renderSelectAllBar(null); };
+    }
+
     async function deleteSubscriberBtn(btn) {
         const subscriberId = btn.getAttribute('data-id');
         const name = btn.getAttribute('data-name');

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ meta.title }} — {{ month_label }} — {{ garage_name }}</title>
+  <style>
+    @page { size: A4; margin: 14mm; }
+    * { box-sizing: border-box; }
+    body { font-family: "Segoe UI", Tahoma, Arial, sans-serif; color: #111; font-size: 13px; margin: 0; padding: 16px; }
+    h1 { font-size: 20px; margin: 0; }
+    h2 { font-size: 16px; margin: 4px 0 0; font-weight: 600; }
+    .head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #111; padding-bottom: 8px; margin-bottom: 12px; }
+    .meta { font-size: 11px; color: #444; text-align: left; line-height: 1.6; }
+    .boxes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .box { border: 1px solid #999; padding: 8px; text-align: center; }
+    .box small { display: block; color: #555; }
+    .box strong { font-size: 17px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #999; padding: 6px 8px; text-align: right; }
+    th { background: #eee; font-size: 12px; }
+    tfoot td { font-weight: 700; background: #f5f5f5; }
+    .num { font-family: Consolas, monospace; white-space: nowrap; }
+    .short { color: #b91c1c; font-weight: 700; }
+    .over { color: #b45309; font-weight: 700; }
+    .ok { color: #047857; font-weight: 700; }
+    .cancelled { border: 2px solid #b91c1c; color: #b91c1c; padding: 8px; margin-bottom: 12px; font-weight: 700; }
+    .note { margin-top: 10px; }
+    .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 50px; }
+    .sign div { border-top: 1px solid #111; padding-top: 6px; text-align: center; }
+    .no-print { margin-bottom: 12px; }
+    .no-print button, .no-print a { padding: 6px 14px; background: #2563eb; color: #fff; border: 0; border-radius: 4px; text-decoration: none; font-size: 13px; cursor: pointer; margin-left: 6px; }
+    .no-print a { background: #4b5563; }
+    .no-print a.xl { background: #047857; }
+    .draft { border: 2px dashed #555; padding: 8px; margin-bottom: 12px; font-weight: 600; }
+    .blank { min-width: 90px; }
+    .shifts { margin-top: 18px; page-break-before: auto; }
+    .shifts h3 { font-size: 14px; margin: 14px 0 6px; }
+    .shifts table { font-size: 11.5px; }
+    .shifts th, .shifts td { padding: 4px 6px; }
+    @media print { .no-print { display: none; } body { padding: 0; } }
+  </style>
+</head>
+<body>
+{%- macro diff(d) -%}
+  {%- if d is none -%}—{%- elif d < 0 -%}<span class="short">عجز {{ (-d) | format_egp }}</span>{%- elif d > 0 -%}<span class="over">زيادة {{ d | format_egp }}</span>{%- else -%}<span class="ok">مطابق</span>{%- endif -%}
+{%- endmacro -%}
+  <div class="no-print">
+    <button onclick="window.print()">🖨 طباعة</button>
+    <a class="xl" href="/ui/admin/reports/{{ meta.slug }}/settlement/export.xlsx?month={{ month_value }}">⬇ Excel</a>
+    <a href="/ui/admin/reports/{{ meta.slug }}/settlement?month={{ month_value }}">رجوع</a>
+  </div>
+
+  <div class="head">
+    <div>
+      <h1>{{ garage_name }}</h1>
+      <h2>{{ meta.title }} — شهر {{ month_label }}</h2>
+    </div>
+    <div class="meta">
+      {% if s %}
+      تسوية رقم #{{ s.id }}<br>
+      اعتمدها: {{ names.get(s.settled_by, '—') }}<br>
+      بتاريخ: {{ s.settled_at | cairo_datetime }}
+      {% else %}
+      لسه ما اتسوّاش<br>
+      نسخة مراجعة
+      {% endif %}
+    </div>
+  </div>
+
+  {% if not s %}
+  <div class="draft">نسخة مراجعة — أرقام السستم بس. اكتب رقم الدفتر والفرق بإيدك قدام كل اسم.</div>
+  {% elif s.cancelled_at %}
+  <div class="cancelled">
+    التسوية دي اتلغت — لغاها {{ names.get(s.cancelled_by, '—') }} يوم {{ s.cancelled_at | cairo_datetime }}. السبب: {{ s.cancel_reason }}
+  </div>
+  {% endif %}
+
+  <div class="boxes">
+    <div class="box"><small>السستم</small><strong class="num">{{ sheet.system_total | format_egp }}</strong> ج.م</div>
+    <div class="box"><small>الدفتر</small>{% if sheet.book_total is not none %}<strong class="num">{{ sheet.book_total | format_egp }}</strong> ج.م{% else %}<strong>&nbsp;</strong>{% endif %}</div>
+    <div class="box"><small>الفرق</small><strong>{% if s %}{{ diff(sheet.diff_total) }}{% else %}&nbsp;{% endif %}</strong></div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>{{ meta.people_label }}</th>
+        <th>{{ meta.items_label }}</th>
+        <th>السستم</th>
+        <th>الدفتر</th>
+        <th>الفرق</th>
+        <th>ملاحظة</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for l in sheet.rows %}
+      <tr>
+        <td>{{ l.name }}</td>
+        <td class="num">{{ l.count }}</td>
+        <td class="num">{{ l.system | format_egp }}</td>
+        {% if s %}
+        <td class="num">{{ l.book | format_egp if l.book is not none else '—' }}</td>
+        <td>{{ diff(l.diff) }}</td>
+        {% else %}
+        <td class="blank"></td><td class="blank"></td>
+        {% endif %}
+        <td>{{ l.note }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" style="text-align:center">مكانش فيه فلوس في الشهر ده.</td></tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <td>الإجمالي</td>
+        <td class="num">{{ sheet.item_count }}</td>
+        <td class="num">{{ sheet.system_total | format_egp }}</td>
+        {% if s %}
+        <td class="num">{{ sheet.book_total | format_egp }}</td>
+        <td>{{ diff(sheet.diff_total) }}</td>
+        {% else %}
+        <td></td><td></td>
+        {% endif %}
+        <td></td>
+      </tr>
+    </tfoot>
+  </table>
+
+  <p style="font-size:11px;color:#555">{{ meta.rule }}</p>
+  {% if sheet.note %}<div class="note"><strong>ملاحظة:</strong> {{ sheet.note }}</div>{% endif %}
+
+  {% if is_parking and sheet.rows | selectattr('shifts') | list %}
+  <div class="shifts">
+    <h2>تفصيل الورديات</h2>
+    {% for l in sheet.rows if l.shifts %}
+    <h3>{{ l.name }} — {{ l.shifts | length }} وردية — {{ l.system | format_egp }} ج.م</h3>
+    <table>
+      <thead><tr><th>الوردية</th><th>البوابة</th><th>من</th><th>إلى</th><th>مبلغ السستم</th></tr></thead>
+      <tbody>
+        {% for sh in l.shifts %}
+        <tr>
+          <td class="num">#{{ sh.id }}</td>
+          <td class="num">{{ sh.gate_number }}</td>
+          <td>{{ sh.started_at | cairo_datetime }}</td>
+          <td>{{ sh.ended_at | cairo_datetime if sh.ended_at else 'لسه مفتوحة' }}</td>
+          <td class="num">{{ sh.total_piastres | format_egp }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="sign">
+    <div>المحاسب</div>
+    <div>المدير</div>
+  </div>
+</body>
+</html>

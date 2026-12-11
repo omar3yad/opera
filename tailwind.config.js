@@ -4,6 +4,7 @@ module.exports = {
     "./templates/**/*.html",
     "./templates/operator/**/*.html",
     "./templates/admin/**/*.html",
+    "./static/js/**/*.js",
   ],
   theme: {
     extend: {},

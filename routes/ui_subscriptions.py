@@ -11,6 +11,7 @@ from database import get_db
 from dependencies import require_admin, require_subscriptions
 from models.user import User, UserRole
 from models.parking_card import ParkingCard, CardStatus
+from models.subscriber import Subscriber
 from models.subscription import Subscription, SubscriptionStatus
 from repositories.subscription_plan_repo import SubscriptionPlanRepository
 from repositories.subscriber_repo import SubscriberRepository
@@ -166,6 +167,50 @@ async def admin_subscribers_page(
             "my_today": my_today,
         },
     )
+
+
+@router.get("/subscribers/selectable")
+async def admin_subscribers_selectable(
+    search: _OptStr = Query(None),
+    status: _OptStr = Query(None),
+    plan_id: _OptStr = Query(None),
+    expiring_days: _OptStr = Query(None),
+    card_code: _OptStr = Query(None),
+    current_user: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Every renewable subscription matching the list filters, across all pages ("select all")."""
+    sub_repo = SubscriptionRepository(db)
+    subscriber_service = SubscriberService(db, SubscriberRepository(db), PlateService(), AuditService(db))
+    subscribers, _ = await subscriber_service.get_filtered(
+        search=search,
+        status_filter=status,
+        plan_id=_parse_int(plan_id),
+        expiring_days=_parse_int(expiring_days),
+        subscription_repo=sub_repo,
+        card_code=card_code,
+        page=1,
+        size=10000,
+    )
+    plans_map = {p.id: p for p in await SubscriptionPlanRepository(db).get_all(active_only=False)}
+    items = []
+    for sub in subscribers:
+        cur = getattr(sub, "active_subscription", None)
+        if cur is None or cur.status == SubscriptionStatus.CANCELLED:
+            continue
+        plan = plans_map.get(cur.plan_id)
+        price = plan.price_piastres if plan is not None else cur.amount_paid_piastres
+        items.append({
+            "id": str(cur.id),
+            "name": sub.full_name,
+            "plate": sub.plate_number or "",
+            "plan": plan.label if plan is not None else "اشتراك",
+            "price": (price or 0) / 100.0,
+            "card": getattr(cur, "card_code", None) or "",
+            "status": cur.status.value,
+            "endDate": str(cur.end_date) if cur.end_date else "",
+        })
+    return {"items": items}
 
 
 async def _subscription_form_context(db: AsyncSession) -> dict:
@@ -531,21 +576,43 @@ async def admin_subscriptions_legacy_redirect(request: Request):
     return RedirectResponse("/ui/admin/reports/subscriptions" + (f"?{query}" if query else ""), status_code=307)
 
 
+_REPORT_PATH = "/ui/admin/reports/subscriptions"
+
+
+def _date_presets(today: date) -> list[dict[str, str]]:
+    """Quick payment-day ranges shown as buttons above the report."""
+    month_start = today.replace(day=1)
+    last_month_end = month_start - timedelta(days=1)
+    last_month_start = last_month_end.replace(day=1)
+    week_start = today - timedelta(days=(today.weekday() + 2) % 7)  # week starts Saturday
+    return [
+        {"label": "اليوم", "from": today.isoformat(), "to": today.isoformat()},
+        {"label": "امبارح", "from": (today - timedelta(days=1)).isoformat(), "to": (today - timedelta(days=1)).isoformat()},
+        {"label": "الأسبوع ده", "from": week_start.isoformat(), "to": today.isoformat()},
+        {"label": "الشهر ده", "from": month_start.isoformat(), "to": today.isoformat()},
+        {"label": "الشهر اللي فات", "from": last_month_start.isoformat(), "to": last_month_end.isoformat()},
+    ]
+
+
 @router.get("/reports/subscriptions")
 async def admin_subscriptions_page(
     request: Request,
     status: _OptStr = Query(None),
     plan_id: _OptStr = Query(None),
     operator_id: _OptStr = Query(None),
+    q: _OptStr = Query(None),
     card_code: _OptStr = Query(None),
+    kind: _OptStr = Query(None),
     month: _OptStr = Query(None),
     date_from: _OptStr = Query(None),
     date_to: _OptStr = Query(None),
+    sort: _OptStr = Query(None),
     page: int = Query(1, ge=1),
     size: int = Query(30, ge=1, le=500),
     current_user: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
+    from urllib.parse import urlencode
     from utils.time import parse_day_range
     parsed_plan_id = _parse_int(plan_id)
     parsed_status = _parse_subscription_status(status)
@@ -553,39 +620,55 @@ async def admin_subscriptions_page(
     # Filter by payment day (from/to), like the revenue report. An old ?month=
     # link still works: it becomes that month's first and last day.
     paid_from, paid_to = parse_day_range(date_from, date_to, month)
+    sort = SubscriptionRepository.valid_sort(sort)
+    kind = kind if kind in ("new", "renewal") else ""
+    # One search box (name / plate / phone / card). Old ?card_code= links
+    # still work: the code is used as the search text.
+    q = (q or card_code or "").strip()
 
     sub_repo = SubscriptionRepository(db)
     plan_repo = SubscriptionPlanRepository(db)
-    subscriber_repo = SubscriberRepository(db)
 
-    subscriptions, total, total_amount = await sub_repo.get_filtered(
-        with_amount=True,
+    filters = dict(
         status=parsed_status,
         plan_id=parsed_plan_id,
-        card_code=card_code,
         collected_by=parsed_operator_id,
         paid_from=paid_from,
         paid_to=paid_to,
-        page=page,
-        size=size,
+        search=q or None,
+        kind=kind or None,
     )
+    subscriptions, total, total_amount = await sub_repo.get_filtered(
+        with_amount=True, sort=sort or None, page=page, size=size, **filters,
+    )
+    total_pages = (total + size - 1) // size if total > 0 else 1
+    if page > total_pages:  # a page past the end (typed or stale) shows the last one
+        page = total_pages
+        subscriptions, total, total_amount = await sub_repo.get_filtered(
+            with_amount=True, sort=sort or None, page=page, size=size, **filters,
+        )
+    summary = await sub_repo.get_report_summary(**filters)
 
+    # All plans and all users, inactive ones too: old subscriptions were sold
+    # on plans that are now closed and collected by staff who have left.
     all_plans = await plan_repo.get_all(active_only=False)
-    active_plans = [p for p in all_plans if p.is_active]
+    plans_list = sorted(all_plans, key=lambda p: (not p.is_active, p.label or ""))
     plans_map = {p.id: p for p in all_plans}
+    for row in summary["plans"]:
+        plan = plans_map.get(row["plan_id"])
+        row["label"] = plan.label if plan else "—"
 
     users_res = await db.execute(
-        select(User).where(User.is_active == True).order_by(User.full_name)
+        select(User).order_by(User.is_active.desc(), User.full_name)
     )
     operators = list(users_res.scalars().all())
 
-    # Fetch subscribers, cards, and collectors in batch
+    # Fetch subscribers, cards, and collectors in batch (one query each)
     subscriber_ids = list({s.subscriber_id for s in subscriptions})
     subscribers_map = {}
-    for sid in subscriber_ids:
-        sub = await subscriber_repo.get_by_id(sid)
-        if sub:
-            subscribers_map[sid] = sub
+    if subscriber_ids:
+        subs_res = await db.execute(select(Subscriber).where(Subscriber.id.in_(subscriber_ids)))
+        subscribers_map = {s.id: s for s in subs_res.scalars().all()}
 
     card_ids = list({s.card_id for s in subscriptions if s.card_id})
     cards_map = {}
@@ -599,21 +682,47 @@ async def admin_subscriptions_page(
         collectors_res = await db.execute(select(User).where(User.id.in_(collector_ids)))
         collectors_map = {u.id: u for u in collectors_res.scalars().all()}
 
-    enriched_items = []
-    for s in subscriptions:
-        sub_obj = subscribers_map.get(s.subscriber_id)
-        plan_obj = plans_map.get(s.plan_id)
-        collector_obj = collectors_map.get(s.collected_by)
-        card_obj = cards_map.get(s.card_id)
-        enriched_items.append({
+    enriched_items = [
+        {
             "subscription": s,
-            "subscriber": sub_obj,
-            "plan": plan_obj,
-            "collector": collector_obj,
-            "card": card_obj,
-        })
+            "subscriber": subscribers_map.get(s.subscriber_id),
+            "plan": plans_map.get(s.plan_id),
+            "collector": collectors_map.get(s.collected_by),
+            "card": cards_map.get(s.card_id),
+            "is_renewal": bool(s.previous_subscription_id or (s.renewal_count or 0) > 0),
+        }
+        for s in subscriptions
+    ]
 
-    total_pages = (total + size - 1) // size if total > 0 else 1
+    # Current filters as URL params. Every link on the page (pages, sorting,
+    # quick dates, CSV) is built from this one dict so none forgets a filter.
+    current = {
+        "q": q,
+        "status": parsed_status.value if parsed_status else "",
+        "plan_id": parsed_plan_id or "",
+        "operator_id": parsed_operator_id or "",
+        "kind": kind,
+        "date_from": paid_from.isoformat() if paid_from else "",
+        "date_to": paid_to.isoformat() if paid_to else "",
+        "sort": sort,
+        "size": size if size != 30 else "",
+        "page": page,
+    }
+
+    def url_with(**changes) -> str:
+        """This report's URL with the current filters, some of them changed.
+        Changing anything but the page goes back to page 1."""
+        params = {**current, **changes}
+        if "page" not in changes:
+            params["page"] = 1
+        if params.get("page") == 1:
+            params["page"] = ""
+        query = urlencode({k: v for k, v in params.items() if v not in ("", None)})
+        return _REPORT_PATH + (f"?{query}" if query else "")
+
+    csv_params = {k: v for k, v in current.items() if k not in ("page", "size") and v not in ("", None)}
+    csv_url = "/api/v1/subscriptions/export/csv" + (f"?{urlencode(csv_params)}" if csv_params else "")
+    has_filters = any(current[k] for k in ("q", "status", "plan_id", "operator_id", "kind", "date_from", "date_to"))
 
     templates = request.app.state.templates
     return templates.TemplateResponse(
@@ -624,17 +733,24 @@ async def admin_subscriptions_page(
             "subscriptions": enriched_items,
             "total": total,
             "total_amount_piastres": total_amount,
+            "summary": summary,
             "page": page,
             "size": size,
             "total_pages": total_pages,
-            "plans": active_plans,
-            "status": parsed_status.value if parsed_status else "",
-            "plan_id": parsed_plan_id,
-            "card_code": card_code or "",
+            "plans": plans_list,
             "operators": operators,
+            "status": current["status"],
+            "plan_id": parsed_plan_id,
             "operator_id": parsed_operator_id,
-            "date_from": paid_from.isoformat() if paid_from else "",
-            "date_to": paid_to.isoformat() if paid_to else "",
+            "q": q,
+            "kind": kind,
+            "date_from": current["date_from"],
+            "date_to": current["date_to"],
+            "sort": sort,
+            "url_with": url_with,
+            "csv_url": csv_url,
+            "has_filters": has_filters,
+            "date_presets": _date_presets(cairo_now().date()),
         },
     )
 

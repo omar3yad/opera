@@ -90,6 +90,8 @@ from services.exceptions import (
 from models.parking_card import CardStatus
 from services.subscriber_onboarding import onboard_subscriber
 
+from services.settlement_service import SettledMonthLockedError
+
 router = APIRouter(prefix="/api/v1/subscriptions", tags=["subscriptions"])
 
 
@@ -422,6 +424,12 @@ async def delete_subscriber(
             detail=e.message,
             headers={"X-Error-Code": "SUBSCRIBER_NOT_FOUND"},
         )
+    except SettledMonthLockedError as e:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=e.message,
+            headers={"X-Error-Code": "MONTH_SETTLED"},
+        )
     return None
 
 
@@ -597,6 +605,9 @@ async def export_subscriptions_csv(
     month: _OptStr = Query(None),
     date_from: _OptStr = Query(None),
     date_to: _OptStr = Query(None),
+    q: _OptStr = Query(None),
+    kind: _OptStr = Query(None),
+    sort: _OptStr = Query(None),
     current_user: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
@@ -614,6 +625,9 @@ async def export_subscriptions_csv(
         collected_by=parsed_operator_id,
         paid_from=paid_from,
         paid_to=paid_to,
+        search=q,
+        kind=kind if kind in ("new", "renewal") else None,
+        sort=sort,
     )
 
     generator = generate_subscriptions_csv(rows)
@@ -775,6 +789,12 @@ async def delete_subscription(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=e.message,
             headers={"X-Error-Code": "SUBSCRIPTION_NOT_FOUND"},
+        )
+    except SettledMonthLockedError as e:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=e.message,
+            headers={"X-Error-Code": "MONTH_SETTLED"},
         )
     return None
 

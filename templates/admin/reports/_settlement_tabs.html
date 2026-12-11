@@ -1,0 +1,13 @@
+{#- Report | Settlement tabs. Needs: tab_slug ('revenue' | 'subscriptions'), tab_active ('report' | 'settlement'). -#}
+{%- set _report_url = '/ui/admin/reports/' ~ tab_slug -%}
+{%- set _report_label = 'التقرير' -%}
+{%- set _settle_label = 'تسوية الانتظار' if tab_slug == 'revenue' else 'تسوية الاشتراكات' -%}
+{%- set _on = 'bg-indigo-600 text-white shadow' -%}
+{%- set _off = 'text-gray-300 hover:text-white hover:bg-gray-800' -%}
+<div class="inline-flex items-center gap-1 bg-gray-900 border border-gray-800 rounded-xl p-1 text-sm font-semibold">
+  <a href="{{ _report_url }}" class="px-4 py-1.5 rounded-lg transition {{ _on if tab_active == 'report' else _off }}">{{ _report_label }}</a>
+  <a href="{{ _report_url }}/settlement" class="px-4 py-1.5 rounded-lg transition flex items-center gap-1.5 {{ _on if tab_active == 'settlement' else _off }}">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+    {{ _settle_label }}
+  </a>
+</div>

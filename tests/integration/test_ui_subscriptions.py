@@ -383,3 +383,178 @@ async def test_card_code_filter_and_display_in_tables(async_client: AsyncClient,
     assert "User Alpha" in resp_users_filtered.text
     assert "CARD-SPECIAL-777" in resp_users_filtered.text
     assert "User Beta" not in resp_users_filtered.text
+
+
+@pytest.mark.asyncio
+async def test_subscriptions_report_sort_paid_column_and_inactive_filters(
+    async_client: AsyncClient, db_session: AsyncSession, auth_service: AuthService
+):
+    admin = await setup_admin(db_session, auth_service, async_client)
+    old_plan = SubscriptionPlan(label="Closed Plan", duration_days=30, price_piastres=10000,
+                                is_active=False, created_by=admin.id)
+    left = User(username="left_clerk", full_name="Left Clerk", role=UserRole.OPERATOR, gate_number=1,
+                is_active=False, hashed_password="x")
+    db_session.add_all([old_plan, left])
+    await db_session.flush()
+
+    today = date.today()
+    for name, start in (("Early Sub", today - timedelta(days=20)), ("Late Sub", today)):
+        s = Subscriber(full_name=name, plate_number=f"ا ب {len(name)}{start.day}")
+        card = ParkingCard(card_code=f"CARD-{name}", status=CardStatus.IN_USE)
+        db_session.add_all([s, card])
+        await db_session.flush()
+        db_session.add(Subscription(
+            subscriber_id=s.id, plan_id=old_plan.id, card_id=card.id, plate_number=s.plate_number,
+            status=SubscriptionStatus.ACTIVE, start_date=start, end_date=start + timedelta(days=30),
+            amount_paid_piastres=10000, plan_price_snapshot=10000, collected_by=left.id,
+            paid_at=datetime(2026, 3, 5, 10, 0),
+        ))
+    await db_session.commit()
+
+    asc = (await async_client.get("/ui/admin/reports/subscriptions?sort=start_asc")).text
+    assert asc.index("Early Sub") < asc.index("Late Sub")
+    desc = (await async_client.get("/ui/admin/reports/subscriptions?sort=start_desc")).text
+    assert desc.index("Late Sub") < desc.index("Early Sub")
+
+    # Payment-day column, no delete button, closed plan + inactive clerk still filterable.
+    assert "تاريخ الدفع" in asc and "2026-03-05" in asc
+    assert "deleteSubscriptionBtn" not in asc
+    assert "Closed Plan (موقوفة)" in asc
+    assert "Left Clerk (موقوف)" in asc
+
+
+async def _seed_report(db: AsyncSession, admin: User):
+    """Three subscriptions: two new (A, B) and one renewal of A."""
+    plan_a = SubscriptionPlan(label="Plan A", duration_days=30, price_piastres=240000, is_active=True, created_by=admin.id)
+    plan_b = SubscriptionPlan(label="Plan B", duration_days=30, price_piastres=370000, is_active=True, created_by=admin.id)
+    db.add_all([plan_a, plan_b])
+    await db.flush()
+    today = date.today()
+    ahmed = Subscriber(full_name="Ahmed Report", plate_number="د ق 3264", phone_number="01001234567")
+    mona = Subscriber(full_name="Mona Report", plate_number="س ع 8344", phone_number="01119998887")
+    c1, c2, c3 = (ParkingCard(card_code=f"RC-{i}", status=CardStatus.IN_USE) for i in (1, 2, 3))
+    db.add_all([ahmed, mona, c1, c2, c3])
+    await db.flush()
+    first = Subscription(subscriber_id=ahmed.id, plan_id=plan_a.id, card_id=c1.id, plate_number=ahmed.plate_number,
+                         status=SubscriptionStatus.EXPIRED, start_date=today - timedelta(days=40),
+                         end_date=today - timedelta(days=10), amount_paid_piastres=240000, plan_price_snapshot=240000)
+    db.add(first)
+    await db.flush()
+    db.add_all([
+        Subscription(subscriber_id=ahmed.id, plan_id=plan_a.id, card_id=c2.id, plate_number=ahmed.plate_number,
+                     status=SubscriptionStatus.ACTIVE, start_date=today - timedelta(days=10),
+                     end_date=today + timedelta(days=20), amount_paid_piastres=240000, plan_price_snapshot=240000,
+                     previous_subscription_id=first.id, renewal_count=1),
+        Subscription(subscriber_id=mona.id, plan_id=plan_b.id, card_id=c3.id, plate_number=mona.plate_number,
+                     status=SubscriptionStatus.ACTIVE, start_date=today, end_date=today + timedelta(days=30),
+                     amount_paid_piastres=370000, plan_price_snapshot=370000),
+    ])
+    await db.commit()
+    return plan_a, plan_b
+
+
+@pytest.mark.asyncio
+async def test_subscriptions_report_search_kind_summary(
+    async_client: AsyncClient, db_session: AsyncSession, auth_service: AuthService
+):
+    admin = await setup_admin(db_session, auth_service, async_client)
+    plan_a, plan_b = await _seed_report(db_session, admin)
+    url = "/ui/admin/reports/subscriptions"
+
+    # Search: name, plate typed without spaces in Arabic-Indic digits, phone, card code.
+    for q in ("mona", "سع٨٣٤٤", "0111999", "RC-3"):
+        html = (await async_client.get(url, params={"q": q})).text
+        assert "Mona Report" in html and "Ahmed Report" not in html, q
+    # Old ?card_code= links still work.
+    html = (await async_client.get(url, params={"card_code": "RC-3"})).text
+    assert "Mona Report" in html and "Ahmed Report" not in html
+
+    # Kind filter.
+    html = (await async_client.get(url, params={"kind": "renewal"})).text
+    assert "Ahmed Report" in html and "Mona Report" not in html
+
+    # Summary over all rows: 2 new (2,400 + 3,700), 1 renewal (2,400), per plan.
+    html = (await async_client.get(url)).text
+    assert "6,100 ج.م" in html and "2,400 ج.م" in html
+    assert "Plan A" in html and "4,800 ج.م" in html and "3,700 ج.م" in html
+
+    # Western digits everywhere (no Arabic-Indic counters).
+    report_area = html.split('id="pageSizeSelect"')[0]
+    assert not any(d in report_area.split("تقرير الاشتراكات</h1>")[1] for d in "٠١٢٣٤٥٦٧٨٩")
+    assert "صفحة <strong class=\"text-white font-mono\">1</strong>" in html
+
+    # Status filter has no English labels.
+    assert "(ACTIVE)" not in html
+
+
+@pytest.mark.asyncio
+async def test_subscriptions_report_sorts_pages_and_links_keep_filters(
+    async_client: AsyncClient, db_session: AsyncSession, auth_service: AuthService
+):
+    admin = await setup_admin(db_session, auth_service, async_client)
+    await _seed_report(db_session, admin)
+    url = "/ui/admin/reports/subscriptions"
+
+    html = (await async_client.get(url, params={"sort": "amount_desc"})).text
+    assert html.index("Mona Report") < html.index("Ahmed Report")
+    html = (await async_client.get(url, params={"sort": "end_asc"})).text
+    body = html.split("<tbody")[1]
+    assert body.index("Ahmed Report") < body.index("Mona Report")
+    # Unknown sort is ignored, not an error.
+    assert (await async_client.get(url, params={"sort": "drop_table"})).status_code == 200
+
+    # Page past the end shows the last page; links keep every filter and the sort.
+    html = (await async_client.get(url, params={"size": 1, "page": 99, "kind": "new", "sort": "start_asc"})).text
+    assert "صفحة <strong class=\"text-white font-mono\">2</strong>" in html
+    assert "page=1" not in html  # first page link drops page=1
+    assert "kind=new" in html and "sort=start_asc" in html and "size=1" in html
+    assert 'data-url="/ui/admin/reports/subscriptions?kind=new&amp;sort=start_asc&amp;size=1&amp;page=PAGE_N"' in html
+    # CSV link carries filters and sort, not the page.
+    assert "/api/v1/subscriptions/export/csv?kind=new&amp;sort=start_asc" in html
+
+    # Subscriber name is a real link (Ctrl+Click / new tab work).
+    assert 'href="/ui/admin/subscribers/' in html
+
+
+@pytest.mark.asyncio
+async def test_subscriptions_csv_uses_report_filters(
+    async_client: AsyncClient, db_session: AsyncSession, auth_service: AuthService
+):
+    admin = await setup_admin(db_session, auth_service, async_client)
+    await _seed_report(db_session, admin)
+    resp = await async_client.get("/api/v1/subscriptions/export/csv", params={"q": "ahmed", "kind": "renewal"})
+    assert resp.status_code == 200
+    assert "Ahmed Report" in resp.text and "Mona Report" not in resp.text
+    assert resp.text.count("Ahmed Report") == 1
+
+
+@pytest.mark.asyncio
+async def test_subscribers_select_all_across_pages(async_client: AsyncClient, db_session: AsyncSession, auth_service: AuthService):
+    """"Select all" returns every renewable subscription matching the filters, not just one page."""
+    admin = await setup_admin(db_session, auth_service, async_client)
+    plan = SubscriptionPlan(label="Bulk Plan", duration_days=30, price_piastres=240000, is_active=True, created_by=admin.id)
+    db_session.add(plan)
+    await db_session.flush()
+    for i in range(5):
+        s = Subscriber(full_name=f"Bulk {i}", plate_number=f"ب ل ك {i}")
+        db_session.add(s)
+        card = ParkingCard(card_code=f"BULK-{i}", status=CardStatus.IN_USE)
+        db_session.add(card)
+        await db_session.flush()
+        db_session.add(Subscription(
+            subscriber_id=s.id, plan_id=plan.id, card_id=card.id, plate_number=s.plate_number,
+            status=SubscriptionStatus.CANCELLED if i == 4 else SubscriptionStatus.EXPIRED,
+            start_date=date.today() - timedelta(days=60), end_date=date.today() - timedelta(days=30),
+            amount_paid_piastres=240000, plan_price_snapshot=240000,
+        ))
+    db_session.add(Subscriber(full_name="Bulk none", plate_number="ب ل ك ٩"))
+    await db_session.commit()
+
+    page = await async_client.get("/ui/admin/subscribers?search=Bulk&size=2")
+    assert page.status_code == 200 and 'id="selectAllBar"' in page.text
+
+    res = await async_client.get("/ui/admin/subscribers/selectable?search=Bulk&page=1&size=2")
+    assert res.status_code == 200
+    items = res.json()["items"]
+    assert sorted(i["name"] for i in items) == ["Bulk 0", "Bulk 1", "Bulk 2", "Bulk 3"]
+    assert all(i["price"] == 2400 and i["plan"] == "Bulk Plan" for i in items)

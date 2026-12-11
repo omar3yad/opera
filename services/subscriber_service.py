@@ -219,6 +219,10 @@ class SubscriberService:
         subscriptions = sub_res.scalars().all()
         sub_ids = [s.id for s in subscriptions]
 
+        # Money in a settled month is closed.
+        from services.settlement_service import SettlementService
+        await SettlementService(self.db).ensure_subscriptions_unlocked(list(subscriptions))
+
         # Free all linked cards back to AVAILABLE
         card_ids = [s.card_id for s in subscriptions if s.card_id]
         if card_ids:

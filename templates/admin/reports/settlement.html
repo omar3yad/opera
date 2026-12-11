@@ -1,0 +1,395 @@
+{% extends "admin/base_admin.html" %}
+
+{% block title %}{{ meta.title }} — {{ month_label }}{% endblock %}
+
+{%- macro money(p) -%}{{ p | format_egp }} <span class="text-xs font-normal text-gray-400">ج.م</span>{%- endmacro -%}
+
+{%- macro diff_badge(d) -%}
+  {%- if d is none -%}
+    <span class="text-gray-500">—</span>
+  {%- elif d < 0 -%}
+    <span class="font-bold text-red-400">عجز {{ (-d) | format_egp }}</span>
+  {%- elif d > 0 -%}
+    <span class="font-bold text-amber-400">زيادة {{ d | format_egp }}</span>
+  {%- else -%}
+    <span class="font-bold text-emerald-400">مطابق ✓</span>
+  {%- endif -%}
+{%- endmacro -%}
+
+{% block admin_content %}
+{%- set s = view.settlement -%}
+{%- set is_parking = meta.slug == 'revenue' -%}
+<div class="space-y-5">
+
+  <!-- Header + tabs -->
+  <div class="flex flex-col gap-3">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 class="text-2xl font-bold text-white">{{ meta.title }}</h1>
+        <p class="text-sm text-gray-400 mt-1">قارن رقم السستم بالمكتوب في دفتر المحاسب، واعتمد الشهر. {{ meta.rule }}</p>
+      </div>
+      <div class="self-start">{% with tab_slug=meta.slug, tab_active='settlement' %}{% include "admin/reports/_settlement_tabs.html" %}{% endwith %}</div>
+    </div>
+  </div>
+
+  {% if ok %}
+  <div class="rounded-xl border border-emerald-600/50 bg-emerald-950/50 text-emerald-200 px-4 py-3 text-sm font-semibold">{{ ok }}</div>
+  {% endif %}
+  {% if error %}
+  <div class="rounded-xl border border-red-600/50 bg-red-950/50 text-red-200 px-4 py-3 text-sm font-semibold">{{ error }}</div>
+  {% endif %}
+
+  <!-- Month strip -->
+  <div class="bg-gray-900 border border-gray-800 rounded-xl px-4 py-3">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+      <div class="flex items-center gap-4 text-xs text-gray-400">
+        <span class="font-semibold text-gray-300">الشهر</span>
+        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>اتسوّى</span>
+        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span>مستني تسوية</span>
+        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-gray-500"></span>الشهر الحالي</span>
+      </div>
+      <form method="GET" class="flex items-center gap-2 text-xs">
+        <label for="monthPick" class="text-gray-400">شهر أقدم:</label>
+        <input id="monthPick" type="month" name="month" value="{{ month_value }}" onchange="this.form.submit()"
+          class="bg-gray-800 border border-gray-700 text-gray-200 rounded-lg px-2 py-1 focus:outline-none focus:border-indigo-500">
+      </form>
+    </div>
+    <div class="flex flex-wrap gap-1.5" dir="rtl">
+      {% for m in strip %}
+        {%- set dot = 'bg-emerald-400' if m.status == 'settled' else ('bg-amber-400' if m.status == 'pending' else 'bg-gray-500') -%}
+        <a href="?month={{ m.value }}"
+           class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm transition {{ 'bg-indigo-600 border-indigo-500 text-white shadow' if m.selected else 'border-gray-800 bg-gray-800/50 text-gray-300 hover:bg-gray-800 hover:text-white' }}"
+           title="{{ 'اتسوّى' if m.status == 'settled' else ('لسه ما اتسوّاش' if m.status == 'pending' else 'الشهر الحالي') }}">
+          <span class="w-2 h-2 rounded-full {{ dot }}"></span>
+          <span class="font-semibold">{{ m.label }}</span>
+          <span class="text-[11px] opacity-60">{{ m.year }}</span>
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if s %}
+  {# ================================ SETTLED ================================ #}
+  <div class="rounded-xl border border-emerald-600/50 bg-emerald-950/30 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-full bg-emerald-600/20 border border-emerald-500/50 flex items-center justify-center text-emerald-300 text-xl">✓</div>
+      <div>
+        <div class="text-lg font-bold text-emerald-200">{{ month_label }} اتسوّى</div>
+        <div class="text-xs text-emerald-300/80">
+          اعتمدها {{ names.get(s.settled_by, '—') }} يوم {{ s.settled_at | cairo_datetime }} — الشهر مقفول ومحدش يقدر يعدّل فلوسه.
+        </div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <a href="/ui/admin/settlements/{{ s.id }}/print" target="_blank"
+         class="bg-gray-800 hover:bg-gray-700 text-gray-100 border border-gray-700 px-4 py-2 rounded-lg text-sm font-semibold">🖨 طباعة التسوية</a>
+      <a href="/ui/admin/reports/{{ meta.slug }}/settlement/export.xlsx?month={{ month_value }}"
+         class="bg-gray-800 hover:bg-gray-700 text-emerald-300 border border-gray-700 px-4 py-2 rounded-lg text-sm font-semibold">⬇ Excel</a>
+      <button type="button" onclick="document.getElementById('cancelBox').classList.toggle('hidden')"
+         class="bg-transparent hover:bg-red-950/50 text-red-300 border border-red-700/60 px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer">إلغاء التسوية</button>
+    </div>
+  </div>
+
+  <form id="cancelBox" method="POST" action="/ui/admin/settlements/{{ s.id }}/cancel"
+        class="hidden rounded-xl border border-red-700/60 bg-red-950/30 p-4 space-y-3"
+        onsubmit="return confirm('متأكد؟ الشهر هيرجع مفتوح وتقدر تسوّيه تاني.');">
+    <div class="text-sm text-red-200 font-semibold">إلغاء التسوية بيرجّع الشهر مفتوح. التسوية القديمة بتفضل محفوظة في السجل.</div>
+    <input name="reason" required maxlength="500" placeholder="سبب الإلغاء (مطلوب)"
+      class="w-full bg-gray-900 border border-gray-700 text-gray-100 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500">
+    <button type="submit" class="bg-red-700 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-bold cursor-pointer">تأكيد الإلغاء</button>
+  </form>
+
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <div class="bg-gray-900 border border-gray-800 rounded-xl p-4">
+      <div class="text-xs text-gray-400">السستم</div>
+      <div class="text-2xl font-extrabold text-white font-mono mt-1">{{ money(s.system_total_piastres) }}</div>
+      <div class="text-[11px] text-gray-500 mt-1">{{ s.item_count }} {{ meta.items_label }}</div>
+    </div>
+    <div class="bg-gray-900 border border-gray-800 rounded-xl p-4">
+      <div class="text-xs text-gray-400">الدفتر</div>
+      <div class="text-2xl font-extrabold text-white font-mono mt-1">{{ money(s.book_total_piastres) }}</div>
+    </div>
+    <div class="bg-gray-900 border border-gray-800 rounded-xl p-4">
+      <div class="text-xs text-gray-400">الفرق</div>
+      <div class="text-2xl mt-1">{{ diff_badge(s.difference_piastres) }}</div>
+    </div>
+  </div>
+
+  <div class="bg-gray-900 border border-gray-800 rounded-xl overflow-x-auto">
+    <table class="w-full text-sm text-right">
+      <thead class="bg-gray-800/60 text-gray-400 text-xs">
+        <tr>
+          <th class="p-3">{{ meta.people_label }}</th>
+          <th class="p-3">{{ meta.items_label }}</th>
+          <th class="p-3">السستم</th>
+          <th class="p-3">الدفتر</th>
+          <th class="p-3">الفرق</th>
+          <th class="p-3">ملاحظة</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-800">
+        {% for l in s.lines %}
+        <tr>
+          <td class="p-3 font-semibold text-white">{{ l.user_name }}</td>
+          <td class="p-3 font-mono text-gray-300">{{ l.item_count }}</td>
+          <td class="p-3 font-mono text-gray-200">{{ money(l.system_piastres) }}</td>
+          <td class="p-3 font-mono text-gray-200">{% if l.book_piastres is not none %}{{ money(l.book_piastres) }}{% else %}<span class="text-gray-500">—</span>{% endif %}</td>
+          <td class="p-3">{{ diff_badge(l.difference_piastres) }}</td>
+          <td class="p-3 text-gray-300">{{ l.note or '' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="p-6 text-center text-gray-500">مكانش فيه فلوس في الشهر ده.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if s.note %}
+    <div class="border-t border-gray-800 p-3 text-sm text-gray-300"><span class="text-gray-500">ملاحظة التسوية:</span> {{ s.note }}</div>
+    {% endif %}
+  </div>
+
+  {% else %}
+  {# ============================== NOT SETTLED ============================== #}
+  {% for b in view.blockers %}
+  <div class="rounded-xl border border-amber-600/50 bg-amber-950/30 text-amber-200 px-4 py-3 text-sm font-semibold">⚠ {{ b }}</div>
+  {% endfor %}
+
+  <form method="POST" action="/ui/admin/reports/{{ meta.slug }}/settlement" id="settleForm"
+        onsubmit="return confirmSettle();" class="space-y-4">
+    <input type="hidden" name="month" value="{{ month_value }}">
+
+    <!-- Live summary -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div class="bg-gray-900 border border-gray-800 rounded-xl p-4">
+        <div class="text-xs text-gray-400">السستم</div>
+        <div class="text-2xl font-extrabold text-white font-mono mt-1 whitespace-nowrap">{{ money(view.system_total_piastres) }}</div>
+        <div class="text-[11px] text-gray-500 mt-1">{{ view.item_count }} {{ meta.items_label }} · {{ view.people | length }} {{ meta.people_label }}</div>
+      </div>
+      <div class="bg-gray-900 border border-gray-800 rounded-xl p-4">
+        <div class="text-xs text-gray-400">الدفتر</div>
+        <div id="sumBook" class="text-2xl font-extrabold text-gray-500 font-mono mt-1 whitespace-nowrap">—</div>
+        <div id="sumFilled" class="text-[11px] text-gray-500 mt-1">لسه مفيش أرقام</div>
+      </div>
+      <div id="sumDiffCard" class="bg-gray-900 border border-gray-800 rounded-xl p-4 transition">
+        <div class="text-xs text-gray-400">الفرق</div>
+        <div id="sumDiff" class="text-2xl mt-1 whitespace-nowrap"><span class="text-gray-500">—</span></div>
+        <div class="text-[11px] text-gray-500 mt-1">الدفتر ناقص السستم</div>
+      </div>
+    </div>
+
+    <div class="bg-gray-900 border border-gray-800 rounded-xl overflow-x-auto">
+      <div class="px-4 py-3 border-b border-gray-800 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="text-white font-bold">{{ meta.title }} — {{ month_label }}</div>
+          <div class="text-xs text-gray-400 mt-0.5">اكتب رقم الدفتر لكل واحد، أو الإجمالي بس في آخر صف.</div>
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="/ui/admin/reports/{{ meta.slug }}/settlement/print?month={{ month_value }}" target="_blank"
+             title="ورقة فيها أرقام السستم وخانات فاضية للدفتر"
+             class="flex items-center gap-1.5 bg-gray-800 hover:bg-gray-700 text-gray-100 border border-gray-700 px-3 py-1.5 rounded-lg text-xs font-semibold">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V3h12v6M6 18H4a1 1 0 01-1-1v-6a2 2 0 012-2h14a2 2 0 012 2v6a1 1 0 01-1 1h-2M6 14h12v7H6z"/></svg>
+            طباعة
+          </a>
+          <a href="/ui/admin/reports/{{ meta.slug }}/settlement/export.xlsx?month={{ month_value }}"
+             class="flex items-center gap-1.5 bg-gray-800 hover:bg-gray-700 text-emerald-300 border border-gray-700 px-3 py-1.5 rounded-lg text-xs font-semibold">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+            Excel
+          </a>
+        </div>
+      </div>
+      <table class="w-full text-sm text-right">
+        <thead class="bg-gray-800/60 text-gray-400 text-xs">
+          <tr>
+            <th class="px-4 py-2.5">{{ meta.people_label }}</th>
+            <th class="px-3 py-2.5 w-20">{{ meta.items_label }}</th>
+            <th class="px-3 py-2.5 w-36">السستم</th>
+            <th class="px-3 py-2.5 w-44">الدفتر</th>
+            <th class="px-3 py-2.5 w-36">الفرق</th>
+            <th class="px-4 py-2.5">ملاحظة</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-800">
+          {% for p in view.people %}
+          <tr class="person-row transition hover:bg-gray-800/30" data-system="{{ p.system_piastres }}">
+            <td class="px-4 py-2.5 font-semibold text-white whitespace-nowrap">
+              {% if is_parking %}
+              <button type="button" class="flex items-center gap-2 hover:text-indigo-300 cursor-pointer" onclick="toggleShifts('{{ p.key }}')" title="عرض الورديات">
+                <svg id="arrow-{{ p.key }}" class="w-3.5 h-3.5 text-gray-500 transition" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                {{ p.name }}
+              </button>
+              {% else %}{{ p.name }}{% endif %}
+            </td>
+            <td class="px-3 py-2.5 font-mono text-gray-400">{{ p.item_count }}</td>
+            <td class="px-3 py-2.5 font-mono text-gray-200 whitespace-nowrap">{{ money(p.system_piastres) }}</td>
+            <td class="px-3 py-2">
+              <input name="book_{{ p.key }}" type="number" min="0" step="0.01" inputmode="decimal" placeholder="من الدفتر"
+                class="book-input num-input w-full bg-gray-800 border border-gray-700 text-white font-mono rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-indigo-500 disabled:opacity-50"
+                {{ 'disabled' if view.blockers }}>
+            </td>
+            <td class="px-3 py-2.5 diff-cell whitespace-nowrap"><span class="text-gray-600">—</span></td>
+            <td class="px-4 py-2">
+              <input name="note_{{ p.key }}" type="text" maxlength="300" placeholder="—"
+                class="w-full bg-transparent border border-transparent hover:border-gray-700 text-gray-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:bg-gray-800 focus:border-indigo-500 placeholder-gray-600"
+                {{ 'disabled' if view.blockers }}>
+            </td>
+          </tr>
+          {% if is_parking %}
+          <tr id="shifts-{{ p.key }}" class="hidden bg-gray-950/60">
+            <td colspan="6" class="p-0">
+              <table class="w-full text-xs text-right">
+                <thead class="text-gray-500">
+                  <tr>
+                    <th class="px-10 py-2">الوردية</th><th class="px-3 py-2">البوابة</th>
+                    <th class="px-3 py-2">من</th><th class="px-3 py-2">إلى</th><th class="px-3 py-2">مبلغ السستم</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-800/60">
+                  {% for sh in p.shifts %}
+                  <tr>
+                    <td class="px-10 py-1.5"><a href="/ui/admin/shifts/{{ sh.id }}" target="_blank" class="text-indigo-400 hover:text-indigo-300 font-mono">#{{ sh.id }}</a></td>
+                    <td class="px-3 py-1.5 text-gray-300">{{ sh.gate_number }}</td>
+                    <td class="px-3 py-1.5 text-gray-300">{{ sh.started_at | cairo_datetime }}</td>
+                    <td class="px-3 py-1.5 {{ 'text-amber-400 font-semibold' if sh.ended_at is none else 'text-gray-300' }}">{{ sh.ended_at | cairo_datetime if sh.ended_at else 'لسه مفتوحة' }}</td>
+                    <td class="px-3 py-1.5 font-mono text-gray-200">{{ sh.total_piastres | format_egp }}</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </td>
+          </tr>
+          {% endif %}
+          {% else %}
+          <tr><td colspan="6" class="p-6 text-center text-gray-500">مفيش فلوس متسجلة في الشهر ده.</td></tr>
+          {% endfor %}
+        </tbody>
+        <tfoot class="bg-gray-800/40 border-t-2 border-gray-700">
+          <tr>
+            <td class="px-4 py-3 font-bold text-white">الإجمالي</td>
+            <td class="px-3 py-3 font-mono font-bold text-white">{{ view.item_count }}</td>
+            <td class="px-3 py-3 font-mono font-bold text-white whitespace-nowrap" id="systemTotal" data-system="{{ view.system_total_piastres }}">{{ money(view.system_total_piastres) }}</td>
+            <td class="px-3 py-2">
+              <input id="bookTotal" name="book_total" type="number" min="0" step="0.01" inputmode="decimal" placeholder="إجمالي الدفتر"
+                class="num-input w-full bg-gray-900 border border-indigo-600/60 text-white font-mono font-bold rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-indigo-400 disabled:opacity-50"
+                {{ 'disabled' if view.blockers }}>
+            </td>
+            <td class="px-3 py-3 whitespace-nowrap" id="totalDiff"><span class="text-gray-600">—</span></td>
+            <td class="px-4 py-3"></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <!-- Action bar -->
+    <div class="sticky bottom-0 z-10 bg-gray-900/95 backdrop-blur border border-gray-800 rounded-xl p-4 shadow-2xl flex flex-col md:flex-row md:items-center gap-3">
+      <input id="settleNote" name="note" type="text" maxlength="500" placeholder="ملاحظة على التسوية (اختياري)"
+        class="flex-1 bg-gray-800 border border-gray-700 text-gray-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-indigo-500"
+        {{ 'disabled' if view.blockers }}>
+      <div id="barDiff" class="text-sm whitespace-nowrap px-2"></div>
+      <button type="submit" {{ 'disabled' if view.blockers }}
+        class="bg-emerald-600 hover:bg-emerald-500 disabled:bg-gray-700 disabled:text-gray-400 disabled:cursor-not-allowed text-white font-bold px-6 py-2.5 rounded-lg shadow cursor-pointer whitespace-nowrap">
+        اعتماد تسوية {{ month_label }}
+      </button>
+    </div>
+  </form>
+  {% endif %}
+
+  {% if view.history %}
+  <div class="bg-gray-900 border border-gray-800 rounded-xl p-4">
+    <div class="text-sm font-bold text-gray-300 mb-2">تسويات اتلغت للشهر ده</div>
+    <ul class="space-y-1.5 text-xs text-gray-400">
+      {% for h in view.history %}
+      <li>
+        <a href="/ui/admin/settlements/{{ h.id }}/print" target="_blank" class="text-indigo-400 hover:text-indigo-300">تسوية #{{ h.id }}</a>
+        — اعتمدها {{ names.get(h.settled_by, '—') }} ({{ h.settled_at | cairo_datetime }})،
+        ولغاها {{ names.get(h.cancelled_by, '—') }} ({{ h.cancelled_at | cairo_datetime }}):
+        <span class="text-gray-300">{{ h.cancel_reason }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<style>
+  .num-input::-webkit-outer-spin-button, .num-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .num-input { -moz-appearance: textfield; }
+  .num-input::placeholder { font-family: inherit; font-family: 'Cairo', sans-serif; font-weight: 400; color: #6b7280; }
+</style>
+<script>
+  function toggleShifts(key) {
+    document.getElementById('shifts-' + key)?.classList.toggle('hidden');
+    document.getElementById('arrow-' + key)?.classList.toggle('-rotate-90');
+  }
+
+  const fmt = (p) => (p / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  function diffHtml(d) {
+    if (d === null) return '<span class="text-gray-600">—</span>';
+    if (d < 0) return `<span class="font-bold text-red-400">عجز ${fmt(-d)}</span>`;
+    if (d > 0) return `<span class="font-bold text-amber-400">زيادة ${fmt(d)}</span>`;
+    return '<span class="font-bold text-emerald-400">مطابق ✓</span>';
+  }
+  const toP = (v) => (v === '' || v === null) ? null : Math.round(parseFloat(v) * 100);
+
+  function bookTotalPiastres() {
+    const typed = toP(document.getElementById('bookTotal')?.value ?? '');
+    if (typed !== null && !isNaN(typed)) return typed;
+    let sum = 0, any = false;
+    document.querySelectorAll('.book-input').forEach(i => {
+      const v = toP(i.value); if (v !== null && !isNaN(v)) { sum += v; any = true; }
+    });
+    return any ? sum : null;
+  }
+
+  function recalc() {
+    let sum = 0, any = false;
+    document.querySelectorAll('.person-row').forEach(row => {
+      const v = toP(row.querySelector('.book-input').value);
+      const sys = parseInt(row.dataset.system, 10);
+      row.querySelector('.diff-cell').innerHTML = diffHtml(v === null || isNaN(v) ? null : v - sys);
+      if (v !== null && !isNaN(v)) { sum += v; any = true; }
+    });
+    const totalInput = document.getElementById('bookTotal');
+    if (totalInput) totalInput.placeholder = any ? fmt(sum) + ' (مجموع الخانات)' : 'إجمالي الدفتر';
+    const sys = parseInt(document.getElementById('systemTotal')?.dataset.system || '0', 10);
+    const book = bookTotalPiastres();
+    const d = book === null ? null : book - sys;
+    const td = document.getElementById('totalDiff');
+    if (td) td.innerHTML = diffHtml(d);
+
+    // live summary cards
+    const rows = document.querySelectorAll('.person-row');
+    const filled = [...rows].filter(r => r.querySelector('.book-input').value !== '').length;
+    const sb = document.getElementById('sumBook');
+    if (sb) {
+      sb.textContent = book === null ? '—' : fmt(book);
+      sb.classList.toggle('text-white', book !== null);
+      sb.classList.toggle('text-gray-500', book === null);
+    }
+    const sf = document.getElementById('sumFilled');
+    if (sf) sf.textContent = document.getElementById('bookTotal')?.value !== ''
+      ? 'من خانة الإجمالي'
+      : (filled ? `اتكتب ${filled} من ${rows.length}` : 'لسه مفيش أرقام');
+    const sd = document.getElementById('sumDiff');
+    if (sd) sd.innerHTML = diffHtml(d);
+    const card = document.getElementById('sumDiffCard');
+    if (card) {
+      card.classList.remove('border-red-600/60', 'border-amber-600/60', 'border-emerald-600/60', 'border-gray-800');
+      card.classList.add(d === null ? 'border-gray-800' : d < 0 ? 'border-red-600/60' : d > 0 ? 'border-amber-600/60' : 'border-emerald-600/60');
+    }
+    const bd = document.getElementById('barDiff');
+    if (bd) bd.innerHTML = d === null ? '' : diffHtml(d);
+  }
+  document.querySelectorAll('.book-input, #bookTotal').forEach(i => i.addEventListener('input', recalc));
+
+  function confirmSettle() {
+    const sys = parseInt(document.getElementById('systemTotal').dataset.system, 10);
+    const book = bookTotalPiastres();
+    const rows = document.querySelectorAll('.person-row').length;
+    if (book === null && rows > 0) { alert('اكتب المبلغ اللي في الدفتر (الإجمالي أو لكل واحد).'); return false; }
+    const b = book ?? 0, d = b - sys;
+    const diffTxt = d === 0 ? 'مطابق' : (d < 0 ? 'عجز ' + fmt(-d) : 'زيادة ' + fmt(d));
+    return confirm(`اعتماد تسوية {{ month_label }}؟\n\nالسستم: ${fmt(sys)}\nالدفتر: ${fmt(b)}\nالفرق: ${diffTxt}\n\nبعد الاعتماد الشهر بيتقفل.`);
+  }
+</script>
+{% endblock %}

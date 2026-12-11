@@ -646,6 +646,10 @@ class SubscriptionService:
         if sub is None:
             raise SubscriptionNotFoundError("الاشتراك غير موجود")
 
+        # Money in a settled month is closed.
+        from services.settlement_service import SettlementService
+        await SettlementService(self.db).ensure_subscriptions_unlocked([sub])
+
         # Free card if assigned
         if sub.card_id:
             card_res = await self.db.execute(
@@ -661,6 +665,9 @@ class SubscriptionService:
             "status": sub.status.value if hasattr(sub.status, "value") else str(sub.status),
             "start_date": str(sub.start_date),
             "end_date": str(sub.end_date),
+            "amount_paid_piastres": sub.amount_paid_piastres,
+            "paid_at": str(sub.paid_at or sub.created_at),
+            "collected_by": sub.collected_by,
         }
 
         # Nullify references in any renewed subscription pointing to this one
