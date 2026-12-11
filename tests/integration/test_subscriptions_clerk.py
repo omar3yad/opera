@@ -102,7 +102,7 @@ async def test_clerk_sees_what_they_collected_today(async_client: AsyncClient, d
     admin_id, clerk_id, w, sid = await _setup(db_session, auth_service, async_client)
 
     r = await async_client.get("/ui/admin/subscribers")
-    assert "اشتراكات جددتها النهارده" in r.text
+    assert "الاشتراكات التي جددتها اليوم" in r.text
 
     assert (await async_client.post(f"/api/v1/subscriptions/{sid}/renew", json={"amount_paid_egp": 1350})).status_code == 201
     # not counted: collected by someone else, collected yesterday, cancelled
@@ -118,7 +118,7 @@ async def test_clerk_sees_what_they_collected_today(async_client: AsyncClient, d
     await db_session.commit()
 
     html = (await async_client.get("/ui/admin/subscribers")).text
-    i = html.index("اشتراكات جددتها النهارده")
+    i = html.index("الاشتراكات التي جددتها اليوم")
     card = html[i:i + 1200]
     assert ">1</div>" in card and "1,350" in card
     for wrong in ("777", "888", "999", "2,127", "2,238", "2,349"):
@@ -126,4 +126,4 @@ async def test_clerk_sees_what_they_collected_today(async_client: AsyncClient, d
 
     # the admin's page has no such card
     async_client.cookies.set("pgms_token", auth_service.create_access_token(admin_id, "admin"))
-    assert "اشتراكات جددتها النهارده" not in (await async_client.get("/ui/admin/subscribers")).text
+    assert "الاشتراكات التي جددتها اليوم" not in (await async_client.get("/ui/admin/subscribers")).text

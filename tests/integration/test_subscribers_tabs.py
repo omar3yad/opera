@@ -86,7 +86,7 @@ async def test_subscribers_page_tabs_and_actions(db_session: AsyncSession, auth_
     res = await async_client.get("/ui/admin/subscribers?status=expiring")
     assert res.status_code == 200
     html = res.text
-    assert "هيخلص خلال أسبوع" in html and 'aria-current="page"' in html
+    assert "ينتهي خلال أسبوع" in html and 'aria-current="page"' in html
     assert "مشترك expiring" in html and "مشترك active" not in html
     assert 'class="sub-checkbox' in html            # bulk renew lives here now
     assert 'id="batchRenewModal"' in html
@@ -119,3 +119,67 @@ async def test_sidebar_is_flat_and_clear(db_session: AsyncSession, auth_service:
     assert 'href="/ui/admin/reports/subscriptions"' in html
     assert "أسعار الاشتراكات" in html and "أسعار الانتظار" in html
     assert 'href="/ui/admin/subscriptions"' not in html
+
+
+@pytest.mark.asyncio
+async def test_subscribers_page_has_no_delete_and_shows_clear_states(db_session: AsyncSession, auth_service: AuthService, async_client: AsyncClient):
+    admin = await setup_admin(db_session, auth_service, async_client)
+    made = await _seed(db_session, admin.id)
+
+    html = (await async_client.get("/ui/admin/subscribers")).text
+    assert "deleteSubscriberBtn" not in html and "حذف" not in html
+    assert "هيخلص" not in html
+    # print + Excel keep the current filters
+    res = await async_client.get("/ui/admin/subscribers?status=expired&search=PL")
+    assert 'href="/ui/admin/subscribers/export.xlsx?search=PL&amp;status=expired"' in res.text
+    assert 'href="/ui/admin/subscribers/print?search=PL&amp;status=expired"' in res.text
+    # an ACTIVE subscription past its end date is shown as expired, not active
+    assert "مشترك lapsed" in res.text and "ساري" not in res.text.split("<tbody")[1]
+
+    detail = (await async_client.get(f"/ui/admin/subscribers/{made['active'].id}")).text
+    assert "deleteSubscriberDetailBtn" not in detail and "deleteSubscriptionBtn" not in detail
+    assert "حذف المشترك" not in detail
+
+
+@pytest.mark.asyncio
+async def test_subscription_ending_today_is_still_running(db_session: AsyncSession, auth_service: AuthService, async_client: AsyncClient):
+    from services.subscriber_export_service import subscription_state
+
+    class Cur:
+        def __init__(self, status, end):
+            self.status, self.end_date = status, end
+
+    class Sub:
+        def __init__(self, cur):
+            self.active_subscription = cur
+
+    A = SubscriptionStatus.ACTIVE
+    assert subscription_state(Sub(Cur(A, TODAY)), TODAY) == ("expiring", 0)
+    assert subscription_state(Sub(Cur(A, TODAY - timedelta(days=1))), TODAY) == ("expired", -1)
+    assert subscription_state(Sub(Cur(A, TODAY + timedelta(days=20))), TODAY) == ("active", 20)
+    assert subscription_state(Sub(Cur(SubscriptionStatus.PENDING, TODAY + timedelta(days=40))), TODAY)[0] == "pending"
+    assert subscription_state(Sub(None), TODAY) == ("none", None)
+
+
+@pytest.mark.asyncio
+async def test_subscribers_excel_and_print(db_session: AsyncSession, auth_service: AuthService, async_client: AsyncClient):
+    import io
+
+    import openpyxl
+
+    admin = await setup_admin(db_session, auth_service, async_client)
+    await _seed(db_session, admin.id)
+
+    res = await async_client.get("/ui/admin/subscribers/export.xlsx?status=expired")
+    assert res.status_code == 200
+    assert res.headers["content-type"].startswith("application/vnd.openxmlformats")
+    ws = openpyxl.load_workbook(io.BytesIO(res.content)).active
+    names = [c.value for c in ws["B"] if c.value and str(c.value).startswith("مشترك ")]
+    assert sorted(names) == ["مشترك expired", "مشترك lapsed"]
+    assert any("الحالة: منتهي" in str(c.value) for c in ws["A"] if c.value)
+
+    res = await async_client.get("/ui/admin/subscribers/print?status=no_subscription")
+    assert res.status_code == 200
+    assert "مشترك none" in res.text and "مشترك active" not in res.text
+    assert 'href="/ui/admin/subscribers/export.xlsx?status=no_subscription"' in res.text
+    assert "window.print()" in res.text

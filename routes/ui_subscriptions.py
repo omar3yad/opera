@@ -1,5 +1,6 @@
 from datetime import date, datetime, timedelta
 from typing import Annotated, Optional, List, Dict, Any
+from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, Query, Request, UploadFile, File, Form, Response, Body, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from pydantic import BeforeValidator
@@ -24,6 +25,7 @@ from services.subscriber_service import SubscriberService
 from services.subscription_service import SubscriptionService
 from services.card_service import CardService
 from services.excel_import_service import ExcelImportService
+from services.subscriber_export_service import STATE_LABELS, build_subscribers_workbook, subscription_state
 from utils.receipt_link import make_receipt_token, read_receipt_token
 from utils.time import cairo_date_to_utc_end, cairo_date_to_utc_start, cairo_now, parse_month_param
 
@@ -78,6 +80,67 @@ async def admin_plans_page(
     )
 
 
+_SUBSCRIBERS_PATH = "/ui/admin/subscribers"
+_SUBSCRIBERS_EXPORT_LIMIT = 10000
+_STATUS_TAB_LABELS = {
+    "": "الكل",
+    "active": "ساري",
+    "expiring": "ينتهي خلال أسبوع",
+    "expired": "منتهي",
+    "no_subscription": "بدون اشتراك",
+    "cancelled": "ملغي",
+}
+
+
+async def _filtered_subscribers(
+    db: AsyncSession,
+    *,
+    search: str | None,
+    status: str | None,
+    plan_id: int | None,
+    expiring_days: int | None,
+    card_code: str | None,
+    page: int,
+    size: int,
+) -> tuple[list, int, list]:
+    """Subscribers matching the list filters, each with its current subscription
+    (plan label/price attached). Shared by the page, the Excel file and the print view
+    so all three always show the same people."""
+    sub_repo = SubscriptionRepository(db)
+    subscriber_service = SubscriberService(db, SubscriberRepository(db), PlateService(), AuditService(db))
+    subscribers, total = await subscriber_service.get_filtered(
+        search=search,
+        status_filter=status,
+        plan_id=plan_id,
+        expiring_days=expiring_days,
+        subscription_repo=sub_repo,
+        card_code=card_code,
+        page=page,
+        size=size,
+    )
+    all_plans = await SubscriptionPlanRepository(db).get_all(active_only=False)
+    plans_map = {p.id: p for p in all_plans}
+    today = cairo_now().date()
+    for sub in subscribers:
+        cur = getattr(sub, "active_subscription", None)
+        if cur is not None and cur.plan_id in plans_map:
+            cur.plan_label = plans_map[cur.plan_id].label
+            cur.plan_price = plans_map[cur.plan_id].price_piastres
+        sub.state, sub.days_left = subscription_state(sub, today)  # type: ignore[attr-defined]
+    return subscribers, total, all_plans
+
+
+def _subscriber_filter_lines(tab: str, search, card_code, plan_label) -> str:
+    parts = [f"الحالة: {_STATUS_TAB_LABELS.get(tab, 'الكل')}"]
+    if search:
+        parts.append(f"بحث: {search}")
+    if card_code:
+        parts.append(f"كود الكارت: {card_code}")
+    if plan_label:
+        parts.append(f"الباقة: {plan_label}")
+    return "   —   ".join(parts)
+
+
 @router.get("/subscribers")
 async def admin_subscribers_page(
     request: Request,
@@ -93,41 +156,27 @@ async def admin_subscribers_page(
 ):
     parsed_plan_id = _parse_int(plan_id)
     parsed_expiring_days = _parse_int(expiring_days)
+    search = (search or "").strip()
+    card_code = (card_code or "").strip()
 
-    subscriber_repo = SubscriberRepository(db)
-    sub_repo = SubscriptionRepository(db)
-    plan_repo = SubscriptionPlanRepository(db)
-    audit_svc = AuditService(db)
-    subscriber_service = SubscriberService(db, subscriber_repo, PlateService(), audit_svc)
-
-    subscribers, total = await subscriber_service.get_filtered(
-        search=search,
-        status_filter=status,
+    subscribers, total, all_plans = await _filtered_subscribers(
+        db,
+        search=search or None,
+        status=status,
         plan_id=parsed_plan_id,
         expiring_days=parsed_expiring_days,
-        subscription_repo=sub_repo,
-        card_code=card_code,
+        card_code=card_code or None,
         page=page,
         size=size,
     )
-    all_plans = await plan_repo.get_all(active_only=False)
-    plans_map = {p.id: p for p in all_plans}
     active_plans = [p for p in all_plans if p.is_active]
 
     tab = (status or "").lower() or ("expiring" if parsed_expiring_days is not None else "")
-    tab_counts = await subscriber_repo.status_counts(
-        search=search, plan_id=parsed_plan_id, card_code=card_code, today=cairo_now().date()
+    if tab not in _STATUS_TAB_LABELS:
+        tab = ""
+    tab_counts = await SubscriberRepository(db).status_counts(
+        search=search or None, plan_id=parsed_plan_id, card_code=card_code or None, today=cairo_now().date()
     )
-    users_res = await db.execute(
-        select(User).where(User.is_active == True).order_by(User.full_name)
-    )
-    operators = list(users_res.scalars().all())
-
-    # Populate plan_label on active_subscription for template
-    for sub in subscribers:
-        if getattr(sub, "active_subscription", None) and sub.active_subscription.plan_id in plans_map:
-            sub.active_subscription.plan_label = plans_map[sub.active_subscription.plan_id].label
-            sub.active_subscription.plan_price = plans_map[sub.active_subscription.plan_id].price_piastres
 
     total_pages = (total + size - 1) // size if total > 0 else 1
 
@@ -144,6 +193,32 @@ async def admin_subscribers_page(
         )).one()
         my_today = {"count": row[0], "total_piastres": int(row[1]), "date": today}
 
+    # Current filters as URL params. Every link on the page (tabs, pages,
+    # Excel, print) is built from this one dict so none forgets a filter.
+    current = {
+        "search": search,
+        "card_code": card_code,
+        "status": tab,
+        "plan_id": parsed_plan_id or "",
+        "expiring_days": parsed_expiring_days if parsed_expiring_days is not None else "",
+        "size": size if size != 30 else "",
+        "page": page,
+    }
+
+    def url_with(_path: str = _SUBSCRIBERS_PATH, **changes) -> str:
+        """This page's URL with the current filters, some of them changed.
+        Changing anything but the page goes back to page 1."""
+        params = {**current, **changes}
+        if "page" not in changes:
+            params["page"] = 1
+        if params.get("page") == 1:
+            params["page"] = ""
+        query = urlencode({k: v for k, v in params.items() if v not in ("", None)})
+        return _path + (f"?{query}" if query else "")
+
+    has_filters = bool(search or card_code or parsed_plan_id)
+    selected_plan = next((p for p in all_plans if p.id == parsed_plan_id), None)
+
     templates = request.app.state.templates
     return templates.TemplateResponse(
         "admin/subscribers.html",
@@ -156,15 +231,103 @@ async def admin_subscribers_page(
             "size": size,
             "total_pages": total_pages,
             "plans": active_plans,
-            "search": search or "",
-            "card_code": card_code or "",
-            "status": status or "",
+            "selected_plan": selected_plan,
+            "search": search,
+            "card_code": card_code,
             "tab": tab,
+            "tab_labels": _STATUS_TAB_LABELS,
             "tab_counts": tab_counts,
-            "operators": operators,
+            "state_labels": STATE_LABELS,
             "plan_id": parsed_plan_id,
             "expiring_days": parsed_expiring_days,
+            "has_filters": has_filters,
+            "url_with": url_with,
+            "excel_url": url_with(_SUBSCRIBERS_PATH + "/export.xlsx", page="", size=""),
+            "print_url": url_with(_SUBSCRIBERS_PATH + "/print", page="", size=""),
             "my_today": my_today,
+        },
+    )
+
+
+async def _subscribers_for_export(db, search, status, plan_id, expiring_days, card_code):
+    parsed_plan_id = _parse_int(plan_id)
+    parsed_expiring_days = _parse_int(expiring_days)
+    tab = (status or "").lower() or ("expiring" if parsed_expiring_days is not None else "")
+    if tab not in _STATUS_TAB_LABELS:
+        tab = ""
+    subscribers, total, all_plans = await _filtered_subscribers(
+        db,
+        search=(search or "").strip() or None,
+        status=status,
+        plan_id=parsed_plan_id,
+        expiring_days=parsed_expiring_days,
+        card_code=(card_code or "").strip() or None,
+        page=1,
+        size=_SUBSCRIBERS_EXPORT_LIMIT,
+    )
+    plan_label = next((p.label for p in all_plans if p.id == parsed_plan_id), None)
+    return subscribers, total, _subscriber_filter_lines(tab, search, card_code, plan_label)
+
+
+@router.get("/subscribers/export.xlsx")
+async def admin_subscribers_excel(
+    search: _OptStr = Query(None),
+    status: _OptStr = Query(None),
+    plan_id: _OptStr = Query(None),
+    expiring_days: _OptStr = Query(None),
+    card_code: _OptStr = Query(None),
+    current_user: User = Depends(require_subscriptions),
+    db: AsyncSession = Depends(get_db),
+):
+    """Every subscriber matching the page's filters (all pages) as an .xlsx file."""
+    subscribers, total, filter_lines = await _subscribers_for_export(
+        db, search, status, plan_id, expiring_days, card_code
+    )
+    now = cairo_now()
+    content = build_subscribers_workbook(
+        subscribers=subscribers,
+        today=now.date(),
+        garage_name=get_settings().GARAGE_NAME,
+        filter_lines=filter_lines,
+        printed_by=current_user.full_name or current_user.username,
+        printed_at=now,
+    )
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="subscribers_{now:%Y-%m-%d}.xlsx"'},
+    )
+
+
+@router.get("/subscribers/print")
+async def admin_subscribers_print(
+    request: Request,
+    search: _OptStr = Query(None),
+    status: _OptStr = Query(None),
+    plan_id: _OptStr = Query(None),
+    expiring_days: _OptStr = Query(None),
+    card_code: _OptStr = Query(None),
+    current_user: User = Depends(require_subscriptions),
+    db: AsyncSession = Depends(get_db),
+):
+    """Printable list of every subscriber matching the page's filters (all pages)."""
+    subscribers, total, filter_lines = await _subscribers_for_export(
+        db, search, status, plan_id, expiring_days, card_code
+    )
+    query = f"?{request.url.query}" if request.url.query else ""
+    return request.app.state.templates.TemplateResponse(
+        "admin/subscribers_print.html",
+        {
+            "request": request,
+            "user": current_user,
+            "subscribers": subscribers,
+            "total": total,
+            "filter_lines": filter_lines,
+            "state_labels": STATE_LABELS,
+            "garage_name": get_settings().GARAGE_NAME,
+            "printed_at": cairo_now(),
+            "back_url": _SUBSCRIBERS_PATH + query,
+            "excel_url": _SUBSCRIBERS_PATH + "/export.xlsx" + query,
         },
     )
 

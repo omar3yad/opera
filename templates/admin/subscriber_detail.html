@@ -41,16 +41,7 @@
                 class="bg-gray-800 hover:bg-gray-700 text-gray-300 font-semibold px-4 py-2 rounded-xl transition text-sm">
                 العودة للقائمة
             </a>
-            {% if not is_clerk %}<button type="button" data-id="{{ subscriber.id }}" data-name="{{ subscriber.full_name }}"
-                onclick="deleteSubscriberDetailBtn(this)"
-                class="bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 font-bold px-4 py-2 rounded-xl transition text-sm flex items-center gap-1.5">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round"
-                        d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0">
-                    </path>
-                </svg>
-                <span>حذف المشترك</span>
-            </button>{% endif %}
+            
             {% if active_subscription %}
             <a href="/ui/admin/subscribers/{{ subscriber.id }}/renew"
                 class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-4 py-2 rounded-xl transition text-sm flex items-center gap-1.5 shadow-sm">
@@ -513,23 +504,13 @@
                         <td class="p-4">
                             <span
                                 class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold {{ item.subscription.status.value | subscription_status_class }}">
-                                {{ item.subscription.status.value }}
+                                {{ {'ACTIVE': 'ساري', 'PENDING': 'لم يبدأ بعد', 'EXPIRED': 'منتهي', 'CANCELLED': 'ملغي'}.get(item.subscription.status.value, item.subscription.status.value) }}
                             </span>
                         </td>
                         <td class="p-4 text-center whitespace-nowrap">
                             <a href="/ui/admin/subscriptions/{{ item.subscription.id }}/invoice" target="_blank" rel="noopener"
                                 class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg transition hover:opacity-80" style="background:rgba(20,184,166,.15);color:#5eead4;border:1px solid rgba(20,184,166,.35)">🖨 <span>إيصال</span></a>
-                            {% if not is_clerk %}<button type="button" data-id="{{ item.subscription.id }}"
-                                onclick="deleteSubscriptionBtn(this)"
-                                class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-red-600/20 text-red-400 hover:bg-red-600 hover:text-white border border-red-500/30 transition">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"
-                                    viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round"
-                                        d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0">
-                                    </path>
-                                </svg>
-                                <span>حذف</span>
-                            </button>{% endif %}
+                            
                         </td>
                     </tr>
                     {% else %}
@@ -740,53 +721,6 @@
             alert('حدث خطأ في الاتصال بالسيرفر');
             btn.disabled = false;
             btn.classList.remove('opacity-50');
-        }
-    }
-
-    async function deleteSubscriberDetailBtn(btn) {
-        const subscriberId = btn.getAttribute('data-id');
-        const name = btn.getAttribute('data-name');
-        if (!confirm(`هل أنت متأكد من حذف المشترك "${name}" نهائياً وجميع اشتراكاته؟`)) {
-            return;
-        }
-        try {
-            const res = await fetch(`/api/v1/subscriptions/subscribers/${subscriberId}`, {
-                method: 'DELETE',
-                headers: {
-                    'Content-Type': 'application/json',
-                }
-            });
-            if (res.ok || res.status === 204) {
-                window.location.href = '/ui/admin/subscribers';
-            } else {
-                const data = await res.json().catch(() => ({}));
-                alert(data.detail || 'حدث خطأ أثناء حذف المشترك');
-            }
-        } catch (err) {
-            alert('حدث خطأ في الاتصال بالسيرفر');
-        }
-    }
-
-    async function deleteSubscriptionBtn(btn) {
-        const subscriptionId = btn.getAttribute('data-id');
-        if (!confirm(`هل أنت متأكد من حذف هذا الاشتراك نهائياً وإلغاء ربط الكارت؟`)) {
-            return;
-        }
-        try {
-            const res = await fetch(`/api/v1/subscriptions/${subscriptionId}`, {
-                method: 'DELETE',
-                headers: {
-                    'Content-Type': 'application/json',
-                }
-            });
-            if (res.ok || res.status === 204) {
-                window.location.reload();
-            } else {
-                const data = await res.json().catch(() => ({}));
-                alert(data.detail || 'حدث خطأ أثناء حذف الاشتراك');
-            }
-        } catch (err) {
-            alert('حدث خطأ في الاتصال بالسيرفر');
         }
     }
 </script>

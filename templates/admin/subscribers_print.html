@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <title>قائمة المشتركين — {{ garage_name }}</title>
+  <style>
+    @page { size: A4 landscape; margin: 10mm; }
+    * { box-sizing: border-box; }
+    body { font-family: "Segoe UI", Tahoma, Arial, sans-serif; color: #111; font-size: 12px; margin: 0; padding: 16px; }
+    h1 { font-size: 20px; margin: 0; }
+    h2 { font-size: 15px; margin: 4px 0 0; font-weight: 600; }
+    .head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #111; padding-bottom: 8px; margin-bottom: 10px; }
+    .meta { font-size: 11px; color: #444; text-align: left; line-height: 1.6; }
+    .filters { font-size: 11px; color: #333; margin-bottom: 10px; }
+    table { width: 100%; border-collapse: collapse; }
+    thead { display: table-header-group; }
+    tr { page-break-inside: avoid; }
+    th, td { border: 1px solid #999; padding: 5px 7px; text-align: right; }
+    th { background: #eee; font-size: 11px; white-space: nowrap; }
+    tbody tr:nth-child(even) td { background: #f7f7f7; }
+    .num { font-family: Consolas, monospace; white-space: nowrap; }
+    .company { display: block; color: #555; font-size: 10.5px; }
+    .st-active { color: #047857; font-weight: 700; }
+    .st-expiring { color: #b45309; font-weight: 700; }
+    .st-pending { color: #0369a1; font-weight: 700; }
+    .st-expired { color: #b91c1c; font-weight: 700; }
+    .st-cancelled, .st-none { color: #666; }
+    .empty { text-align: center; padding: 30px; color: #666; }
+    .no-print { margin-bottom: 12px; }
+    .no-print button, .no-print a { padding: 6px 14px; background: #2563eb; color: #fff; border: 0; border-radius: 4px; text-decoration: none; font-size: 13px; cursor: pointer; margin-left: 6px; }
+    .no-print a { background: #4b5563; }
+    .no-print a.xl { background: #047857; }
+    @media print { .no-print { display: none; } body { padding: 0; } }
+  </style>
+</head>
+<body>
+  <div class="no-print">
+    <button onclick="window.print()">🖨 طباعة</button>
+    <a class="xl" href="{{ excel_url }}">⬇ Excel</a>
+    <a href="{{ back_url }}">رجوع</a>
+  </div>
+
+  <div class="head">
+    <div>
+      <h1>{{ garage_name }}</h1>
+      <h2>قائمة المشتركين — {{ subscribers | length }} مشترك</h2>
+    </div>
+    <div class="meta">
+      تاريخ الطباعة: {{ printed_at.strftime('%Y-%m-%d %H:%M') }}<br>
+      بواسطة: {{ user.full_name or user.username }}
+    </div>
+  </div>
+  <div class="filters">{{ filter_lines }}</div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>م</th>
+        <th>المشترك</th>
+        <th>رقم اللوحة</th>
+        <th>كود الكارت</th>
+        <th>الهاتف</th>
+        <th>الباقة</th>
+        <th>الحالة</th>
+        <th>تاريخ الانتهاء</th>
+        <th>المتبقي</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for sub in subscribers %}
+      {%- set cur = sub.active_subscription -%}
+      {%- set d = sub.days_left -%}
+      <tr>
+        <td class="num">{{ loop.index }}</td>
+        <td><strong>{{ sub.full_name }}</strong>{% if sub.company_name %}<span class="company">{{ sub.company_name }}</span>{% endif %}</td>
+        <td class="num" dir="auto">{{ sub.plate_number or '—' }}</td>
+        <td class="num">{{ cur.card_code if cur and cur.card_code is defined and cur.card_code else '—' }}</td>
+        <td class="num" dir="ltr">{{ sub.phone_number or '—' }}</td>
+        <td>{{ cur.plan_label if cur and cur.plan_label is defined and cur.plan_label else '—' }}</td>
+        <td class="st-{{ sub.state }}">{{ state_labels[sub.state] }}</td>
+        <td class="num">{{ cur.end_date | cairo_date if cur and cur.end_date else '—' }}</td>
+        <td>
+          {%- if d is none or sub.state in ('none', 'cancelled') -%}—
+          {%- elif sub.state == 'expired' -%}{% if d < 0 %}منذ {{ -d }} يوم{% else %}منتهي{% endif %}
+          {%- elif sub.state == 'pending' -%}يبدأ لاحقًا
+          {%- elif d == 0 -%}آخر يوم
+          {%- else -%}{{ d }} يوم{%- endif -%}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="9" class="empty">لا يوجد مشتركون مطابقون لهذا الفلتر.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

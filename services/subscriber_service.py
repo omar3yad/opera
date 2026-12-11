@@ -3,7 +3,7 @@ from sqlalchemy import select, update, delete, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.subscriber import Subscriber
-from models.subscription import Subscription
+from models.subscription import Subscription, SubscriptionStatus
 from models.parking_card import ParkingCard, CardStatus
 from models.parking_session import ParkingSession
 from repositories.subscriber_repo import SubscriberRepository
@@ -164,19 +164,36 @@ class SubscriberService:
             expiring_days=expiring_days,
         )
 
-        # Attach active or most recent subscription for each subscriber in current page
-        # Status filtering happens in SQL (repository) so totals and pages are right.
+        # Attach each subscriber's running subscription (ACTIVE/PENDING, oldest
+        # first), or else their most recent one. Two queries for the whole page
+        # instead of two per subscriber, so big exports stay fast.
+        ids = [s.id for s in subscribers]
+        current: dict[int, Subscription] = {}
+        if ids:
+            running = await self.db.execute(
+                select(Subscription)
+                .where(
+                    Subscription.subscriber_id.in_(ids),
+                    Subscription.status.in_([SubscriptionStatus.ACTIVE, SubscriptionStatus.PENDING]),
+                )
+                .order_by(Subscription.id)
+            )
+            for sub in running.scalars().all():
+                current.setdefault(sub.subscriber_id, sub)
+            rest = [i for i in ids if i not in current]
+            if rest:
+                latest = await self.db.execute(
+                    select(Subscription)
+                    .where(Subscription.subscriber_id.in_(rest))
+                    .order_by(Subscription.end_date.desc(), Subscription.id.desc())
+                )
+                for sub in latest.scalars().all():
+                    current.setdefault(sub.subscriber_id, sub)
+
         enriched_list = []
         for subscriber in subscribers:
-            active_sub = await subscription_repo.get_active_for_subscriber(subscriber.id)
-            if not active_sub:
-                current_sub = await subscription_repo.get_latest_for_subscriber(subscriber.id)
-            else:
-                current_sub = active_sub
-
-            subscriber.active_subscription = current_sub  # type: ignore[attr-defined]
+            subscriber.active_subscription = current.get(subscriber.id)  # type: ignore[attr-defined]
             subscriber.card_code = None  # type: ignore[attr-defined]
-
             enriched_list.append(subscriber)
 
         # Batch load card codes for subscribers
