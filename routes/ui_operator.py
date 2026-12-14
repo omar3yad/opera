@@ -342,13 +342,18 @@ async def process_entry(
             card_obj = card_res.scalars().first()
             if card_obj and card_obj.card_type != "CLUB":
                 from models.subscription import Subscription, SubscriptionStatus
-                sub_res = await db.execute(
-                    select(Subscription)
-                    .where(Subscription.card_id == card_obj.id)
-                    .order_by(Subscription.id.desc())
-                    .limit(1)
-                )
-                latest_sub = sub_res.scalars().first()
+                # Same rule as /api/scan: a valid subscription today wins over
+                # older ones, whatever their ids.
+                valid_sub = await SubscriptionRepository(db).get_active_for_card(card_obj.id, cairo_now().date())
+                latest_sub = None
+                if valid_sub is None:
+                    sub_res = await db.execute(
+                        select(Subscription)
+                        .where(Subscription.card_id == card_obj.id)
+                        .order_by(Subscription.end_date.desc(), Subscription.id.desc())
+                        .limit(1)
+                    )
+                    latest_sub = sub_res.scalars().first()
                 if latest_sub and latest_sub.status == SubscriptionStatus.EXPIRED:
                     sub_repo_local = SubscriberRepository(db)
                     plan_repo_local = SubscriptionPlanRepository(db)
@@ -881,18 +886,24 @@ async def api_operator_scan(
             card_obj = card_res.scalars().first()
             if card_obj and card_obj.card_type != "CLUB":
                 from models.subscription import Subscription, SubscriptionStatus
-                sub_res = await db.execute(
-                    select(Subscription)
-                    .where(Subscription.card_id == card_obj.id)
-                    .order_by(Subscription.id.desc())
-                    .limit(1)
-                )
-                latest_sub = sub_res.scalars().first()
+                today = cairo_now().date()
+                # A card with a valid subscription today is never "expired", even if
+                # older subscriptions on it have bigger ids (legacy import order).
+                valid_sub = await SubscriptionRepository(db).get_active_for_card(card_obj.id, today)
+                latest_sub = None
+                if valid_sub is None:
+                    sub_res = await db.execute(
+                        select(Subscription)
+                        .where(Subscription.card_id == card_obj.id)
+                        .order_by(Subscription.end_date.desc(), Subscription.id.desc())
+                        .limit(1)
+                    )
+                    latest_sub = sub_res.scalars().first()
                 lapsed = (
                     latest_sub is not None
                     and latest_sub.status == SubscriptionStatus.ACTIVE
                     and latest_sub.end_date is not None
-                    and latest_sub.end_date < cairo_now().date()
+                    and latest_sub.end_date < today
                 )
                 if latest_sub and (latest_sub.status == SubscriptionStatus.EXPIRED or lapsed) and not body.get("force_regular"):
                     sub_repo_local = SubscriberRepository(db)
