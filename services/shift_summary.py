@@ -18,5 +18,6 @@ class ShiftSummary:
     club_sessions: int = 0
     regular_sessions: int = 0  # waiting (hourly) cars that exited, lost cards included
     subscriber_sessions: int = 0  # subscriber cars that exited
+    manual_total_piastres: int = 0  # live manual collections (تحصيل يدوي), already inside computed_total
 
 __all__ = ["ShiftSummary"]

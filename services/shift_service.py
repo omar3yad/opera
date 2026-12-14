@@ -15,6 +15,7 @@ from services.exceptions import (
     ShiftAlreadyClosedError,
 )
 from services.shift_summary import ShiftSummary
+from repositories.manual_collection_repo import ManualCollectionRepository
 
 logger = logging.getLogger(__name__)
 
@@ -171,6 +172,9 @@ class ShiftService:
             s.amount_charged for s in exited_sessions
             if s.amount_charged is not None
         )
+        # Manual collections (تحصيل يدوي) are owed like any other shift money.
+        manual_total = (await ManualCollectionRepository(self.db).totals_for_shifts([shift.id])).get(shift.id, 0)
+        computed_total += manual_total
 
         discrepancy = None
         if closing_cash_piastres is not None:
@@ -192,6 +196,7 @@ class ShiftService:
             club_sessions=club_sessions,
             regular_sessions=regular_sessions,
             subscriber_sessions=subscriber_sessions,
+            manual_total_piastres=manual_total,
         )
 
     async def force_close_shift(

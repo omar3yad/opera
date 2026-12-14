@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from models.shift import Shift
 from models.parking_session import ParkingSession, SessionStatus
 from schemas.admin_reports import ShiftFilters
+from repositories.manual_collection_repo import ManualCollectionRepository
 from utils.time import cairo_date_to_utc_start, cairo_date_to_utc_end
 
 
@@ -65,7 +66,8 @@ class AdminShiftRepository:
         shift_ids: list[int],
     ) -> dict[int, int]:
         """Calculates total revenue (in piastres) for COMPLETED and
-        LOST_CARD sessions that were EXITED in the given shifts (exit_shift_id).
+        LOST_CARD sessions that were EXITED in the given shifts (exit_shift_id),
+        plus the shift's live manual collections.
         Revenue is credited to the operator who checked the car OUT, not in.
         """
         if not shift_ids:
@@ -88,6 +90,9 @@ class AdminShiftRepository:
         rows = (await self.db.execute(q)).all()
         for sid, total in rows:
             result_map[sid] = int(total or 0)
+        # Manual collections (تحصيل يدوي) count in the shift's money too.
+        for sid, total in (await ManualCollectionRepository(self.db).totals_for_shifts(shift_ids)).items():
+            result_map[sid] = result_map.get(sid, 0) + total
         return result_map
 
     async def get_shift_exit_counts(

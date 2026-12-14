@@ -111,6 +111,9 @@
           <span class="text-lg font-bold text-emerald-400">{{ summary.computed_total_piastres | format_egp }}</span>
           <span class="text-xs font-normal text-gray-400">ج.م</span>
         </div>
+        {% if summary.manual_total_piastres %}
+        <p class="text-[11px] text-gray-400 mt-1">منها تحصيل يدوي: <span class="text-amber-300 font-bold">{{ summary.manual_total_piastres | format_egp }} ج.م</span></p>
+        {% endif %}
       </div>
       <div class="bg-gray-900/50 p-3 rounded-lg border border-gray-700/40">
         <p class="text-xs text-gray-400">النقدية عند الإغلاق</p>
@@ -138,6 +141,39 @@
       </div>
     </div>
   </div>
+
+  {% if manual_collections %}
+  <!-- Manual collections (تحصيل يدوي) -->
+  <div class="bg-gray-800/80 border border-amber-700/40 rounded-xl shadow overflow-hidden">
+    <div class="p-4 border-b border-gray-700 flex items-center justify-between">
+      <h2 class="font-bold text-white text-base">التحصيل اليدوي في الوردية</h2>
+      <span class="text-xs text-gray-400">محسوب ضمن الإيراد: <span class="text-amber-300 font-bold">{{ summary.manual_total_piastres | format_egp }} ج.م</span></span>
+    </div>
+    <table class="w-full text-right text-sm text-gray-300">
+      <thead class="text-xs text-gray-400 bg-gray-900/40">
+        <tr>
+          <th class="px-4 py-2">الوقت</th>
+          <th class="px-4 py-2">المبلغ</th>
+          <th class="px-4 py-2">السبب</th>
+          <th class="px-4 py-2">الحالة</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-700/50">
+        {% for m in manual_collections %}
+        <tr class="{{ 'opacity-60' if m.cancelled_at }}">
+          <td class="px-4 py-2 font-mono text-xs whitespace-nowrap">{{ m.collected_at | cairo_datetime }}</td>
+          <td class="px-4 py-2 font-mono font-bold whitespace-nowrap {{ 'line-through text-gray-500' if m.cancelled_at else 'text-amber-300' }}">{{ m.amount_piastres | format_egp }} ج.م</td>
+          <td class="px-4 py-2">{{ m.note }}</td>
+          <td class="px-4 py-2 text-xs whitespace-nowrap">
+            {% if m.cancelled_at %}<span class="text-red-400 font-semibold">ألغاه العامل {{ m.cancelled_at | cairo_time }}</span>
+            {% else %}<span class="text-emerald-400 font-semibold">محسوب</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
 
   <!-- Sessions List Table -->
   <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl shadow overflow-hidden">

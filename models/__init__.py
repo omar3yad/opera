@@ -10,6 +10,7 @@ from models.subscription import SubscriptionStatus, Subscription
 from models.camera import CameraSystem, GateCamera
 from models.garage_settings import GarageSettings, DEFAULT_GARAGE_CAPACITY
 from models.settlement import MonthlySettlement, SettlementLine
+from models.manual_collection import ManualCollection
 
 __all__ = [
     "User",
@@ -32,4 +33,5 @@ __all__ = [
     "DEFAULT_GARAGE_CAPACITY",
     "MonthlySettlement",
     "SettlementLine",
+    "ManualCollection",
 ]

@@ -159,6 +159,12 @@
     el.textContent = arabicTime + " " + ampm;
   }
 
+  // The exit screen's manual-collection dialog (manual_collection.js) is open:
+  // keep shortcuts and scanner focus away from it.
+  function manualCollectionOpen() {
+    return typeof window.isManualCollectionOpen === "function" && window.isManualCollectionOpen();
+  }
+
   function startClock() {
     updateLiveClock();
     setInterval(updateLiveClock, 1000);
@@ -169,6 +175,7 @@
     if (!input) return;
 
     function maintainFocus() {
+      if (manualCollectionOpen()) return;
       if (document.activeElement && (
         document.activeElement.tagName === "INPUT" ||
         document.activeElement.tagName === "BUTTON" ||
@@ -187,6 +194,7 @@
 
     // Keyboard shortcuts (Escape, Enter, P)
     document.addEventListener("keydown", function (e) {
+      if (manualCollectionOpen()) return; // typing in the manual-collection dialog
       var key = e.key || "";
       var code = e.keyCode || e.which;
 
@@ -431,6 +439,7 @@
     frame.style.cssText = "position:fixed;left:-10000px;top:0;width:80mm;height:600px;border:0;";
     frame.onload = function () {
       setTimeout(function () {
+        if (manualCollectionOpen()) return;
         var input = document.getElementById("card-code-input");
         if (input) input.focus();
       }, 1500);

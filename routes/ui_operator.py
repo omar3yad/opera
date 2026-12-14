@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, JSON
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from utils.jinja import format_cairo_12h
+from utils.jinja import cairo_time_filter, format_cairo_12h, piastres_to_egp_filter
 from utils.time import cairo_now
 
 from config import get_settings
@@ -23,6 +23,7 @@ from repositories.rate_repo import PricingRuleRepository
 from repositories.subscription_plan_repo import SubscriptionPlanRepository
 from repositories.subscriber_repo import SubscriberRepository
 from repositories.subscription_repo import SubscriptionRepository
+from repositories.manual_collection_repo import MAX_NOTE_LENGTH, ManualCollectionRepository
 from services.session_service import SessionService
 from services.card_service import CardService
 from services.pricing_service import PricingService
@@ -284,12 +285,17 @@ async def dashboard_page(
         camera_active = (await CameraService(session_repo.db, get_settings()).capture_plan(
             1, CameraDirection.ENTRY)) is not None
 
+    manual_collections = []
+    if shift and current_user.gate_number != 1:
+        manual_collections = await ManualCollectionRepository(session_repo.db).list_for_shift(shift.id)
+
     templates = request.app.state.templates
     return templates.TemplateResponse(
         "operator/dashboard.html",
         {
             "request": request,
             "user": current_user,
+            "manual_collections": manual_collections,
             "club_status": club_status,
             "camera_active": camera_active,
             "shift": shift,
@@ -299,6 +305,101 @@ async def dashboard_page(
             "occupancy": occupancy,
         },
     )
+
+
+MANUAL_COLLECTION_MAX_EGP = 50_000
+
+
+def _manual_collection_json(row) -> dict:
+    return {
+        "id": row.id,
+        "amount_piastres": row.amount_piastres,
+        "amount_formatted": piastres_to_egp_filter(row.amount_piastres),
+        "note": row.note,
+        "time": cairo_time_filter(row.collected_at),
+        "cancelled": row.cancelled_at is not None,
+    }
+
+
+async def _manual_collections_state(db: AsyncSession, shift_id: int) -> dict:
+    rows = await ManualCollectionRepository(db).list_for_shift(shift_id)
+    total = sum(r.amount_piastres for r in rows if r.cancelled_at is None)
+    return {
+        "items": [_manual_collection_json(r) for r in rows],
+        "total_piastres": total,
+        "total_formatted": piastres_to_egp_filter(total),
+    }
+
+
+@router.post("/api/manual-collections")
+async def add_manual_collection(
+    request: Request,
+    current_user: User = Depends(require_operator),
+    db: AsyncSession = Depends(get_db),
+    shift_service: ShiftService = Depends(get_shift_service),
+):
+    """Exit-gate worker records money taken in the shift that is not a car
+    exit (تحصيل يدوي), with the reason. It is added to the shift's total."""
+    if current_user.gate_number == 1:
+        return JSONResponse({"success": False, "error": "التحصيل اليدوي متاح لبوابة الخروج فقط."}, status_code=403)
+    shift = await shift_service.get_active_shift(current_user.id)
+    if not shift:
+        return JSONResponse({"success": False, "error": "لا توجد وردية مفتوحة حالياً."}, status_code=400)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+
+    raw = str(body.get("amount_egp") or "").strip().translate(str.maketrans("٠١٢٣٤٥٦٧٨٩٫", "0123456789."))
+    try:
+        amount_egp = float(raw)
+    except ValueError:
+        amount_egp = 0
+    amount_piastres = round(amount_egp * 100)
+    if amount_piastres <= 0:
+        return JSONResponse({"success": False, "error": "اكتب المبلغ المحصّل بالجنيه (أكبر من صفر)."}, status_code=400)
+    if amount_egp > MANUAL_COLLECTION_MAX_EGP:
+        return JSONResponse({"success": False, "error": f"المبلغ كبير جداً (الحد الأقصى {MANUAL_COLLECTION_MAX_EGP:,} ج.م). راجع المبلغ."}, status_code=400)
+
+    note = " ".join(str(body.get("note") or "").split())
+    if len(note) < 3:
+        return JSONResponse({"success": False, "error": "اكتب سبب التحصيل."}, status_code=400)
+    if len(note) > MAX_NOTE_LENGTH:
+        return JSONResponse({"success": False, "error": f"السبب طويل جداً (الحد الأقصى {MAX_NOTE_LENGTH} حرف)."}, status_code=400)
+
+    row = await ManualCollectionRepository(db).add(shift.id, current_user.id, amount_piastres, note)
+    await AuditService(db).log(
+        actor_id=current_user.id, action="MANUAL_COLLECTION_ADD", entity_type="manual_collection",
+        entity_id=row.id, after={"shift_id": shift.id, "amount_piastres": amount_piastres, "note": note},
+    )
+    await db.commit()
+    return JSONResponse({"success": True, "item": _manual_collection_json(row), **await _manual_collections_state(db, shift.id)})
+
+
+@router.post("/api/manual-collections/{collection_id}/cancel")
+async def cancel_manual_collection(
+    collection_id: int,
+    current_user: User = Depends(require_operator),
+    db: AsyncSession = Depends(get_db),
+    shift_service: ShiftService = Depends(get_shift_service),
+):
+    """The worker cancels their own entry, only while that shift is still open.
+    The row stays (marked cancelled) so the admin can see it."""
+    repo = ManualCollectionRepository(db)
+    row = await repo.get(collection_id)
+    shift = await shift_service.get_active_shift(current_user.id)
+    if row is None or row.operator_id != current_user.id:
+        return JSONResponse({"success": False, "error": "هذا التحصيل غير موجود."}, status_code=404)
+    if shift is None or row.shift_id != shift.id:
+        return JSONResponse({"success": False, "error": "لا يمكن إلغاء تحصيل من وردية مغلقة."}, status_code=400)
+    if row.cancelled_at is None:
+        await repo.cancel(row, current_user.id)
+        await AuditService(db).log(
+            actor_id=current_user.id, action="MANUAL_COLLECTION_CANCEL", entity_type="manual_collection",
+            entity_id=row.id, before={"amount_piastres": row.amount_piastres, "note": row.note},
+        )
+        await db.commit()
+    return JSONResponse({"success": True, **await _manual_collections_state(db, shift.id)})
 
 
 @router.get("/entry")

@@ -29,6 +29,7 @@ from repositories import (
     SubscriptionRepository,
     UserRepository,
 )
+from repositories.manual_collection_repo import ManualCollectionRepository
 from schemas import ReportFilters, ShiftFilters
 from services import (
     AuditService,
@@ -360,6 +361,7 @@ async def admin_shift_detail_page(
         operator_names = {row.id: row.full_name for row in op_res.fetchall()}
 
     operator = await db.get(User, shift.operator_id)
+    manual_collections = await ManualCollectionRepository(db).list_for_shift(shift.id)
 
     templates = request.app.state.templates
     return templates.TemplateResponse(
@@ -373,6 +375,7 @@ async def admin_shift_detail_page(
             "sessions": sessions,
             "total_sessions": total_sessions,
             "operator_names": operator_names,
+            "manual_collections": manual_collections,
             "page": page,
             "size": size,
         },

@@ -38,6 +38,7 @@ from models.subscription import Subscription
 from models.user import User
 from services.audit_service import AuditService
 from utils.time import cairo_date_to_utc_end, cairo_date_to_utc_start, cairo_now, utc_to_cairo
+from repositories.manual_collection_repo import ManualCollectionRepository
 
 UNKNOWN_COLLECTOR = "غير محدد"
 MONTH_NAMES_AR = (
@@ -251,6 +252,10 @@ class SettlementService:
                 .group_by(ParkingSession.exit_shift_id)
             )
             totals = {sid: int(t or 0) for sid, t in rows.all()}
+            # Manual collections (تحصيل يدوي) are part of the shift's money.
+            manual = await ManualCollectionRepository(self.db).totals_for_shifts([s.id for s in shifts])
+            for sid, amount in manual.items():
+                totals[sid] = totals.get(sid, 0) + amount
 
         names = await self._names({s.operator_id for s in shifts})
         people: dict[int, PersonRow] = {}

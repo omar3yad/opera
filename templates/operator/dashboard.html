@@ -873,6 +873,15 @@
                                     </svg>
                                     <span>كارت مفقود</span>
                                 </a>
+                                <button type="button" onclick="openManualCollection()" id="btn-manual-collection"
+                                    class="border px-3 py-1.5 rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-sm cursor-pointer"
+                                    style="background-color:#052e16; color:#86efac; border-color:#15803d;"
+                                    title="تسجيل مبلغ حصّلته في الوردية خارج خروج السيارات، مع السبب">
+                                    <svg class="w-4 h-4 shrink-0" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                                    </svg>
+                                    <span>تحصيل يدوي</span>
+                                </button>
                                 <div
                                     class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#031525] border border-cyan-500/60 text-cyan-300">
                                     <svg class="w-4 h-4 shrink-0 text-cyan-400" fill="none" stroke="currentColor"
@@ -939,6 +948,33 @@
                             </button>
                         </div>
                     </div>
+                </div>
+
+                <!-- Manual collections (تحصيل يدوي) of this shift -->
+                {%- set live_manual = manual_collections | selectattr('cancelled_at', 'none') | list -%}
+                <div id="mc-card" class="glass-card shadow-xl {% if not manual_collections %}hidden{% endif %}"
+                    style="margin-top:10px; padding:12px 14px; border:1px solid rgba(34,197,94,.35);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+                        <span class="text-xs sm:text-sm font-black text-slate-100">التحصيل اليدوي في هذه الوردية</span>
+                        <span class="text-xs font-bold text-slate-300">الإجمالي:
+                            <b id="mc-total" class="font-digital" style="color:#4ade80; font-size:15px;">{{ live_manual | sum(attribute='amount_piastres') | format_egp }}</b> ج.م</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400" style="margin:0 0 6px;">يُضاف هذا المبلغ إلى حساب ورديتك.</p>
+                    <ul id="mc-list" style="list-style:none; margin:0; padding:0; max-height:150px; overflow-y:auto;">
+                        {% for m in manual_collections %}
+                        <li class="mc-item" data-id="{{ m.id }}" style="display:flex; align-items:center; gap:8px; padding:5px 0; border-top:1px solid rgba(51,65,85,.6);{% if m.cancelled_at %} opacity:.5;{% endif %}">
+                            <b class="font-digital" style="color:{{ '#94a3b8' if m.cancelled_at else '#4ade80' }}; min-width:64px;{% if m.cancelled_at %} text-decoration:line-through;{% endif %}">{{ m.amount_piastres | format_egp }}</b>
+                            <span class="text-xs text-slate-200" style="flex:1; word-break:break-word;">{{ m.note }}</span>
+                            <span class="text-[11px] text-slate-500 font-digital" style="white-space:nowrap;">{{ m.collected_at | cairo_time }}</span>
+                            {% if m.cancelled_at %}
+                            <span class="text-[11px] font-bold" style="color:#f87171;">ملغي</span>
+                            {% else %}
+                            <button type="button" onclick="cancelManualCollection({{ m.id }})" class="text-[11px] font-bold cursor-pointer"
+                                style="background:none; border:1px solid #7f1d1d; color:#fca5a5; border-radius:8px; padding:2px 8px;">إلغاء</button>
+                            {% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
                 </div>
             </div>
 
@@ -1047,7 +1083,36 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/dashboard.js?v=20261208_occ1"></script>
+{% if shift and user.gate_number != 1 %}
+<!-- Manual collection dialog (تحصيل يدوي) -->
+<div id="mc-modal" data-no-pos-keys="1" role="dialog" aria-modal="true" aria-labelledby="mc-title"
+    style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; z-index:1000; background:rgba(2,6,23,.8); align-items:center; justify-content:center; padding:16px;">
+    <form id="mc-form" onsubmit="submitManualCollection(event); return false;"
+        style="width:100%; max-width:440px; background:#0f172a; border:1px solid #15803d; border-radius:16px; padding:20px; box-shadow:0 20px 50px rgba(0,0,0,.6);">
+        <h3 id="mc-title" style="margin:0 0 4px; color:#fff; font-size:18px; font-weight:900;">تحصيل يدوي</h3>
+        <p style="margin:0 0 14px; color:#94a3b8; font-size:12px;">مبلغ حصّلته في الوردية خارج خروج السيارات. سيُضاف إلى حساب ورديتك.</p>
+
+        <label for="mc-amount" style="display:block; color:#e2e8f0; font-size:13px; font-weight:800; margin-bottom:4px;">المبلغ (ج.م)</label>
+        <input id="mc-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="مثال: 50"
+            style="width:100%; box-sizing:border-box; background:#020617; border:1px solid #334155; border-radius:10px; padding:10px 12px; color:#fff; font-size:22px; font-weight:900; text-align:center; margin-bottom:12px;" class="font-digital">
+
+        <label for="mc-note" style="display:block; color:#e2e8f0; font-size:13px; font-weight:800; margin-bottom:4px;">السبب</label>
+        <textarea id="mc-note" rows="3" maxlength="300" placeholder="مثال: غرامة تأخير، رسوم إضافية، مبلغ متبقٍ من عميل..."
+            style="width:100%; box-sizing:border-box; background:#020617; border:1px solid #334155; border-radius:10px; padding:10px 12px; color:#fff; font-size:14px; resize:vertical;"></textarea>
+
+        <p id="mc-error" style="display:none; margin:10px 0 0; color:#fca5a5; font-size:13px; font-weight:700;"></p>
+
+        <div style="display:flex; gap:8px; margin-top:16px;">
+            <button id="mc-save" type="submit"
+                style="flex:1; background:#16a34a; color:#fff; border:0; border-radius:10px; padding:11px; font-size:15px; font-weight:900; cursor:pointer;">حفظ وإضافة للوردية</button>
+            <button type="button" onclick="closeManualCollection()"
+                style="background:#1e293b; color:#cbd5e1; border:1px solid #334155; border-radius:10px; padding:11px 16px; font-size:14px; font-weight:800; cursor:pointer;">إغلاق</button>
+        </div>
+    </form>
+</div>
+{% endif %}
+<script src="/static/js/dashboard.js?v=20261214_mc1"></script>
+{% if shift and user.gate_number != 1 %}<script src="/static/js/manual_collection.js?v=20261214_mc1"></script>{% endif %}
 <script>
     if (typeof startClock === 'function') {
         startClock();
