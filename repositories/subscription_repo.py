@@ -430,6 +430,9 @@ class SubscriptionRepository:
                 User.full_name.label("collector_name"),
                 Subscription.status,
                 Subscription.renewal_count,
+                Subscription.previous_subscription_id,
+                Subscription.created_at,
+                Subscription.subscriber_id,
                 Subscription.notes,
             )
             .join(Subscriber, Subscription.subscriber_id == Subscriber.id)

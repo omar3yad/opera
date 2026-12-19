@@ -194,7 +194,7 @@ async def test_admin_subscriber_subscribe_page(async_client: AsyncClient, db_ses
     assert response.status_code == 200
     assert "اشتراك جديد لـ Tarek Zaki" in response.text
     assert "CARD-AVAIL-1" in response.text
-    assert "Monthly Basic" in response.text
+    assert "Monthly Basic" not in response.text and 'id="f-months"' in response.text   # no package tiles
 
 
 @pytest.mark.asyncio
@@ -504,16 +504,82 @@ async def test_subscriptions_report_sorts_pages_and_links_keep_filters(
     assert (await async_client.get(url, params={"sort": "drop_table"})).status_code == 200
 
     # Page past the end shows the last page; links keep every filter and the sort.
-    html = (await async_client.get(url, params={"size": 1, "page": 99, "kind": "new", "sort": "start_asc"})).text
+    html = (await async_client.get(url, params={"size": 1, "page": 99, "kind": "new", "sort": "start_asc", "date_from": ""})).text
     assert "صفحة <strong class=\"text-white font-mono\">2</strong>" in html
     assert "page=1" not in html  # first page link drops page=1
     assert "kind=new" in html and "sort=start_asc" in html and "size=1" in html
-    assert 'data-url="/ui/admin/reports/subscriptions?kind=new&amp;sort=start_asc&amp;size=1&amp;page=PAGE_N"' in html
-    # CSV link carries filters and sort, not the page.
-    assert "/api/v1/subscriptions/export/csv?kind=new&amp;sort=start_asc" in html
+    assert 'data-url="/ui/admin/reports/subscriptions?kind=new&amp;date_from=&amp;sort=start_asc&amp;size=1&amp;page=PAGE_N"' in html
+    # Excel link carries filters and sort, not the page.
+    assert "/ui/admin/reports/subscriptions/export.xlsx?kind=new&amp;sort=start_asc" in html
 
     # Subscriber name is a real link (Ctrl+Click / new tab work).
     assert 'href="/ui/admin/subscribers/' in html
+
+
+@pytest.mark.asyncio
+async def test_subscriptions_report_defaults_to_2026_until_today(
+    async_client: AsyncClient, db_session: AsyncSession, auth_service: AuthService
+):
+    from utils.time import cairo_now
+    await setup_admin(db_session, auth_service, async_client)
+    url = "/ui/admin/reports/subscriptions"
+    today = cairo_now().date().isoformat()
+
+    # Opened plainly: payment days from 1 Jan 2026 to today.
+    html = (await async_client.get(url)).text
+    assert 'name="date_from" value="2026-01-01"' in html
+    assert f'name="date_to" value="{today}"' in html
+
+    # "All days" (empty date_from) is respected, and its links stay "all days".
+    html = (await async_client.get(url, params={"date_from": ""})).text
+    assert 'name="date_from" value=""' in html
+    assert 'name="date_to" value=""' in html
+
+    # Dates in the link win over the default.
+    html = (await async_client.get(url, params={"date_from": "2026-03-01", "date_to": "2026-03-31"})).text
+    assert 'name="date_from" value="2026-03-01"' in html
+
+
+@pytest.mark.asyncio
+async def test_subscriptions_report_excel(
+    async_client: AsyncClient, db_session: AsyncSession, auth_service: AuthService
+):
+    import io, os, openpyxl
+    admin = await setup_admin(db_session, auth_service, async_client)
+    await _seed_report(db_session, admin)
+    url = "/ui/admin/reports/subscriptions/export.xlsx"
+
+    resp = await async_client.get(url, params={"sort": "amount_desc"})
+    assert resp.status_code == 200
+    assert "spreadsheetml" in resp.headers["content-type"]
+    if os.environ.get("SAVE_XLSX"):
+        open(os.environ["SAVE_XLSX"], "wb").write(resp.content)
+    wb = openpyxl.load_workbook(io.BytesIO(resp.content))
+    ws = wb["الاشتراكات"]
+    assert ws.sheet_view.rightToLeft
+    cells = [[c.value for c in row] for row in ws.iter_rows()]
+    header = next(i for i, r in enumerate(cells) if r[0] == "م")
+    data = cells[header + 1: header + 3]
+    # One row per subscriber (latest renewal), page order (amount high to low).
+    assert [r[1] for r in data] == ["Mona Report", "Ahmed Report"]
+    assert data[0][6] == "جديد" and data[0][12] == 3700 and data[0][13] == 1 and data[0][14] == 3700
+    # Ahmed paid twice: the row is his renewal, with both payments counted.
+    assert data[1][6] == "تجديد" and data[1][12] == 2400 and data[1][13] == 2 and data[1][14] == 4800
+    total = cells[header + 3]
+    assert total[0].startswith("الإجمالي (2 مشترك") and total[13] == 3 and total[14] == 8500
+    assert "الترتيب: المبلغ (تنازلي)" in str(cells[2][0])
+    plans = [[c.value for c in row] for row in wb["حسب الباقة"].iter_rows()]
+    assert any(r[1] == "Plan A" and r[2] == 2 and r[3] == 4800 for r in plans)
+
+    # Filters apply, like the page.
+    resp = await async_client.get(url, params={"kind": "renewal"})
+    ws = openpyxl.load_workbook(io.BytesIO(resp.content))["الاشتراكات"]
+    names = [r[1].value for r in ws.iter_rows() if isinstance(r[0].value, int)]
+    assert names == ["Ahmed Report"]
+
+    # The report page links to it with the page's filters.
+    html = (await async_client.get("/ui/admin/reports/subscriptions", params={"kind": "new", "date_from": ""})).text
+    assert "/ui/admin/reports/subscriptions/export.xlsx?kind=new" in html
 
 
 @pytest.mark.asyncio

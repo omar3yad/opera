@@ -26,6 +26,7 @@ from services.subscription_service import SubscriptionService
 from services.card_service import CardService
 from services.excel_import_service import ExcelImportService
 from services.subscriber_export_service import STATE_LABELS, build_subscribers_workbook, subscription_state
+from services.subscription_report_export_service import STATUS_LABELS as REPORT_STATUS_LABELS, build_subscriptions_report_workbook
 from utils.receipt_link import make_receipt_token, read_receipt_token
 from utils.grace import renewal_start
 from utils.time import cairo_date_to_utc_end, cairo_date_to_utc_start, cairo_now, parse_month_param
@@ -759,6 +760,93 @@ def _date_presets(today: date) -> list[dict[str, str]]:
     ]
 
 
+_SORT_LABELS = {"start": "تاريخ البدء", "end": "تاريخ الانتهاء", "amount": "المبلغ", "paid": "يوم الدفع"}
+
+
+@router.get("/reports/subscriptions/export.xlsx")
+async def admin_subscriptions_report_excel(
+    status: _OptStr = Query(None),
+    plan_id: _OptStr = Query(None),
+    operator_id: _OptStr = Query(None),
+    q: _OptStr = Query(None),
+    kind: _OptStr = Query(None),
+    month: _OptStr = Query(None),
+    date_from: _OptStr = Query(None),
+    date_to: _OptStr = Query(None),
+    sort: _OptStr = Query(None),
+    current_user: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """The subscriptions report as a formatted, printable .xlsx: every row
+    matching the page's filters (all pages), in the page's order."""
+    from utils.time import parse_day_range
+    parsed_plan_id = _parse_int(plan_id)
+    parsed_status = _parse_subscription_status(status)
+    parsed_operator_id = _parse_int(operator_id)
+    paid_from, paid_to = parse_day_range(date_from, date_to, month)
+    sort = SubscriptionRepository.valid_sort(sort)
+    kind = kind if kind in ("new", "renewal") else ""
+    q = (q or "").strip()
+
+    sub_repo = SubscriptionRepository(db)
+    filters = dict(
+        status=parsed_status, plan_id=parsed_plan_id, collected_by=parsed_operator_id,
+        paid_from=paid_from, paid_to=paid_to, search=q or None, kind=kind or None,
+    )
+    rows = await sub_repo.get_for_export(sort=sort or None, **filters)
+    summary = await sub_repo.get_report_summary(**filters)
+    all_plans = await SubscriptionPlanRepository(db).get_all(active_only=False)
+    plan_labels = {p.id: p.label or "—" for p in all_plans}
+
+    if paid_from and paid_to:
+        period = f"يوم {paid_from}" if paid_from == paid_to else f"من {paid_from} إلى {paid_to}"
+    elif paid_from:
+        period = f"من {paid_from}"
+    elif paid_to:
+        period = f"حتى {paid_to}"
+    else:
+        period = "كل الأيام"
+    parts = [f"يوم الدفع: {period}"]
+    if parsed_status:
+        parts.append(f"الحالة: {REPORT_STATUS_LABELS.get(parsed_status.value, parsed_status.value)}")
+    if kind:
+        parts.append("النوع: " + ("جديد" if kind == "new" else "تجديد"))
+    if parsed_plan_id:
+        parts.append(f"الباقة: {plan_labels.get(parsed_plan_id, '—')}")
+    if parsed_operator_id:
+        op = await db.get(User, parsed_operator_id)
+        parts.append(f"المحصل: {(op.full_name or op.username) if op else '—'}")
+    if q:
+        parts.append(f"بحث: {q}")
+    if sort:
+        col, _, direction = sort.rpartition("_")
+        parts.append(f"الترتيب: {_SORT_LABELS.get(col, col)} ({'تصاعدي' if direction == 'asc' else 'تنازلي'})")
+
+    now = cairo_now()
+    # Building a big workbook takes seconds of CPU: do it off the event loop so
+    # the gates served by this worker keep answering meanwhile.
+    import asyncio
+    content = await asyncio.to_thread(
+        build_subscriptions_report_workbook,
+        rows=rows,
+        summary=summary,
+        plan_labels=plan_labels,
+        garage_name=get_settings().GARAGE_NAME,
+        filter_lines="   —   ".join(parts),
+        printed_by=current_user.full_name or current_user.username,
+        printed_at=now,
+    )
+    if paid_from or paid_to:
+        slug = f"{paid_from or 'start'}_to_{paid_to or 'now'}"
+    else:
+        slug = "all"
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="subscriptions_{slug}_{now:%Y-%m-%d}.xlsx"'},
+    )
+
+
 @router.get("/reports/subscriptions")
 async def admin_subscriptions_page(
     request: Request,
@@ -785,6 +873,10 @@ async def admin_subscriptions_page(
     # Filter by payment day (from/to), like the revenue report. An old ?month=
     # link still works: it becomes that month's first and last day.
     paid_from, paid_to = parse_day_range(date_from, date_to, month)
+    # Opened with no dates in the link: show from 1 Jan 2026 to today. An empty
+    # ?date_from= (the "كل الأيام" link, or clearing the dates) shows every day.
+    if not any(k in request.query_params for k in ("date_from", "date_to", "month")):
+        paid_from, paid_to = date(2026, 1, 1), cairo_now().date()
     sort = SubscriptionRepository.valid_sort(sort)
     kind = kind if kind in ("new", "renewal") else ""
     # One search box (name / plate / phone / card). Old ?card_code= links
@@ -882,11 +974,14 @@ async def admin_subscriptions_page(
             params["page"] = 1
         if params.get("page") == 1:
             params["page"] = ""
-        query = urlencode({k: v for k, v in params.items() if v not in ("", None)})
+        # date_from is always kept (even empty) so a link without dates means
+        # "every day", not the default range above.
+        query = urlencode({k: v for k, v in params.items() if v not in ("", None) or k == "date_from"})
         return _REPORT_PATH + (f"?{query}" if query else "")
 
     csv_params = {k: v for k, v in current.items() if k not in ("page", "size") and v not in ("", None)}
     csv_url = "/api/v1/subscriptions/export/csv" + (f"?{urlencode(csv_params)}" if csv_params else "")
+    excel_url = _REPORT_PATH + "/export.xlsx" + (f"?{urlencode(csv_params)}" if csv_params else "")
     has_filters = any(current[k] for k in ("q", "status", "plan_id", "operator_id", "kind", "date_from", "date_to"))
 
     templates = request.app.state.templates
@@ -914,6 +1009,7 @@ async def admin_subscriptions_page(
             "sort": sort,
             "url_with": url_with,
             "csv_url": csv_url,
+            "excel_url": excel_url,
             "has_filters": has_filters,
             "date_presets": _date_presets(cairo_now().date()),
         },
