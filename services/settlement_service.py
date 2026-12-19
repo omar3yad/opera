@@ -9,7 +9,8 @@ month afterwards (new subscriptions, shifts closed later) shows as "new"
 and is settled by another settlement. Settled money can no longer change.
 
 Which money belongs to a month:
-- PARKING: every shift OPENED in the month (Cairo day of started_at), with
+- PARKING: every shift ENDED in the month (Cairo day of ended_at; a shift
+  still open counts as the current month until it closes), with
   the money of the cars that exited in that shift (exit_shift_id), the same
   rule as the shifts page. A shift is settled once it is closed: it belongs
   to the first settlement made after it closed (by ended_at).
@@ -90,6 +91,11 @@ def month_bounds_utc(month: date) -> tuple[datetime, datetime]:
         cairo_date_to_utc_start(month.replace(day=1)),
         cairo_date_to_utc_end(month.replace(day=last)),
     )
+
+
+def shift_end_or_now():
+    """The moment that decides a shift's month: its end, or now while open."""
+    return func.coalesce(Shift.ended_at, datetime.utcnow())
 
 
 def add_months(month: date, n: int) -> date:
@@ -243,7 +249,8 @@ class SettlementService:
         """Anything in the month not settled yet (or, for parking, a shift still open)?"""
         start, end = month_bounds_utc(month)
         if kind == SETTLEMENT_PARKING:
-            q = select(func.count(Shift.id)).where(Shift.started_at >= start, Shift.started_at < end)
+            ended = shift_end_or_now()
+            q = select(func.count(Shift.id)).where(ended >= start, ended < end)
             if after is not None:
                 q = q.where((Shift.ended_at.is_(None)) | (Shift.ended_at > after))
         else:
@@ -295,11 +302,12 @@ class SettlementService:
         `after`, up to `until`) and their money. Returns (people, open_shifts):
         open shifts are not counted, they are settled after they close."""
         start, end = month_bounds_utc(month)
+        ended = shift_end_or_now()
         month_shifts = list(
             (
                 await self.db.execute(
                     select(Shift)
-                    .where(Shift.started_at >= start, Shift.started_at < end)
+                    .where(ended >= start, ended < end)
                     .order_by(Shift.started_at)
                 )
             ).scalars().all()

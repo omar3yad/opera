@@ -128,15 +128,18 @@ def test_money_parsing():
 
 
 @pytest.mark.asyncio
-async def test_parking_month_counts_shift_by_the_day_it_opened(db_session: AsyncSession):
+async def test_parking_month_counts_shift_by_the_day_it_ended(db_session: AsyncSession):
     ahmed = await make_user(db_session, "أحمد")
     mahmoud = await make_user(db_session, "محمود", gate=3)
-    # Opened on the last night of the month, closed next month: belongs to LAST.
-    last_day = (current_month() - timedelta(days=1)).day
-    await make_shift(db_session, ahmed, cairo(LAST, last_day, 22), cairo(current_month(), 1, 6), [10000, 5000])
+    # Opened on the last night of BEFORE, closed in LAST: belongs to LAST.
+    last_day = (LAST - timedelta(days=1)).day
+    await make_shift(db_session, ahmed, cairo(BEFORE, last_day, 22), cairo(LAST, 1, 6), [10000, 5000])
     await make_shift(db_session, ahmed, cairo(LAST, 3, 8), cairo(LAST, 3, 16), [20000])
     await make_shift(db_session, mahmoud, cairo(LAST, 4, 8), cairo(LAST, 4, 16), [7000])
-    # Opened the month before: not in LAST.
+    # Opened on the last night of LAST, closed at midnight: belongs to the next month.
+    last_day = (current_month() - timedelta(days=1)).day
+    await make_shift(db_session, mahmoud, cairo(LAST, last_day, 16), cairo(current_month(), 1, 0), [88800])
+    # Ended the month before: not in LAST.
     await make_shift(db_session, mahmoud, cairo(BEFORE, 2, 8), cairo(BEFORE, 2, 16), [99900])
 
     view = await SettlementService(db_session).month_view(SETTLEMENT_PARKING, LAST)
@@ -146,6 +149,8 @@ async def test_parking_month_counts_shift_by_the_day_it_opened(db_session: Async
     assert by_name["أحمد"].system_piastres == 35000 and by_name["أحمد"].item_count == 2
     assert by_name["محمود"].system_piastres == 7000
     assert view.blockers == []
+    before = await SettlementService(db_session).month_view(SETTLEMENT_PARKING, BEFORE)
+    assert before.system_total_piastres == 99900
 
 
 @pytest.mark.asyncio
@@ -154,25 +159,30 @@ async def test_open_shift_waits_and_current_month_can_be_settled(db_session: Asy
     open_shift = await make_shift(db_session, ahmed, cairo(LAST, 5, 8), None, [1000])
     await make_shift(db_session, ahmed, cairo(LAST, 4, 8), cairo(LAST, 4, 16), [2000])
     svc = SettlementService(db_session)
+    # A shift still open can only end in the current month, so LAST does not wait for it.
     view = await svc.month_view(SETTLEMENT_PARKING, LAST)
-    # The open shift does not block: it is left out until it closes.
-    assert view.open_shifts == 1 and view.blockers == [] and view.system_total_piastres == 2000
+    assert view.open_shifts == 0 and view.blockers == [] and view.system_total_piastres == 2000
     first = await svc.settle(SETTLEMENT_PARKING, LAST, ahmed.id, "20", {}, {}, None)
     assert first.system_total_piastres == 2000 and first.item_count == 1
+    assert (await svc.month_view(SETTLEMENT_PARKING, LAST)).fully_settled
+
+    # The current month can be settled before it ends; the open shift does not
+    # block: it is left out until it closes.
+    this = current_month()
+    await make_shift(db_session, ahmed, cairo(this, 1, 0) - timedelta(hours=1),
+                     datetime.utcnow() - timedelta(seconds=30), [500])
+    view = await svc.month_view(SETTLEMENT_PARKING, this)
+    assert not view.is_finished and view.blockers == []
+    assert view.open_shifts == 1 and view.system_total_piastres == 500
+    await svc.settle(SETTLEMENT_PARKING, this, ahmed.id, "5", {}, {}, None)
 
     # Nothing new until the open shift closes; then it is settled on its own.
-    assert (await svc.month_view(SETTLEMENT_PARKING, LAST)).blockers
+    assert (await svc.month_view(SETTLEMENT_PARKING, this)).blockers
     open_shift.ended_at = later()
     await db_session.commit()
-    view = await svc.month_view(SETTLEMENT_PARKING, LAST)
+    view = await svc.month_view(SETTLEMENT_PARKING, this)
     assert view.open_shifts == 0 and view.system_total_piastres == 1000 and view.blockers == []
-    assert view.settled_total_piastres == 2000
-
-    # The current month, before it ends, can be settled too.
-    await make_shift(db_session, ahmed, cairo(current_month(), 1, 0) + timedelta(minutes=1),
-                     datetime.utcnow() - timedelta(seconds=1), [500])
-    view = await svc.month_view(SETTLEMENT_PARKING, current_month())
-    assert not view.is_finished and view.blockers == []
+    assert view.settled_total_piastres == 500
 
 
 @pytest.mark.asyncio

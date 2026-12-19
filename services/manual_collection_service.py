@@ -93,7 +93,7 @@ class ManualCollectionService:
     async def _is_settled(self, shift: Shift) -> bool:
         if shift.ended_at is None:
             return False
-        month = utc_to_cairo(shift.started_at).date().replace(day=1)
+        month = utc_to_cairo(shift.ended_at).date().replace(day=1)
         until = (await SettlementService(self.db).cutoffs(SETTLEMENT_PARKING)).get(month)
         return until is not None and shift.ended_at <= until
 

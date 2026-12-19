@@ -75,6 +75,8 @@ async def test_refusals(async_client, db_session, auth_service):
     assert (await async_client.patch(f"{EDIT}/{mc}", json=good)).status_code in (401, 403)
     async_client.cookies.set("pgms_token", admin_token)
 
+    # Opened in an earlier month: the settlement of the month it ENDED in locks it.
+    (await db_session.get(Shift, shift_id)).started_at -= timedelta(days=40)
     db_session.add(MonthlySettlement(
         kind=SETTLEMENT_PARKING, month=cairo_now().date().replace(day=1), system_total_piastres=20500,
         book_total_piastres=20500, difference_piastres=0, item_count=1, settled_by=admin_id, settled_at=datetime.utcnow(),
