@@ -193,7 +193,7 @@ async def test_new_page_renders_single_form(async_client: AsyncClient, db_sessio
     html = (await async_client.get("/ui/admin/subscribers/new")).text
     assert 'data-mode="new"' in html and f'data-today="{TODAY.isoformat()}"' in html
     assert 'id="f-name"' in html and 'id="f-plate"' in html and 'id="f-card"' in html
-    assert 'name="plan"' in html and "شهري" in html and "سعر خاص" in html
+    assert 'id="f-months"' in html and 'id="f-start"' in html and 'name="plan"' not in html   # no package tiles
     assert '<option value="S-100">' in html and '<option value="GYM-1">' not in html   # no gym cards
     assert "subscription_form.js" in html
 
@@ -243,3 +243,17 @@ async def test_save_subscriber_only_keeps_company(async_client: AsyncClient, db_
     assert sub.company_name == "شركة"
     dup = await async_client.post("/api/v1/subscriptions/subscribers", json={"full_name": "x", "plate_number": "لل٥"})
     assert dup.status_code == 409 and "عميل" in dup.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_onboard_without_package_uses_typed_price_and_dates(async_client: AsyncClient, db_session: AsyncSession, auth_service: AuthService):
+    """The form has no package tiles: it sends plan_id=None, the typed price and the month-end date."""
+    admin = await setup_admin(db_session, auth_service, async_client)
+    await _base(db_session, admin.id)
+    end = TODAY.replace(day=28) + timedelta(days=4)
+    end = end - timedelta(days=end.day)                     # last day of this month
+    r = await async_client.post("/api/v1/subscriptions/onboard",
+                                json=_payload(None, end_date=end.isoformat(), amount_paid_egp=1750))
+    assert r.status_code == 201, r.text
+    s = (await db_session.execute(select(Subscription))).scalar_one()
+    assert s.end_date == end and s.amount_paid_piastres == 175000 and s.plan_price_snapshot == 175000

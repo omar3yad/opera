@@ -9,76 +9,80 @@
   .sf { --line: #1f2937; --card: #0b1220; --muted: #94a3b8; --soft: #cbd5e1; --ok: #34d399; --warn: #fbbf24; --bad: #f87171; --brand: #6366f1; }
   .sf-crumbs { font-size: 13px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
   .sf-crumbs a { color: var(--muted); text-decoration: none; } .sf-crumbs a:hover { color: #fff; }
-  .sf-title { font-size: 24px; font-weight: 900; color: #fff; margin: 4px 0 2px; }
+  .sf-title { font-size: 20px; font-weight: 900; color: #fff; margin: 2px 0 0; }
   .sf-sub { font-size: 13px; color: var(--muted); margin: 0; }
-  .sf-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; margin-top: 18px; }
+  .sf-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; margin-top: 10px; }
   @media (max-width: 1100px) { .sf-grid { grid-template-columns: 1fr; } .sf-aside { position: static !important; } }
 
-  .sf-sec { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 18px 16px; margin-bottom: 14px; }
-  .sf-sec-h { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .sf-sec { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px 4px; margin-bottom: 10px; }
+  .sf-sec-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
   .sf-num { width: 26px; height: 26px; border-radius: 50%; background: #1e1b4b; color: #c7d2fe; font-weight: 900; font-size: 13px;
     display: inline-flex; align-items: center; justify-content: center; border: 1px solid #3730a3; flex-shrink: 0; }
   .sf-sec.done .sf-num { background: #064e3b; color: #a7f3d0; border-color: #047857; }
-  .sf-sec-t { font-size: 16px; font-weight: 800; color: #f1f5f9; margin: 0; }
-  .sf-sec-d { font-size: 12px; color: var(--muted); margin: 0; }
+  .sf-sec-t { font-size: 15px; font-weight: 800; color: #f1f5f9; margin: 0; display: inline; }
+  .sf-sec-d { font-size: 12px; color: var(--muted); margin: 0; display: inline; margin-inline-start: 8px; }
 
-  .sf-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  @media (max-width: 640px) { .sf-row { grid-template-columns: 1fr; } }
-  .sf-f { margin-bottom: 12px; }
-  .sf-f > label, .sf-lbl { display: block; font-size: 13px; font-weight: 700; color: var(--soft); margin-bottom: 6px; }
+  .sf-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .sf-row4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (max-width: 900px) { .sf-row4 { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 640px) { .sf-row, .sf-row4 { grid-template-columns: 1fr; } }
+  .sf-f { margin-bottom: 8px; }
+  .sf-f > label, .sf-lbl { display: block; font-size: 13px; font-weight: 700; color: var(--soft); margin-bottom: 4px; }
   .sf-req { color: var(--bad); margin-inline-start: 2px; }
   .sf-opt { color: #64748b; font-weight: 600; font-size: 12px; }
-  .sf-in { width: 100%; background: #030712; border: 1px solid #334155; border-radius: 10px; padding: 11px 12px; color: #fff; font-size: 15px;
+  .sf-in { width: 100%; background: #030712; border: 1px solid #334155; border-radius: 10px; padding: 8px 10px; color: #fff; font-size: 14.5px;
     transition: border-color .15s, box-shadow .15s; }
   .sf-in::placeholder { color: #475569; }
   .sf-in:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(99, 102, 241, .25); }
   .sf-in.is-bad { border-color: var(--bad); } .sf-in.is-ok { border-color: #059669; }
   .sf-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .03em; }
-  .sf-big { font-size: 22px; font-weight: 800; padding: 13px 14px; }
+  .sf-big { font-size: 18px; font-weight: 800; padding: 7px 10px; }
   .sf-msg { font-size: 12.5px; font-weight: 700; margin-top: 6px; min-height: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .sf-msg:empty { display: none; }
   .sf-msg.ok { color: var(--ok); } .sf-msg.warn { color: var(--warn); } .sf-msg.bad { color: var(--bad); } .sf-msg.muted { color: var(--muted); }
   .sf-msg a { color: #a5b4fc; text-decoration: underline; }
-  .sf-hint { font-size: 12px; color: #64748b; margin-top: 5px; }
+  .sf-hint { font-size: 11.5px; color: #64748b; margin-top: 3px; }
   .sf-more { font-size: 13px; font-weight: 700; color: #a5b4fc; background: none; border: 0; cursor: pointer; padding: 4px 0; }
   .sf-more:hover { color: #c7d2fe; }
   .sf-hidden { display: none !important; }
 
-  .sf-who { display: flex; align-items: center; gap: 12px; background: #030712; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .sf-who { display: flex; align-items: center; gap: 12px; background: #030712; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; margin-bottom: 8px; }
   .sf-avatar { width: 42px; height: 42px; border-radius: 12px; background: #312e81; color: #e0e7ff; font-weight: 900; font-size: 18px;
     display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .sf-who b { display: block; color: #fff; font-size: 16px; }
   .sf-who span { color: var(--muted); font-size: 13px; }
   .sf-who a { margin-inline-start: auto; font-size: 12px; color: #a5b4fc; text-decoration: none; white-space: nowrap; }
 
-  .sf-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
-  .sf-tile { position: relative; display: block; cursor: pointer; }
-  .sf-tile input { position: absolute; opacity: 0; pointer-events: none; }
-  .sf-tile-b { display: block; height: 100%; border: 1.5px solid #334155; border-radius: 12px; padding: 12px 12px 11px; background: #030712; transition: border-color .15s, background .15s; }
-  .sf-tile:hover .sf-tile-b { border-color: #475569; }
-  .sf-tile input:checked + .sf-tile-b { border-color: var(--brand); background: #1e1b4b; box-shadow: 0 0 0 3px rgba(99, 102, 241, .2); }
-  .sf-tile input:focus-visible + .sf-tile-b { outline: 2px solid #a5b4fc; outline-offset: 2px; }
-  .sf-tile-t { display: block; color: #fff; font-weight: 800; font-size: 14px; }
-  .sf-tile-p { display: block; color: #a7f3d0; font-weight: 900; font-size: 17px; margin-top: 4px; }
-  .sf-tile-s { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
-  .sf-tile-badge { position: absolute; top: -8px; left: 10px; background: #b45309; color: #fff; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 1px 8px; }
+  .sf-step { display: flex; align-items: stretch; gap: 0; }
+  .sf-step button { width: 38px; flex-shrink: 0; background: #111827; border: 1px solid #334155; color: #fff; font-size: 22px; font-weight: 900; cursor: pointer; }
+  .sf-step button:hover:not([disabled]) { background: #1e1b4b; }
+  .sf-step button[disabled] { color: #334155; cursor: not-allowed; }
+  .sf-step button:first-child { border-radius: 0 10px 10px 0; }
+  .sf-step button:last-child { border-radius: 10px 0 0 10px; }
+  .sf-step .sf-in { border-radius: 0; text-align: center; border-inline: 0; }
+  .sf-end { display: flex; align-items: center; gap: 10px; background: #022c22; border: 1px solid #065f46; border-radius: 10px; padding: 9px 12px; min-height: 41px; padding-block: 6px; }
+  .sf-end { flex-wrap: wrap; row-gap: 0; }
+  .sf-end b { color: #fff; font-size: 14.5px; font-weight: 900; }
+  .sf-end span { color: #6ee7b7; font-size: 12px; font-weight: 700; }
+  .sf-end .sf-more { margin-inline-start: auto; font-size: 12px; }
+  .sf-auto { font-size: 11px; font-weight: 800; color: #6ee7b7; background: #064e3b; border-radius: 999px; padding: 1px 8px; margin-inline-start: 6px; }
 
   .sf-aside { position: sticky; top: 16px; }
-  .sf-sum { background: linear-gradient(180deg, #111a33 0%, var(--card) 60%); border: 1px solid #312e81; border-radius: 16px; padding: 18px; }
+  .sf-sum { background: linear-gradient(180deg, #111a33 0%, var(--card) 60%); border: 1px solid #312e81; border-radius: 14px; padding: 14px; }
   .sf-sum h3 { margin: 0 0 12px; color: #fff; font-size: 15px; font-weight: 900; }
-  .sf-kv { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px dashed #1f2937; font-size: 13px; }
+  .sf-kv { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px dashed #1f2937; font-size: 13px; }
   .sf-kv span { color: var(--muted); } .sf-kv b { color: #f1f5f9; text-align: left; }
   .sf-kv b.dim { color: #475569; font-weight: 600; }
-  .sf-total { display: flex; justify-content: space-between; align-items: baseline; margin: 14px 0 12px; }
-  .sf-total span { color: var(--soft); font-weight: 700; } .sf-total b { color: #6ee7b7; font-size: 28px; font-weight: 900; }
+  .sf-total { display: flex; justify-content: space-between; align-items: baseline; margin: 10px 0 10px; }
+  .sf-total span { color: var(--soft); font-weight: 700; } .sf-total b { color: #6ee7b7; font-size: 24px; font-weight: 900; }
   .sf-btn { width: 100%; border: 0; border-radius: 12px; padding: 14px; font-size: 16px; font-weight: 900; cursor: pointer;
     display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background .15s, opacity .15s; }
   .sf-btn-go { background: #059669; color: #fff; } .sf-btn-go:hover:not([disabled]) { background: #10b981; }
   .sf-btn-go[disabled] { background: #1f2937; color: #64748b; cursor: not-allowed; }
   .sf-btn-2 { background: transparent; color: var(--soft); border: 1px solid #334155; font-size: 13px; padding: 10px; margin-top: 8px; }
   .sf-btn-2:hover:not([disabled]) { background: #111827; color: #fff; }
-  .sf-todo { list-style: none; margin: 12px 0 0; padding: 0; font-size: 12.5px; }
-  .sf-todo li { display: flex; gap: 8px; align-items: center; color: var(--muted); padding: 3px 0; }
+  .sf-todo { list-style: none; margin: 8px 0 0; padding: 0; font-size: 12.5px; }
+  .sf-todo li { display: flex; gap: 8px; align-items: center; color: var(--muted); padding: 1px 0; }
   .sf-todo li::before { content: "○"; color: #475569; font-weight: 900; }
   .sf-todo li.ok { color: #6ee7b7; } .sf-todo li.ok::before { content: "✓"; color: var(--ok); }
   .sf-alert { border-radius: 12px; padding: 12px 14px; font-size: 13.5px; font-weight: 700; margin-bottom: 14px; }
@@ -94,9 +98,9 @@
     .sf-mbar .sf-btn { padding: 12px; font-size: 15px; }
     .sf { padding-bottom: 84px; }
   }
-  .sf-cur { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+  .sf-cur { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 8px; }
   @media (max-width: 640px) { .sf-cur { grid-template-columns: 1fr 1fr; } }
-  .sf-cur div { background: #030712; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  .sf-cur div { background: #030712; border: 1px solid var(--line); border-radius: 10px; padding: 5px 10px; }
   .sf-cur span { display: block; font-size: 11.5px; color: var(--muted); }
   .sf-cur b { display: block; color: #f1f5f9; font-size: 14px; margin-top: 2px; }
   .sf-chip { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 800; border: 1px solid; }
@@ -104,7 +108,7 @@
   .sf-chip.warn { color: #fde68a; background: #3a2405; border-color: #92400e; }
   .sf-chip.bad { color: #fecaca; background: #450a0a; border-color: #b91c1c; }
   .sf-chip.info { color: #c7d2fe; background: #1e1b4b; border-color: #4338ca; }
-  .sf-same { display: flex; align-items: center; gap: 12px; background: #030712; border: 1.5px solid #065f46; border-radius: 12px; padding: 12px 14px; }
+  .sf-same { display: flex; align-items: center; gap: 12px; background: #030712; border: 1.5px solid #065f46; border-radius: 12px; padding: 7px 12px; margin-bottom: 8px; }
   .sf-same b { font-size: 22px; color: #fff; }
   .sf-same span { color: #6ee7b7; font-weight: 700; font-size: 13px; }
   .sf-same button { margin-inline-start: auto; }
@@ -115,7 +119,12 @@
 {% endblock %}
 
 {% block admin_content %}
-{% set first_plan_id = None if prefill.custom else (prefill.plan_id if prefill.plan_id and (plans | selectattr('id', 'equalto', prefill.plan_id) | list) else (plans[0].id if plans else None)) %}
+{# Starting values: the price and length of the customer's last subscription, when there is one. #}
+{% set prev_amount = prefill.amount if prefill.amount is defined and prefill.amount is not none else None %}
+{% if mode == 'renew' %}
+  {% set prev_amount = (subscription.plan_price_snapshot or subscription.amount_paid_piastres or 0) / 100 %}
+  {% set prev_months = [1, (((subscription.end_date - subscription.start_date).days + 1) / 30) | round | int] | max %}
+{% endif %}
 <div class="sf" id="sf"
      data-mode="{{ mode }}"
      data-today="{{ today_iso }}"
@@ -124,7 +133,8 @@
      data-renew-start="{{ renew_start_iso if mode == 'renew' else today_iso }}"
      data-current-card="{{ current_card.card_code if mode == 'renew' and current_card else '' }}"
      data-card-problem="{{ '1' if mode == 'renew' and card_problem else '' }}"
-     data-prefill-amount="{{ prefill.amount if prefill.amount is not none and prefill.amount is defined else '' }}">
+     data-prefill-amount="{{ '%g' | format(prev_amount) if prev_amount is not none else '' }}"
+     data-prefill-months="{{ prev_months if prev_months is defined else 1 }}">
 
   <div class="sf-crumbs">
     <a href="/ui/admin/subscribers">المشتركين</a><span>/</span>
@@ -133,15 +143,9 @@
     {% else %}<span>مشترك جديد</span>{% endif %}
   </div>
   <h1 class="sf-title">{% if mode == 'new' %}مشترك جديد{% elif mode == 'renew' %}تجديد اشتراك {{ subscriber.full_name }}{% else %}اشتراك جديد لـ {{ subscriber.full_name }}{% endif %}</h1>
-  <p class="sf-sub">{% if mode == 'new' %}أدخل بيانات العميل، وامسح الكارت، واختر الباقة. يُحفظ كل شيء دفعة واحدة عند الضغط على تأكيد.{% elif mode == 'renew' %}اختر الباقة والمدة واستلم المبلغ. يبقى الكارت كما هو ما لم تغيّره.{% else %}امسح الكارت واختر الباقة والمدة.{% endif %}</p>
+  <p class="sf-sub" style="display:none">{% if mode == 'new' %}أدخل بيانات العميل، وامسح الكارت، واكتب المبلغ وعدد الشهور. يُحفظ كل شيء دفعة واحدة عند الضغط على تأكيد.{% elif mode == 'renew' %}حدد المبلغ وعدد الشهور واستلم المبلغ. يبقى الكارت كما هو ما لم تغيّره.{% else %}امسح الكارت واكتب المبلغ وعدد الشهور.{% endif %}</p>
 
   <div id="sf-error" class="sf-alert sf-alert-bad sf-hidden" role="alert" style="margin-top:14px"></div>
-
-  {% if not plans %}
-  <div class="sf-alert sf-alert-warn" style="margin-top:14px">
-    لا توجد باقات اشتراك مسجلة. يمكنك المتابعة بسعر خاص، أو إضافة الباقات أولاً من <a href="/ui/admin/plans">أسعار الاشتراكات</a>.
-  </div>
-  {% endif %}
 
   <form id="sf-form" class="sf-grid" novalidate autocomplete="off">
     <div>
@@ -151,7 +155,7 @@
           <div><h2 class="sf-sec-t">العميل</h2><p class="sf-sec-d">{% if mode == 'new' %}الاسم ورقم السيارة{% elif mode == 'renew' %}الاشتراك الحالي{% else %}مشترك مسجل{% endif %}</p></div>
         </div>
         {% if mode == 'new' %}
-        <div class="sf-row">
+        <div class="sf-row sf-row4">
           <div class="sf-f">
             <label for="f-name">الاسم<span class="sf-req">*</span></label>
             <input id="f-name" class="sf-in" maxlength="120" placeholder="مثال: أحمد محمد علي" autofocus>
@@ -162,8 +166,6 @@
             <input id="f-plate" class="sf-in sf-mono" maxlength="30" placeholder="مثال: ص ب ع 1234">
             <div class="sf-msg" id="m-plate"></div>
           </div>
-        </div>
-        <div class="sf-row">
           <div class="sf-f">
             <label for="f-phone">الموبايل <span class="sf-opt">(اختياري)</span></label>
             <input id="f-phone" class="sf-in sf-mono" type="tel" inputmode="tel" maxlength="20" placeholder="01xxxxxxxxx" dir="ltr" style="text-align:right">
@@ -174,7 +176,7 @@
             <input id="f-company" class="sf-in" maxlength="150" placeholder="لو الاشتراك تبع شركة">
           </div>
         </div>
-        <button type="button" class="sf-more" data-toggle="box-notes">+ ملاحظات عن العميل</button>
+        <button type="button" class="sf-more" data-toggle="box-notes" style="margin:-4px 0 6px">+ ملاحظات عن العميل</button>
         <div id="box-notes" class="sf-f sf-hidden" style="margin-top:8px">
           <textarea id="f-notes" class="sf-in" rows="2" maxlength="1000" placeholder="أي ملاحظة عن العميل"></textarea>
         </div>
@@ -189,7 +191,7 @@
         </div>
         {% if mode == 'renew' %}
         <div class="sf-cur">
-          <div><span>الباقة الحالية</span><b>{{ current_plan.label if current_plan else '—' }}</b></div>
+          <div><span>مبلغ الاشتراك الحالي</span><b>{{ ((subscription.plan_price_snapshot or subscription.amount_paid_piastres or 0)) | format_egp }} ج.م</b></div>
           <div><span>الكارت</span><b class="sf-mono">{{ current_card.card_code if current_card else '—' }}</b></div>
           <div><span>الفترة</span><b class="sf-mono" style="font-size:12.5px">{{ subscription.start_date.strftime('%d/%m') }} ← {{ subscription.end_date.strftime('%d/%m/%Y') }}</b></div>
           <div><span>الحالة</span><b>
@@ -230,62 +232,46 @@
         </div>
       </section>
 
-      <!-- 3. Plan & period -->
+      <!-- 3. Subscription & payment -->
       <section class="sf-sec" id="sec-plan">
         <div class="sf-sec-h"><span class="sf-num">3</span>
-          <div><h2 class="sf-sec-t">الباقة والمدة</h2><p class="sf-sec-d">ينتهي الاشتراك في آخر يوم من الشهر</p></div>
+          <div><h2 class="sf-sec-t">الاشتراك والدفع</h2><p class="sf-sec-d">ينتهي الاشتراك تلقائياً في آخر يوم من الشهر</p></div>
         </div>
-        <span class="sf-lbl">الباقة<span class="sf-req">*</span></span>
-        <div class="sf-tiles" role="radiogroup" aria-label="الباقة">
-          {% for p in plans %}
-          <label class="sf-tile">
-            <input type="radio" name="plan" value="{{ p.id }}" data-price="{{ '%.2f' | format(p.price_piastres / 100) }}"
-                   data-days="{{ p.duration_days }}" data-label="{{ p.label }}" {% if p.id == first_plan_id %}checked{% endif %}>
-            <span class="sf-tile-b">
-              <span class="sf-tile-t">{{ p.label }}</span>
-              <span class="sf-tile-p">{{ p.price_piastres | format_egp }} <small style="font-size:12px;font-weight:700">ج.م</small></span>
-              <span class="sf-tile-s">{{ p.duration_days }} يوم</span>
-            </span>
-          </label>
-          {% endfor %}
-          <label class="sf-tile">
-            <input type="radio" name="plan" value="" data-price="" data-days="30" data-label="سعر خاص" {% if not first_plan_id %}checked{% endif %}>
-            <span class="sf-tile-b">
-              <span class="sf-tile-t">سعر خاص</span>
-              <span class="sf-tile-p" style="color:#c7d2fe">—</span>
-              <span class="sf-tile-s">تكتب المبلغ بنفسك</span>
-            </span>
-          </label>
-        </div>
-
-        <span class="sf-lbl" style="margin-top:16px">المدة<span class="sf-req">*</span></span>
-        <div class="sf-tiles" id="period-tiles" role="radiogroup" aria-label="المدة"></div>
-        <div class="sf-msg warn" id="m-period-hint"></div>
-
-        <div id="box-dates" class="sf-row sf-hidden" style="margin-top:12px">
-          <div class="sf-f">
-            <label for="f-start">من</label>
-            <input id="f-start" type="date" class="sf-in sf-mono">
-          </div>
-          <div class="sf-f">
-            <label for="f-end">حتى</label>
-            <input id="f-end" type="date" class="sf-in sf-mono">
-          </div>
-        </div>
-        <div class="sf-msg bad" id="m-period"></div>
-      </section>
-
-      <!-- 4. Payment -->
-      <section class="sf-sec" id="sec-pay">
-        <div class="sf-sec-h"><span class="sf-num">4</span>
-          <div><h2 class="sf-sec-t">الدفع</h2><p class="sf-sec-d">المبلغ المدفوع والعامل الذي استلمه</p></div>
-        </div>
-        <div class="sf-row">
+        <div class="sf-row sf-row4">
           <div class="sf-f">
             <label for="f-amount">المبلغ المدفوع (ج.م)<span class="sf-req">*</span></label>
             <input id="f-amount" class="sf-in sf-mono sf-big" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0">
             <div class="sf-msg" id="m-amount"></div>
+            {% if prev_amount is not none %}<div class="sf-hint">المبلغ في الاشتراك السابق: {{ '{:,.0f}'.format(prev_amount) }} ج.م</div>{% endif %}
           </div>
+          <div class="sf-f">
+            <label for="f-months">عدد الشهور<span class="sf-req">*</span></label>
+            <div class="sf-step">
+              <button type="button" id="btn-months-up" aria-label="زيادة شهر">+</button>
+              <input id="f-months" class="sf-in sf-mono sf-big" type="number" inputmode="numeric" min="1" max="12" step="1" value="1">
+              <button type="button" id="btn-months-down" aria-label="إنقاص شهر">−</button>
+            </div>
+          </div>
+          <div class="sf-f">
+            <label for="f-start">تاريخ البداية<span class="sf-req">*</span></label>
+            <input id="f-start" type="date" class="sf-in sf-mono">
+          </div>
+          <div class="sf-f">
+            <label for="f-end">تاريخ النهاية<span class="sf-auto" id="end-auto">تلقائي</span></label>
+            <div class="sf-end" id="box-end-auto">
+              <b id="end-text">—</b><span id="end-days"></span>
+              <button type="button" class="sf-more" id="btn-end-edit">تعديل</button>
+            </div>
+            <div id="box-end-manual" class="sf-hidden">
+              <input id="f-end" type="date" class="sf-in sf-mono">
+              <button type="button" class="sf-more" id="btn-end-auto">رجوع لآخر الشهر تلقائياً</button>
+            </div>
+          </div>
+        </div>
+        <div class="sf-msg warn" id="m-period-hint"></div>
+        <div class="sf-msg bad" id="m-period"></div>
+
+        <div class="sf-row">
           <div class="sf-f">
             <label for="f-collector">مستلم المبلغ<span class="sf-req">*</span></label>
             <select id="f-collector" class="sf-in">
@@ -295,10 +281,10 @@
             </select>
             <div class="sf-hint">يُحتسب المبلغ في تقرير الإيرادات باسمه.</div>
           </div>
-        </div>
-        <button type="button" class="sf-more" data-toggle="box-paynotes">+ ملاحظة على الدفع</button>
-        <div id="box-paynotes" class="sf-f sf-hidden" style="margin-top:8px">
-          <textarea id="f-paynotes" class="sf-in" rows="2" maxlength="1000" placeholder="مثال: خصم، دفع بالتحويل..."></textarea>
+          <div class="sf-f">
+            <label for="f-paynotes">ملاحظة على الدفع <span class="sf-opt">(اختياري)</span></label>
+            <input id="f-paynotes" class="sf-in" maxlength="1000" placeholder="مثال: خصم، دفع بالتحويل...">
+          </div>
         </div>
       </section>
     </div>
@@ -310,7 +296,7 @@
         <div class="sf-kv"><span>العميل</span><b id="s-name" class="dim">—</b></div>
         <div class="sf-kv"><span>اللوحة</span><b id="s-plate" class="sf-mono dim">—</b></div>
         <div class="sf-kv"><span>الكارت</span><b id="s-card" class="sf-mono dim">—</b></div>
-        <div class="sf-kv"><span>الباقة</span><b id="s-plan" class="dim">—</b></div>
+        <div class="sf-kv"><span>عدد الشهور</span><b id="s-plan" class="dim">—</b></div>
         <div class="sf-kv"><span>المدة</span><b id="s-period" class="dim">—</b></div>
         <div class="sf-total"><span>المبلغ</span><b id="s-amount">0 ج.م</b></div>
         <button type="submit" id="sf-submit" class="sf-btn sf-btn-go" disabled>
@@ -331,5 +317,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/subscription_form.js?v=5"></script>
+<script src="/static/js/subscription_form.js?v=8"></script>
 {% endblock %}

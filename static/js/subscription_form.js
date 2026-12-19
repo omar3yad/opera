@@ -14,7 +14,6 @@
   var CURRENT_CARD = root.getAttribute("data-current-card") || "";
   var CARD_PROBLEM = root.getAttribute("data-card-problem") === "1";
   var MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
-  var SHORT_MONTH_DAYS = 7; // when this few days are left, default to "until end of next month"
 
   function $(id) { return document.getElementById(id); }
   function val(id) { var el = $(id); return el ? el.value.trim() : ""; }
@@ -85,84 +84,67 @@
     return function () { var args = arguments; clearTimeout(t); t = setTimeout(function () { fn.apply(null, args); }, ms); };
   }
 
-  // ------------------------------------------------------------ plan & period
-  function selectedPlan() {
-    var r = document.querySelector('input[name="plan"]:checked');
-    if (!r) return null;
-    return {
-      id: r.value ? parseInt(r.value, 10) : null,
-      price: r.getAttribute("data-price") === "" ? null : parseFloat(r.getAttribute("data-price")),
-      days: parseInt(r.getAttribute("data-days") || "30", 10) || 30,
-      label: r.getAttribute("data-label")
-    };
+  // ------------------------------------------------------------ months & period
+  // No packages: the admin types the price and the number of months; the
+  // subscription ends on the last day of the month (start month + months - 1).
+  var MAX_MONTHS = 12;
+  var endManual = false;
+
+  function months() {
+    var n = parseInt($("f-months").value, 10);
+    return (isNaN(n) || n < 1) ? 0 : Math.min(n, MAX_MONTHS);
   }
-  function planMonths(p) { return Math.max(1, Math.round(((p && p.days) || 30) / 30)); }
-
-  function fromText(d) { return d.getTime() === TODAY.getTime() ? "من اليوم" : "من " + shortHuman(d); }
-
-  function periodOptions() {
-    var months = planMonths(selectedPlan());
-    var S = BASE_START;
-    var endA = endOfMonth(S, months - 1);
-    var endB = endOfMonth(S, months);
-    return [
-      { key: "a", start: S, end: endA, title: "لآخر " + MONTHS[endA.getUTCMonth()],
-        sub: fromText(S) + " إلى " + shortHuman(endA) + " · " + daysBetween(S, endA) + " يوم" },
-      { key: "b", start: S, end: endB, title: "لآخر " + MONTHS[endB.getUTCMonth()],
-        sub: fromText(S) + " إلى " + shortHuman(endB) + " · " + daysBetween(S, endB) + " يوم" },
-      { key: "custom", title: "تواريخ أخرى", sub: "حدّد البداية والنهاية بنفسك" }
-    ];
+  function monthsText(n) {
+    return n === 1 ? "شهر واحد" : n === 2 ? "شهران" : n <= 10 ? n + " شهور" : n + " شهراً";
+  }
+  function daysText(n) {
+    return n === 1 ? "يوم واحد" : n === 2 ? "يومان" : n <= 10 ? n + " أيام" : n + " يوماً";
   }
 
-  function renderPeriods(keepKey) {
-    var box = $("period-tiles");
-    var opts = periodOptions();
-    var leftThisMonth = daysBetween(BASE_START, endOfMonth(BASE_START, 0));
-    var current = keepKey || (document.querySelector('input[name="period"]:checked') || {}).value;
-    if (!current) current = (planMonths(selectedPlan()) === 1 && leftThisMonth <= SHORT_MONTH_DAYS) ? "b" : "a";
-    box.innerHTML = "";
-    opts.forEach(function (o) {
-      var label = document.createElement("label");
-      label.className = "sf-tile";
-      var input = document.createElement("input");
-      input.type = "radio"; input.name = "period"; input.value = o.key;
-      if (o.start) { input.setAttribute("data-start", iso(o.start)); input.setAttribute("data-end", iso(o.end)); }
-      if (o.key === current) input.checked = true;
-      var b = document.createElement("span"); b.className = "sf-tile-b";
-      var t = document.createElement("span"); t.className = "sf-tile-t"; t.textContent = o.title;
-      var s = document.createElement("span"); s.className = "sf-tile-s"; s.textContent = o.sub;
-      b.appendChild(t); b.appendChild(s);
-      label.appendChild(input); label.appendChild(b);
-      if (o.key === "b" && leftThisMonth <= SHORT_MONTH_DAYS && planMonths(selectedPlan()) === 1) {
-        var badge = document.createElement("span"); badge.className = "sf-tile-badge"; badge.textContent = "مقترح";
-        label.appendChild(badge);
+  function autoEnd() {
+    var s = parseISO($("f-start").value), n = months();
+    return (s && n) ? endOfMonth(s, n - 1) : null;
+  }
+
+  function updateEnd() {
+    if (!endManual) {
+      var e = autoEnd();
+      $("f-end").value = e ? iso(e) : "";
+    }
+    $("box-end-auto").classList.toggle("sf-hidden", endManual);
+    $("box-end-manual").classList.toggle("sf-hidden", !endManual);
+    $("end-auto").classList.toggle("sf-hidden", endManual);
+    var per = period();
+    $("end-text").textContent = per.ok ? human(per.end) : "—";
+    $("end-days").textContent = per.ok ? "(" + daysText(per.days) + ")" : "";
+    $("btn-months-down").disabled = months() <= 1;
+    $("btn-months-up").disabled = months() >= MAX_MONTHS;
+    // A one-month subscription that starts near the end of the month is only a few days.
+    var hint = $("m-period-hint");
+    hint.innerHTML = "";
+    if (per.ok && !endManual && per.days <= 7) {
+      hint.className = "sf-msg warn";
+      hint.appendChild(document.createTextNode("مدة الاشتراك " + daysText(per.days) + " فقط حتى نهاية الشهر."));
+      if (months() < MAX_MONTHS) {
+        var add = document.createElement("button");
+        add.type = "button"; add.className = "sf-more"; add.textContent = "أضف شهراً";
+        add.addEventListener("click", function () { setMonths(months() + 1); });
+        hint.appendChild(add);
       }
-      box.appendChild(label);
-    });
-    var leftText = leftThisMonth === 1 ? "يوم واحد" : leftThisMonth === 2 ? "يومين" : leftThisMonth + " أيام";
-    setMsg("m-period-hint", "warn", leftThisMonth <= SHORT_MONTH_DAYS
-      ? "متبقٍ " + leftText + " فقط على نهاية الشهر. تأكد من المدة قبل التأكيد."
-      : "");
-    applyPeriod();
-  }
-
-  function applyPeriod() {
-    var r = document.querySelector('input[name="period"]:checked');
-    var custom = r && r.value === "custom";
-    $("box-dates").classList.toggle("sf-hidden", !custom);
-    if (r && !custom) {
-      $("f-start").value = r.getAttribute("data-start");
-      $("f-end").value = r.getAttribute("data-end");
-    } else if (custom && !$("f-start").value) {
-      $("f-start").value = iso(BASE_START);
-      $("f-end").value = iso(endOfMonth(BASE_START, 0));
     }
     refresh();
   }
 
+  function setMonths(n) {
+    $("f-months").value = Math.max(1, Math.min(MAX_MONTHS, n));
+    updateEnd();
+  }
+
   function period() {
     var s = parseISO($("f-start").value), e = parseISO($("f-end").value);
-    if (!s || !e) return { ok: false, msg: "حدد تاريخ البداية والنهاية" };
+    if (!months()) return { ok: false, msg: "اكتب عدد الشهور (من 1 إلى " + MAX_MONTHS + ")" };
+    if (!s) return { ok: false, msg: "حدد تاريخ البداية" };
+    if (!e) return { ok: false, msg: "حدد تاريخ النهاية" };
     if (e < s) return { ok: false, msg: "يجب أن يكون تاريخ النهاية بعد البداية" };
     if (MODE === "renew" && s < BASE_START && s.getTime() !== TODAY.getTime()) {
       return { ok: false, msg: "يبدأ التجديد من اليوم أو بعد نهاية الاشتراك الحالي (" + shortHuman(BASE_START) + ")" };
@@ -170,15 +152,6 @@
     var days = daysBetween(s, e);
     if (days > 400) return { ok: false, msg: "المدة طويلة جداً (أكثر من 400 يوم)" };
     return { ok: true, start: s, end: e, days: days };
-  }
-
-  function onPlanChange() {
-    var p = selectedPlan();
-    var amount = $("f-amount");
-    if (p && p.price !== null && !state.amountTouched) amount.value = p.price;
-    if (p && p.price === null && !state.amountTouched) { amount.value = ""; }
-    renderPeriods(null);
-    if (p && p.price === null) amount.focus();
   }
 
   // ------------------------------------------------------------ live checks
@@ -231,7 +204,6 @@
   // ------------------------------------------------------------ validation & summary
   function checks() {
     var list = [];
-    var p = selectedPlan();
     var per = period();
     var amount = $("f-amount").value === "" ? NaN : parseFloat($("f-amount").value);
     var phone = val("f-phone");
@@ -241,9 +213,8 @@
       if (phone) list.push({ ok: /^[0-9+\-\s]{6,20}$/.test(phone), text: "رقم هاتف صحيح" });
     }
     list.push({ ok: state.card.ok, text: state.card.checking ? "جارٍ التحقق من الكارت…" : (state.card.same ? "نفس الكارت" : "كارت متاح") });
-    list.push({ ok: !!p, text: "الباقة" });
-    list.push({ ok: per.ok, text: per.ok ? "المدة" : per.msg });
     list.push({ ok: !isNaN(amount) && amount >= 0 && amount <= 1000000, text: "المبلغ المدفوع" });
+    list.push({ ok: per.ok, text: per.ok ? "المدة" : per.msg });
     list.push({ ok: !!val("f-collector"), text: "العامل المستلم" });
     return list;
   }
@@ -255,7 +226,6 @@
   }
 
   function refresh() {
-    var p = selectedPlan();
     var per = period();
     var amountRaw = $("f-amount").value;
     var amount = amountRaw === "" ? NaN : parseFloat(amountRaw);
@@ -270,15 +240,13 @@
       setSum("s-plate", root.querySelector(".sf-who .sf-mono").textContent);
     }
     setSum("s-card", state.card.ok ? state.card.code : "");
-    setSum("s-plan", p ? p.label : "");
+    setSum("s-plan", months() ? monthsText(months()) : "");
     setSum("s-period", per.ok ? (shortHuman(per.start) + " ← " + human(per.end) + " (" + per.days + " يوم)") : "");
     $("s-amount").textContent = isNaN(amount) ? "0 ج.م" : money(amount);
     $("s-amount-m").textContent = $("s-amount").textContent;
-    setMsg("m-period", "bad", per.ok ? "" : ($("box-dates").classList.contains("sf-hidden") ? "" : per.msg));
+    setMsg("m-period", "bad", per.ok ? "" : per.msg);
 
-    if (p && p.price !== null && !isNaN(amount) && Math.abs(amount - p.price) > 0.001) {
-      setMsg("m-amount", "warn", "سعر الباقة " + money(p.price) + ". هذا المبلغ مختلف عنه.");
-    } else if (!isNaN(amount) && amount === 0) {
+    if (!isNaN(amount) && amount === 0) {
       setMsg("m-amount", "warn", "المبلغ صفر: سيُسجل الاشتراك مجاناً.");
     } else setMsg("m-amount", "", "");
 
@@ -297,8 +265,7 @@
 
     toggleDone("sec-who", MODE === "existing" || (val("f-name") && state.plate.ok));
     toggleDone("sec-card", state.card.ok);
-    toggleDone("sec-plan", !!p && per.ok);
-    toggleDone("sec-pay", !isNaN(amount) && amount >= 0 && !!val("f-collector"));
+    toggleDone("sec-plan", per.ok && !isNaN(amount) && amount >= 0 && !!val("f-collector"));
   }
   function toggleDone(id, on) { var el = $(id); if (el) el.classList.toggle("done", !!on); }
 
@@ -335,9 +302,9 @@
     refresh();
     if ($("sf-submit").disabled) return;
     showError("");
-    var p = selectedPlan(), per = period();
+    var per = period();
     var common = {
-      plan_id: p.id,
+      plan_id: null,              // no packages: the server files it under the free-price plan
       card_code: state.card.code,
       start_date: iso(per.start),
       end_date: iso(per.end),
@@ -348,7 +315,7 @@
     if (MODE === "renew") {
       url = "/api/v1/subscriptions/" + SUBSCRIPTION_ID + "/renew";
       body = {
-        plan_id: p.id, use_custom_plan: p.id === null,
+        plan_id: null, use_custom_plan: true,
         card_code: state.card.same ? null : state.card.code,
         start_date: common.start_date, end_date: common.end_date,
         amount_paid_egp: common.amount_paid_egp, collected_by: common.collected_by,
@@ -423,9 +390,16 @@
       if (f) f.focus();
     });
   });
-  document.querySelectorAll('input[name="plan"]').forEach(function (r) { r.addEventListener("change", onPlanChange); });
-  $("period-tiles").addEventListener("change", function (e) { if (e.target.name === "period") applyPeriod(); });
-  ["f-start", "f-end"].forEach(function (id) { $(id).addEventListener("input", refresh); $(id).addEventListener("change", refresh); });
+  $("f-months").addEventListener("input", updateEnd);
+  $("f-months").addEventListener("change", function () { if (months()) setMonths(months()); else updateEnd(); });
+  $("btn-months-up").addEventListener("click", function () { setMonths(months() + 1); });
+  $("btn-months-down").addEventListener("click", function () { setMonths(months() - 1); });
+  ["input", "change"].forEach(function (ev) {
+    $("f-start").addEventListener(ev, updateEnd);
+    $("f-end").addEventListener(ev, updateEnd);
+  });
+  $("btn-end-edit").addEventListener("click", function () { endManual = true; updateEnd(); $("f-end").focus(); });
+  $("btn-end-auto").addEventListener("click", function () { endManual = false; updateEnd(); });
   $("f-amount").addEventListener("input", function () { state.amountTouched = true; refresh(); });
   $("f-collector").addEventListener("change", refresh);
   if (MODE === "new") {
@@ -457,19 +431,28 @@
   $("f-card").addEventListener("keydown", function (e) {
     if (e.key === "Enter") { e.preventDefault(); checkCard(); var a = $("f-amount"); if (a && !a.value) a.focus(); }
   });
+  // Enter in a field never submits: it moves to the next visible field
+  // (name -> plate -> phone -> ...), so the admin can type without the mouse.
   $("sf-form").addEventListener("keydown", function (e) {
-    if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.id !== "f-card") e.preventDefault();
+    var t = e.target;
+    if (e.key !== "Enter" || t.id === "f-card" || (t.tagName !== "INPUT" && t.tagName !== "SELECT")) return;
+    e.preventDefault();
+    var fields = Array.prototype.filter.call(
+      $("sf-form").querySelectorAll("input, select, textarea"),
+      function (el) {
+        return !el.disabled && !el.readOnly && el.type !== "hidden" && el.tabIndex !== -1 && el.getClientRects().length > 0;
+      }
+    );
+    var next = fields[fields.indexOf(t) + 1];
+    if (next) { next.focus(); if (next.select && next.tagName === "INPUT" && next.type !== "date") next.select(); }
   });
   $("sf-form").addEventListener("submit", onSubmit);
 
   // Initial state
-  var p0 = selectedPlan();
-  if (PREFILL_AMOUNT !== "" && PREFILL_AMOUNT !== null && p0 && p0.price === null) {
-    $("f-amount").value = PREFILL_AMOUNT;
-  } else if (p0 && p0.price !== null) {
-    $("f-amount").value = p0.price;
-  }
-  renderPeriods(null);
+  if (PREFILL_AMOUNT !== "" && PREFILL_AMOUNT !== null) $("f-amount").value = PREFILL_AMOUNT;
+  $("f-months").value = Math.max(1, Math.min(MAX_MONTHS, parseInt(root.getAttribute("data-prefill-months"), 10) || 1));
+  $("f-start").value = iso(BASE_START);
+  updateEnd();
   if (val("f-card")) checkCard();
   if (MODE === "existing" || (MODE === "renew" && CARD_PROBLEM)) $("f-card").focus();
 })();
