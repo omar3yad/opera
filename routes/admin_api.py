@@ -32,6 +32,7 @@ from schemas import (
     ReportFilters,
     SessionResponse,
     SessionAdminOverrideCloseRequest,
+    SessionBulkCloseRequest,
     ShiftFilters,
     ShiftResponse,
     ShiftSummaryResponse,
@@ -268,6 +269,51 @@ async def get_session_detail(
         audit_logs=audit_responses,
     )
     return {"data": detail.model_dump()}
+
+
+@router.post("/sessions/bulk-close")
+async def admin_bulk_close_long_stay(
+    payload: SessionBulkCloseRequest,
+    current_user: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Let out the chosen cars that have been inside for more than 24 hours, at 0 EGP.
+    Any car that left meanwhile, or is inside for less than that, is skipped."""
+    from datetime import datetime, timedelta
+
+    admin_id = current_user.id   # the service rolls back, which expires current_user
+    ids = list(dict.fromkeys(payload.session_ids))
+    eligible = set((await db.execute(
+        select(ParkingSession.id).where(
+            ParkingSession.id.in_(ids),
+            ParkingSession.status == SessionStatus.ACTIVE,
+            ParkingSession.entry_time < datetime.utcnow() - timedelta(hours=24),
+        )
+    )).scalars().all())
+
+    audit_service = AuditService(db)
+    session_service = SessionService(
+        db=db,
+        card_service=CardService(db),
+        session_repo=ParkingSessionRepository(db),
+        pricing_service=PricingService(db),
+        shift_service=ShiftService(db, audit_service),
+        audit_service=audit_service,
+        plate_service=PlateService(),
+    )
+    note = (payload.override_note or "").strip() or "خروج جماعي - أكتر من 24 ساعة"
+    closed = []
+    for sid in ids:
+        if sid not in eligible:
+            continue
+        try:
+            await session_service.admin_override_close_session(
+                session_id=sid, admin_id=admin_id, amount_charged_egp=0, override_note=note,
+            )
+            closed.append(sid)
+        except (SessionNotFoundError, SessionNotActiveError):
+            pass   # left through the gate a moment ago
+    return {"closed": closed, "skipped": [i for i in ids if i not in closed]}
 
 
 @router.post("/sessions/{session_id}/override-close")

@@ -22,6 +22,11 @@ class SessionAdminOverrideCloseRequest(BaseModel):
     override_note: str | None = None
 
 
+class SessionBulkCloseRequest(BaseModel):
+    session_ids: list[int] = Field(min_length=1, max_length=100)
+    override_note: str | None = Field(None, max_length=300)
+
+
 # Response Schemas
 class PriceBreakdownResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)

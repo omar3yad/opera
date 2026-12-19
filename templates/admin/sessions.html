@@ -133,12 +133,29 @@
       {% endif %}
   </div>
 
+  {% if filters.long_stay and sessions %}
+  <!-- Bulk exit of cars inside for more than 24 hours -->
+  <div id="bulkBar" class="bg-gray-900 border border-gray-700 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3"
+    style="position: sticky; top: 0; z-index: 30;">
+    <div class="flex items-center gap-3 text-sm">
+      <label class="flex items-center gap-2 cursor-pointer text-white font-semibold">
+        <input type="checkbox" id="bulkAll" style="width:18px;height:18px">
+        <span>حدد الكل</span>
+      </label>
+      <span id="bulkCount" class="text-gray-400"></span>
+    </div>
+    <button type="button" id="bulkOpen" disabled
+      class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-5 py-2 rounded-xl text-sm transition">إخراج المحددين</button>
+  </div>
+  {% endif %}
+
   <!-- Sessions Table -->
   <div class="bg-gray-800/80 border border-gray-700/60 rounded-xl shadow overflow-hidden">
     <div class="overflow-x-auto">
       <table class="w-full text-right text-sm">
         <thead class="bg-gray-900/60 text-gray-400 text-xs uppercase border-b border-gray-700">
           <tr>
+            {% if filters.long_stay %}<th class="p-3"></th>{% endif %}
             <th class="p-3">رقم الجلسة</th>
             <th class="p-3">كود الكرت</th>
             <th class="p-3">رقم اللوحة</th>
@@ -159,6 +176,12 @@
           {% for s in sessions %}
           <tr onclick="window.location.href='/ui/admin/sessions/{{ s.id }}'"
             class="cursor-pointer hover:bg-gray-700/40 transition">
+            {% if filters.long_stay %}
+            <td class="p-3" onclick="event.stopPropagation()">
+              <input type="checkbox" class="bulk-row" value="{{ s.id }}" data-type="{{ s.session_type }}"
+                aria-label="تحديد كارت {{ s.card_code }}" style="width:18px;height:18px;cursor:pointer">
+            </td>
+            {% endif %}
             <td class="p-3 font-mono font-medium text-white">#{{ s.id | zfill(8) | to_arabic_indic }}</td>
             <td class="p-3 font-mono text-indigo-300">{{ s.card_code }}</td>
             <td class="p-3 text-gray-200">{{ s.plate_number or "—" }}</td>
@@ -351,6 +374,32 @@
     </form>
   </div>
 </div>
+
+{% if filters.long_stay and sessions %}
+<!-- Modal: bulk exit -->
+<div id="bulkModal"
+  style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 99999; background: rgba(0, 0, 0, 0.75); display: none; align-items: center; justify-content: center; padding: 16px;">
+  <div class="bg-gray-900 border border-gray-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 text-right" dir="rtl">
+    <h3 id="bulkTitle" class="text-lg font-bold text-white"></h3>
+    <p id="bulkKinds" class="text-sm text-gray-300"></p>
+    <p class="bg-amber-950/30 border border-amber-800/50 rounded-xl p-3 text-xs text-amber-200">
+      هيتسجل خروجهم دلوقتي بمبلغ <strong>٠ ج.م</strong>، ومش هينزل حاجة على خزنة أي عامل. لو عربية عليها فلوس،
+      اقفلها لوحدها من زرار «إغلاق إداري». الخطوة دي مالهاش رجوع.
+    </p>
+    <div>
+      <label class="block text-xs font-semibold text-gray-300 mb-1" for="bulkNote">السبب</label>
+      <input type="text" id="bulkNote" maxlength="300" value="خروج جماعي - أكتر من 24 ساعة"
+        class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2.5 text-white text-sm focus:outline-none focus:border-amber-500">
+    </div>
+    <p id="bulkStatus" class="text-sm text-amber-200" role="status"></p>
+    <div class="flex items-center justify-end gap-3">
+      <button type="button" id="bulkCancel" class="bg-gray-800 hover:bg-gray-700 text-gray-300 px-4 py-2 rounded-xl text-sm transition">إلغاء</button>
+      <button type="button" id="bulkConfirm" class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-5 py-2 rounded-xl text-sm transition"></button>
+    </div>
+  </div>
+</div>
+<script src="/static/js/bulk_close.js?v=1"></script>
+{% endif %}
 
 <script>
   function openOverrideModalBtn(btn) {

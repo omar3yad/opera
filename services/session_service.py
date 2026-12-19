@@ -450,6 +450,9 @@ class SessionService:
                     "admin_override_note": session.admin_override_note,
                 },
             )
+            # the audit row is only flushed; without this commit it was never saved
+            await self.db.commit()
+            await self.db.refresh(session)
             return session
 
 

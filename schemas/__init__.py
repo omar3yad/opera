@@ -13,6 +13,7 @@ from schemas.parking_session import (
     SessionExitRequest,
     SessionLostCardRequest,
     SessionAdminOverrideCloseRequest,
+    SessionBulkCloseRequest,
     PriceBreakdownResponse,
     SessionResponse,
     SessionLookupResponse,

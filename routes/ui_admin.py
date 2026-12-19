@@ -400,7 +400,7 @@ async def admin_sessions_page(
     long_stay: bool = Query(False),
     session_type: _OptStr = Query(None),
     page: int = Query(1, ge=1),
-    size: int = Query(100, ge=1, le=200),
+    size: int = Query(100, ge=1, le=1000),
     current_user: User = Depends(require_admin_ui),
     db: AsyncSession = Depends(get_db),
 ):
@@ -417,6 +417,8 @@ async def admin_sessions_page(
         parsed_status = None
 
     today = cairo_now().date()
+    if long_stay:
+        size = 1000   # one page, so "select all" really is all of them
     try:
         filters = ReportFilters(
             start_date=date.fromisoformat(start_date) if start_date else None,
