@@ -34,6 +34,7 @@ from services.exceptions import (
     SessionNotFoundError,
     SessionNotActiveError,
     NoPricingRuleError,
+    SubscriptionExpiredError,
 )
 
 router = APIRouter(prefix="/api/v1/sessions", tags=["sessions"])
@@ -78,6 +79,8 @@ async def open_session(
         raise HTTPException(status_code=409, detail=e.message, headers={"X-Error-Code": "CARD_ALREADY_ACTIVE"})
     except CardNotAvailableError as e:
         raise HTTPException(status_code=409, detail=e.message, headers={"X-Error-Code": "CARD_NOT_AVAILABLE"})
+    except SubscriptionExpiredError as e:
+        raise HTTPException(status_code=409, detail=e.message, headers={"X-Error-Code": "SUBSCRIPTION_EXPIRED"})
     except NoActiveShiftError as e:
         raise HTTPException(status_code=403, detail=e.message, headers={"X-Error-Code": "NO_ACTIVE_SHIFT"})
 

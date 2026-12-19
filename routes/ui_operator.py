@@ -50,6 +50,7 @@ from services.exceptions import (
     NoPricingRuleError,
     ShiftAlreadyOpenError,
     SubscriptionDailyLimitReachedError,
+    SubscriptionExpiredError,
 )
 
 logger = logging.getLogger(__name__)
@@ -424,7 +425,6 @@ async def process_entry(
     request: Request,
     card_code: str = Form(...),
     plate_number: str = Form(""),
-    force_regular: int = Form(0),
     current_user: User = Depends(require_operator),
     session_service: SessionService = Depends(get_session_service),
     db: AsyncSession = Depends(get_db),
@@ -436,44 +436,6 @@ async def process_entry(
     templates = request.app.state.templates
     cleaned_card_code = card_code.strip()
 
-    # If not forcing regular session, check if card belongs to an expired subscription
-    if not force_regular:
-        try:
-            card_res = await db.execute(select(ParkingCard).where(ParkingCard.card_code == cleaned_card_code).limit(1))
-            card_obj = card_res.scalars().first()
-            if card_obj and card_obj.card_type != "CLUB":
-                from models.subscription import Subscription, SubscriptionStatus
-                # Same rule as /api/scan: a valid subscription today wins over
-                # older ones, whatever their ids.
-                valid_sub = await SubscriptionRepository(db).get_active_for_card(card_obj.id, cairo_now().date())
-                latest_sub = None
-                if valid_sub is None:
-                    sub_res = await db.execute(
-                        select(Subscription)
-                        .where(Subscription.card_id == card_obj.id)
-                        .order_by(Subscription.end_date.desc(), Subscription.id.desc())
-                        .limit(1)
-                    )
-                    latest_sub = sub_res.scalars().first()
-                if latest_sub and latest_sub.status == SubscriptionStatus.EXPIRED:
-                    sub_repo_local = SubscriberRepository(db)
-                    plan_repo_local = SubscriptionPlanRepository(db)
-                    subscriber_obj = await sub_repo_local.get_by_id(latest_sub.subscriber_id)
-                    plan_obj = await plan_repo_local.get_by_id(latest_sub.plan_id)
-                    return templates.TemplateResponse(
-                        "operator/entry_expired_alert.html",
-                        {
-                            "request": request,
-                            "user": current_user,
-                            "subscription": latest_sub,
-                            "subscriber": subscriber_obj,
-                            "card": card_obj,
-                            "plan": plan_obj,
-                        },
-                    )
-        except Exception as check_err:
-            import traceback
-            traceback.print_exc()
     try:
         res = await session_service.open_session(
             card_code=card_code,
@@ -481,6 +443,19 @@ async def process_entry(
             plate_number=plate_number or None,
         )
         session = res.session if hasattr(res, "session") else res[0] if isinstance(res, tuple) else res
+    except SubscriptionExpiredError as e:
+        sub = e.subscription
+        return templates.TemplateResponse(
+            "operator/entry_expired_alert.html",
+            {
+                "request": request,
+                "user": current_user,
+                "subscription": sub,
+                "subscriber": await SubscriberRepository(db).get_by_id(sub.subscriber_id),
+                "card_code": cleaned_card_code,
+                "plan": await SubscriptionPlanRepository(db).get_by_id(sub.plan_id),
+            },
+        )
     except SubscriptionDailyLimitReachedError as e:
         templates = request.app.state.templates
         return templates.TemplateResponse(
@@ -982,43 +957,6 @@ async def api_operator_scan(
     # ----------------------------------------------------
     if current_user.gate_number == 1:
         try:
-            # Check expired subscription warning
-            card_res = await db.execute(select(ParkingCard).where(ParkingCard.card_code == card_code).limit(1))
-            card_obj = card_res.scalars().first()
-            if card_obj and card_obj.card_type != "CLUB":
-                from models.subscription import Subscription, SubscriptionStatus
-                today = cairo_now().date()
-                # A card with a valid subscription today is never "expired", even if
-                # older subscriptions on it have bigger ids (legacy import order).
-                valid_sub = await SubscriptionRepository(db).get_active_for_card(card_obj.id, today)
-                latest_sub = None
-                if valid_sub is None:
-                    sub_res = await db.execute(
-                        select(Subscription)
-                        .where(Subscription.card_id == card_obj.id)
-                        .order_by(Subscription.end_date.desc(), Subscription.id.desc())
-                        .limit(1)
-                    )
-                    latest_sub = sub_res.scalars().first()
-                lapsed = (
-                    latest_sub is not None
-                    and latest_sub.status == SubscriptionStatus.ACTIVE
-                    and latest_sub.end_date is not None
-                    and latest_sub.end_date < today
-                )
-                if latest_sub and (latest_sub.status == SubscriptionStatus.EXPIRED or lapsed) and not body.get("force_regular"):
-                    sub_repo_local = SubscriberRepository(db)
-                    plan_repo_local = SubscriptionPlanRepository(db)
-                    subscriber_obj = await sub_repo_local.get_by_id(latest_sub.subscriber_id)
-                    plan_obj = await plan_repo_local.get_by_id(latest_sub.plan_id)
-                    return JSONResponse({
-                        "success": False,
-                        "expired_subscription": True,
-                        "error": "تنبيه: هذا الاشتراك منتهي الصلاحية! يمكنك المتابعة كجلسة عادية.",
-                        "subscriber_name": subscriber_obj.full_name if subscriber_obj else "غير محدد",
-                        "plan_label": plan_obj.label if plan_obj else "اشتراك",
-                    })
-
             res = await session_service.open_session(
                 card_code=card_code,
                 operator_id=current_user.id,
@@ -1056,6 +994,19 @@ async def api_operator_scan(
                 "subscription": sub_info,
                 "plate_capture": await _start_plate_capture(request, db, settings, session),
                 "message": "تم تسجيل الدخول بنجاح",
+            })
+        except SubscriptionExpiredError as e:
+            sub = e.subscription
+            subscriber = await SubscriberRepository(db).get_by_id(sub.subscriber_id)
+            plan = await SubscriptionPlanRepository(db).get_by_id(sub.plan_id)
+            return JSONResponse({
+                "success": False,
+                "expired_subscription": True,
+                "error": "الاشتراك منتهي، ولم يتم تسجيل الدخول. يجب تجديد الاشتراك أولاً.",
+                "card_code": card_code,
+                "subscriber_name": subscriber.full_name if subscriber else "غير محدد",
+                "plan_label": plan.label if plan else "اشتراك",
+                "end_date": format_cairo_12h(sub.end_date, "%Y/%m/%d") if sub.end_date else "—",
             })
         except Exception as e:
             key = get_error_translation_key(e)

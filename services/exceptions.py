@@ -106,6 +106,13 @@ class SubscriberAlreadyHasActiveSubscriptionError(Exception):
         self.message = message
         super().__init__(message)
 
+class SubscriptionExpiredError(Exception):
+    """The card belongs to a subscriber whose subscription is over: no entry until renewed."""
+    def __init__(self, subscription=None, message: str = "Subscription expired"):
+        self.subscription = subscription
+        self.message = message
+        super().__init__(message)
+
 class SubscriptionDailyLimitReachedError(Exception):
     def __init__(self, message: str = "Daily entry limit reached for this subscription"):
         self.message = message
@@ -165,6 +172,7 @@ __all__ = [
     "SubscriptionNotActiveError",
     "SubscriberAlreadyHasActiveSubscriptionError",
     "SubscriptionDailyLimitReachedError",
+    "SubscriptionExpiredError",
     "ShiftAlreadyClosedError",
     "PricingRuleNotFoundError",
     "RateLabelAlreadyExistsError",

@@ -38,7 +38,6 @@
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
-  var pendingRegularCardCode = null;
 
   function stopAutoReset() {
     if (autoResetTimer) {
@@ -220,15 +219,7 @@
     setInterval(refreshRecentSessions, 10000);
   }
 
-  function confirmRegularEntry() {
-    if (!pendingRegularCardCode) return;
-    var input = document.getElementById("card-code-input");
-    if (input) input.value = pendingRegularCardCode;
-    handleDirectScan(null, true);
-  }
-
   function showExpiredPrompt(data, cardCode) {
-    pendingRegularCardCode = cardCode;
     var box = document.getElementById("pe-expired-box");
     if (!box) {
       showError(data.error || "الاشتراك منتهي");
@@ -238,6 +229,13 @@
     var pl = document.getElementById("pe-expired-plan");
     if (n) n.textContent = data.subscriber_name || "—";
     if (pl) pl.textContent = data.plan_label || "—";
+    var cd = document.getElementById("pe-expired-card");
+    var ed = document.getElementById("pe-expired-end");
+    if (cd) cd.textContent = cardCode || "—";
+    if (ed) ed.textContent = data.end_date || "—";
+    // the previous car's "entered" card must not stay on screen next to the refusal
+    var result = document.getElementById("pe-result");
+    if (result) result.classList.add("hidden");
     var standby = document.getElementById("pe-standby");
     if (standby) standby.classList.add("hidden");
     box.classList.remove("hidden");
@@ -248,7 +246,7 @@
     if (box) box.classList.add("hidden");
   }
 
-  function handleDirectScan(e, forceRegular) {
+  function handleDirectScan(e) {
     if (e) {
       if (e.preventDefault) e.preventDefault();
       else e.returnValue = false;
@@ -263,7 +261,6 @@
 
     dismissError();
     hideExpiredPrompt();
-    if (!forceRegular) pendingRegularCardCode = null;
     var submitBtn = document.getElementById("pe-submit-btn");
     if (submitBtn) submitBtn.disabled = true;
     if (autoResetTimer) {
@@ -346,7 +343,6 @@
     };
 
     var payload = { card_code: cardCode };
-    if (forceRegular) payload.force_regular = true;
     xhr.send(JSON.stringify(payload));
   }
 
@@ -491,7 +487,6 @@
 
   function showEntrySuccess(data) {
     currentEntrySessionId = data.session_id || null;
-    pendingRegularCardCode = null;
 
     var standby = document.getElementById("pe-standby");
     var result = document.getElementById("pe-result");
@@ -674,7 +669,6 @@
     if (standbyBox) standbyBox.classList.remove("hidden");
 
     // Reset Gate 1 (POS) UI elements
-    pendingRegularCardCode = null;
     hideExpiredPrompt();
     var peResult = document.getElementById("pe-result");
     var peStandby = document.getElementById("pe-standby");
@@ -821,7 +815,6 @@
   window.saveManualPlate = saveManualPlate;
   window.updatePlatePreview = updatePlatePreview;
   window.stopAutoReset = stopAutoReset;
-  window.confirmRegularEntry = confirmRegularEntry;
 
   // Auto initialize clock immediately
   startClock();

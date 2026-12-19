@@ -39,7 +39,7 @@
 
         <div class="flex justify-between items-center border-b border-gray-700/80 pb-2.5">
             <span class="text-xs text-gray-400 font-bold">كود الكارت:</span>
-            <span class="font-bold text-purple-300 text-sm font-mono">{{ card.card_code }}</span>
+            <span class="font-bold text-purple-300 text-sm font-mono">{{ card_code }}</span>
         </div>
 
         <div class="flex justify-between items-center border-b border-gray-700/80 pb-2.5">
@@ -61,28 +61,12 @@
             <svg class="w-4 h-4 shrink-0 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
             <span>تجديد الاشتراك متاح فقط من خلال إدارة النظام</span>
         </p>
-        <p class="text-xs text-amber-300/80 mt-1">يجب على المشترك مراجعة الإدارة لتجديد الاشتراك، أو المتابعة الآن كدخول عادي (محاسبة بالساعة).</p>
+        <p class="text-xs text-amber-300/80 mt-1">يجب على المشترك مراجعة الإدارة لتجديد الاشتراك، ولم يتم تسجيل دخول السيارة.</p>
     </div>
 
     <!-- Action Buttons -->
     <div class="w-full flex flex-col gap-3">
         
-        <!-- Option: Enter as Normal Paid Session -->
-        <form method="POST" action="/ui/operator/entry" class="w-full m-0">
-            <input type="hidden" name="card_code" value="{{ card.card_code }}">
-            <input type="hidden" name="plate_number" value="{{ subscription.plate_number }}">
-            <input type="hidden" name="force_regular" value="1">
-            
-            <button type="submit" 
-                    id="btn-continue-regular"
-                    class="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-md transition duration-200 py-3.5 text-base font-bold min-h-[52px] active:scale-[0.99]">
-                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                </svg>
-                <span>متابعة كدخول عادي (محاسبة بالساعة)</span>
-            </button>
-        </form>
-
         <a href="/ui/operator/dashboard" 
            class="w-full py-2.5 text-center text-sm font-semibold text-gray-400 hover:text-white transition">
             إلغاء والعودة للوحة التحكم

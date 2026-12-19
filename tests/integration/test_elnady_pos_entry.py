@@ -90,7 +90,7 @@ async def test_entry_scan_creates_session_without_capture(async_client, db_sessi
 
 
 @pytest.mark.asyncio
-async def test_lapsed_subscription_prompts_then_force_regular_enters(async_client, db_session, auth_service):
+async def test_lapsed_subscription_alerts_and_never_enters_as_visitor(async_client, db_session, auth_service):
     op = await setup_operator(db_session, auth_service, async_client)
     await setup_pricing_rule(db_session)
     await open_operator_shift(db_session, op.id)
@@ -109,10 +109,11 @@ async def test_lapsed_subscription_prompts_then_force_regular_enters(async_clien
     assert data.get("expired_subscription") is True
     assert data["subscriber_name"] == "أحمد علي"
 
+    # an old cached page may still send force_regular: it no longer opens a paid ticket
     res = await async_client.post("/ui/operator/api/scan", json={"card_code": "5002", "force_regular": True})
     data = res.json()
-    assert data["success"] is True, data
-    assert data["is_subscribed"] is False
+    assert data["success"] is False and data["expired_subscription"] is True
+    assert (await db_session.execute(select(ParkingSession))).first() is None
 
 
 @pytest.mark.asyncio

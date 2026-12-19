@@ -8,7 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from config import get_settings
 from models.parking_session import ParkingSession, SessionStatus, SessionType
 from models.parking_card import ParkingCard, CardStatus, CardType
+from models.subscription import Subscription, SubscriptionStatus
 from repositories.session_repo import ParkingSessionRepository
+from repositories.subscription_repo import SubscriptionRepository
 from services.audit_service import AuditService
 from services.card_service import CardService
 from services.club_service import ClubService
@@ -22,7 +24,9 @@ from services.exceptions import (
     SessionNotFoundError,
     SessionNotActiveError,
     SubscriptionDailyLimitReachedError,
+    SubscriptionExpiredError,
 )
+from utils.time import cairo_now
 
 
 class SessionOpenResult(tuple):
@@ -65,6 +69,28 @@ class SessionService:
         self.plate_service = plate_service
         self.subscription_service = subscription_service
 
+    async def _expired_subscription(self, card_id: int) -> Subscription | None:
+        """The ended subscription this card still belongs to, or None when the card
+        has a valid one today, was cancelled, or never had one. Decided by end date,
+        not id (legacy import order). A renewal that has not started yet is ignored."""
+        today = cairo_now().date()
+        if await SubscriptionRepository(self.db).get_active_for_card(card_id, today) is not None:
+            return None
+        result = await self.db.execute(
+            select(Subscription)
+            .where(
+                Subscription.card_id == card_id,
+                Subscription.status != SubscriptionStatus.PENDING,
+            )
+            .order_by(Subscription.end_date.desc(), Subscription.id.desc())
+            .limit(1)
+        )
+        latest = result.scalars().first()
+        if latest is None:
+            return None
+        lapsed = latest.status == SubscriptionStatus.ACTIVE and latest.end_date < today
+        return latest if latest.status == SubscriptionStatus.EXPIRED or lapsed else None
+
     async def open_session(
         self,
         card_code: str,
@@ -103,6 +129,13 @@ class SessionService:
                     raise SubscriptionDailyLimitReachedError(
                         "Daily entry limit reached for this subscription"
                     )
+
+        # An ended subscription never turns into an hourly ticket: the entry worker
+        # is told, and the customer renews first.
+        if subscription is None and not is_club:
+            expired = await self._expired_subscription(card.id)
+            if expired is not None:
+                raise SubscriptionExpiredError(expired)
 
         # For non-subscribed cards, card status must not be IN_USE without active session
         if subscription is None and card.status == CardStatus.IN_USE:

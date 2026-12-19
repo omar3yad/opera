@@ -59,7 +59,8 @@ async def test_dashboard_renders(async_client, db_session, auth_service):
     assert response.status_code == 200
     assert "text/html" in response.headers.get("content-type", "")
     assert "دخول" in response.text
-    assert "خروج" in response.text
+    assert 'id="pe-expired-box"' in response.text
+    assert "دخول كزائر عادي" not in response.text
 
 @pytest.mark.asyncio
 async def test_dashboard_no_shift_shows_banner(async_client, db_session, auth_service):

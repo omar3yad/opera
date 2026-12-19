@@ -643,16 +643,16 @@
             <!-- 3. Expired subscription prompt -->
             <div id="pe-expired-box" class="hidden pe-card pe-alert pe-alert-warn" role="alert">
                 <div class="pe-alert-body">
-                    <strong>اشتراك منتهي</strong>
+                    <strong>الاشتراك منتهي — ممنوع الدخول</strong>
                     <p>
                         <span id="pe-expired-name">—</span>
                         — <span id="pe-expired-plan">—</span>
                     </p>
-                    <p class="pe-muted">انتهى هذا الاشتراك. يمكنك إدخاله كزائر عادي (يدفع عند الخروج).</p>
+                    <p>كارت <b id="pe-expired-card" class="font-digital">—</b> · انتهى يوم <b id="pe-expired-end" class="font-digital">—</b></p>
+                    <p>لم يتم تسجيل الدخول. بلّغ العميل يجدد الاشتراك من الإدارة.</p>
                 </div>
                 <div class="pe-row">
-                    <button type="button" onclick="confirmRegularEntry()" class="pe-btn pe-btn-warn">دخول كزائر عادي</button>
-                    <button type="button" onclick="resetCustomerDisplay()" class="pe-btn pe-btn-ghost">إلغاء</button>
+                    <button type="button" onclick="resetCustomerDisplay()" class="pe-btn pe-btn-warn">تمام، الكارت التالي</button>
                 </div>
             </div>
 
@@ -1102,7 +1102,7 @@
     </form>
 </div>
 {% endif %}
-<script src="/static/js/dashboard.js?v=20261214_mc1"></script>
+<script src="/static/js/dashboard.js?v=20261219_exp1"></script>
 {% if shift and user.gate_number != 1 %}<script src="/static/js/manual_collection.js?v=20261214_mc1"></script>{% endif %}
 <script>
     if (typeof startClock === 'function') {

@@ -65,3 +65,41 @@ async def test_really_expired_card_still_warns(db_session, auth_service, async_c
     data = (await async_client.post("/ui/operator/api/scan", json={"card_code": "3083"})).json()
     assert data["success"] is False and data["expired_subscription"] is True
     assert data["subscriber_name"] == "محمد شفيق عبدالحكيم"
+    assert data["end_date"] and data["card_code"] == "3083"
+    assert (await db_session.execute(select(ParkingSession))).first() is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [SubscriptionStatus.EXPIRED, SubscriptionStatus.ACTIVE])
+async def test_entry_form_and_api_refuse_ended_subscription(db_session, auth_service, async_client, status):
+    op = await _gate(db_session, auth_service, async_client)
+    await _seed(db_session, op.id, [(status, -30, -1)])
+
+    page = await async_client.post("/ui/operator/entry", data={"card_code": "3083", "force_regular": "1"})
+    assert page.status_code == 200 and "اشتراك السيارة منتهي" in page.text
+    assert "force_regular" not in page.text
+    res = await async_client.post("/api/v1/sessions/", json={"card_code": "3083"})
+    assert res.status_code == 409 and "Subscription expired" in res.text
+    assert (await db_session.execute(select(ParkingSession))).first() is None
+
+
+@pytest.mark.asyncio
+async def test_renewal_that_starts_later_does_not_hide_the_expiry(db_session, auth_service, async_client):
+    op = await _gate(db_session, auth_service, async_client)
+    await _seed(db_session, op.id, [(SubscriptionStatus.EXPIRED, -30, -1), (SubscriptionStatus.PENDING, 2, 32)])
+    data = (await async_client.post("/ui/operator/api/scan", json={"card_code": "3083"})).json()
+    assert data["success"] is False and data["expired_subscription"] is True
+
+
+@pytest.mark.asyncio
+async def test_subscriber_already_inside_when_it_ends_still_leaves_free(db_session, auth_service, async_client):
+    from sqlalchemy import update
+    op = await _gate(db_session, auth_service, async_client)
+    await _seed(db_session, op.id, [(SubscriptionStatus.ACTIVE, -30, 0)])
+    assert (await async_client.post("/ui/operator/api/scan", json={"card_code": "3083"})).json()["success"] is True
+    await db_session.execute(update(Subscription).values(
+        status=SubscriptionStatus.EXPIRED, end_date=cairo_now().date() - timedelta(days=1)))
+    op.gate_number = 2
+    await db_session.commit()
+    out = (await async_client.post("/ui/operator/api/scan", json={"card_code": "3083"})).json()
+    assert out["success"] is True and out["total_egp"] == "0", out
