@@ -70,6 +70,10 @@ async def edge_socket(websocket: WebSocket) -> None:
     await hub.register(conn)
     try:
         await conn.send_json({"event": "HELLO_ACK", "conn_id": conn.conn_id, "gates": gates})
+        logger.info(
+            "HELLO_ACK sent to edge %s (version %s) conn=%s gates=%s remote_config=%s",
+            conn.node_id, conn.version, conn.conn_id, gates, conn.remote_config,
+        )
         await hub.send_config(conn)
         while True:
             message = await websocket.receive_text()
@@ -98,6 +102,11 @@ async def _handle_message(conn: EdgeConnection, hub: EdgeHub, settings, message:
     if event != "CAPTURE_RESULT":
         logger.warning("Edge %s sent unknown event %r", conn.node_id, event)
         return
+    logger.info(
+        "CAPTURE_RESULT from edge %s session=%s gate=%s type=%s status=%s plate=%r confidence=%s",
+        conn.node_id, data.get("session_id"), data.get("gate_id"), data.get("capture_type"),
+        data.get("status"), data.get("plate_number"), data.get("confidence"),
+    )
 
     try:
         result = CaptureResult.model_validate(data)

@@ -190,6 +190,10 @@ class EdgeHub:
             return  # another worker owns this gate's socket
         try:
             await conn.send_json(trigger.model_dump())
+            logger.info(
+                "TRIGGER_CAPTURE sent to edge %s session=%s gate=%s type=%s timeout_ms=%s",
+                conn.node_id, trigger.session_id, trigger.gate_id, trigger.capture_type, trigger.timeout_ms,
+            )
         except Exception as exc:
             logger.error(
                 "Failed to forward capture for session %s to edge %s: %s",

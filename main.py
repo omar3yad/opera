@@ -14,6 +14,17 @@ from utils.jinja import create_jinja2_environment
 logger = logging.getLogger(__name__)
 settings = get_settings()
 
+# Edge camera logs (HELLO_ACK, TRIGGER_CAPTURE, CAPTURE_RESULT) at INFO, to
+# stderr, which systemd keeps: journalctl -u pgms-opera -f | grep -i edge
+_edge_log_handler = logging.StreamHandler()
+_edge_log_handler.setFormatter(logging.Formatter("%(asctime)s [%(process)d] %(levelname)s %(name)s: %(message)s"))
+for _name in ("routes.edge_ws", "services.edge_hub", "services.plate_capture_service"):
+    _edge_logger = logging.getLogger(_name)
+    if not _edge_logger.handlers:
+        _edge_logger.addHandler(_edge_log_handler)
+    _edge_logger.setLevel(logging.INFO)
+    _edge_logger.propagate = False
+
 # Initialize Jinja2Templates environment at module-level
 templates = create_jinja2_environment(settings)
 
