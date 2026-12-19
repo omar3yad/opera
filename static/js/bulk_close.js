@@ -13,6 +13,9 @@
     $('bulkCount').textContent = 'محدد ' + n + ' من ' + rows.length;
     $('bulkOpen').disabled = n === 0;
     $('bulkOpen').style.opacity = n ? '' : '0.4';
+    // the list is long: keep the button on screen while something is picked
+    $('bulkOpen').style.cssText += n ? ';position:fixed;bottom:24px;left:24px;z-index:40;box-shadow:0 8px 24px rgba(0,0,0,.6)'
+                                     : ';position:static;box-shadow:none';
     $('bulkOpen').textContent = n ? 'إخراج المحددين (' + n + ')' : 'إخراج المحددين';
   }
 
