@@ -61,14 +61,17 @@ class ParkingSessionRepository:
         return session
 
     async def get_active_by_plate(self, plate_normalized: str) -> list[ParkingSession]:
-        """Queries active sessions that match a normalized plate number."""
+        """Active sessions of this whole plate, however it was stored (typed or camera)."""
+        from services.plate_service import PlateService
+        plates = PlateService()
         result = await self.db.execute(
             select(ParkingSession).where(
                 ParkingSession.status == SessionStatus.ACTIVE,
-                ParkingSession.plate_number == plate_normalized
+                plates.matches(ParkingSession.plate_number, plate_normalized),
             )
         )
-        return list(result.scalars().all())
+        wanted = plates.canonical(plate_normalized)
+        return [s for s in result.scalars().all() if plates.canonical(s.plate_number) == wanted]
 
     async def get_by_shift(
         self, shift_id: int, page: int = 1, size: int = 10

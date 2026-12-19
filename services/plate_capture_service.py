@@ -191,7 +191,7 @@ class PlateCaptureService:
             await asyncio.to_thread(self._write_atomic, rel_path, image_bytes)
 
         status = _EDGE_STATUS_MAP[result.status]
-        plate = self.plate_service.normalize(result.plate_number or "")[:30] or None
+        plate = self.plate_service.from_camera(result.plate_number or "")[:30] or None
         if status is PlateCaptureStatus.SUCCESS and plate is None:
             status = PlateCaptureStatus.NO_PLATE
 

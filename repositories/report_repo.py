@@ -660,9 +660,7 @@ class ReportRepository:
         if filters.plate_number:
             from services.plate_service import PlateService
 
-            norm_plate = PlateService().search_normalized(filters.plate_number)
-            escaped_plate = self._escape_like(norm_plate)
-            conditions.append(ParkingSession.plate_number.like(f"%{escaped_plate}%"))
+            conditions.append(PlateService().matches(ParkingSession.plate_number, filters.plate_number))
         if filters.long_stay:
             threshold = datetime.utcnow() - timedelta(hours=24)
             conditions.append(ParkingSession.status == SessionStatus.ACTIVE)

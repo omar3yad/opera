@@ -164,7 +164,7 @@ async def _record_test(conn: EdgeConnection, settings, result: CaptureResult) ->
         try:
             async with AsyncSessionLocal() as db:
                 rel_path = await PlateCaptureService(db, settings).store_test_image(gate, result.image_webp_b64)
-                plate = PlateCaptureService(db, settings).plate_service.normalize(result.plate_number or "")[:30] or None
+                plate = PlateCaptureService(db, settings).plate_service.from_camera(result.plate_number or "")[:30] or None
                 status_value = result.status
                 if status_value == "SUCCESS" and plate is None and result.plate_number is not None:
                     status_value = "NO_PLATE"
