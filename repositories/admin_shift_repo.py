@@ -22,6 +22,9 @@ class AdminShiftRepository:
     ) -> tuple[list[Shift], int]:
         """Returns paginated shifts matching filters and total count
         ordered by started_at DESC.
+
+        A shift belongs to the Cairo day it ENDED on. A shift that is still
+        open has no end yet, so it counts as the current day.
         """
         conditions = []
         if filters.operator_id is not None:
@@ -32,13 +35,14 @@ class AdminShiftRepository:
             conditions.append(Shift.ended_at.is_(None))
         elif filters.status == "closed":
             conditions.append(Shift.ended_at.isnot(None))
+        effective_end = func.coalesce(Shift.ended_at, datetime.utcnow())
         if filters.start_date is not None:
             conditions.append(
-                Shift.started_at >= cairo_date_to_utc_start(filters.start_date)
+                effective_end >= cairo_date_to_utc_start(filters.start_date)
             )
         if filters.end_date is not None:
             conditions.append(
-                Shift.started_at < cairo_date_to_utc_end(filters.end_date)
+                effective_end < cairo_date_to_utc_end(filters.end_date)
             )
         if filters.overdue:
             threshold = datetime.utcnow() - timedelta(hours=12)

@@ -186,6 +186,19 @@ def _empty_to_none(v: str | None) -> str | None:
 _OptStr = Annotated[Optional[str], BeforeValidator(_empty_to_none)]
 
 
+def _default_shift_dates(request: Request, start_date, end_date):
+    """Today when the URL carries no dates at all (page just opened).
+
+    Dates the manager cleared in the form arrive as empty params and keep
+    meaning "all dates".
+    """
+    params = request.query_params
+    if "start_date" in params or "end_date" in params:
+        return start_date, end_date
+    today = cairo_now().date().isoformat()
+    return today, today
+
+
 def _parse_shift_filters(
     operator_id, gate_number, status, start_date, end_date, overdue
 ) -> ShiftFilters:
@@ -216,6 +229,7 @@ async def admin_shifts_page(
     current_user: User = Depends(require_admin_ui),
     db: AsyncSession = Depends(get_db),
 ):
+    start_date, end_date = _default_shift_dates(request, start_date, end_date)
     filters = _parse_shift_filters(
         operator_id, gate_number, status, start_date, end_date, overdue
     )
@@ -274,6 +288,7 @@ async def admin_shifts_export(
     db: AsyncSession = Depends(get_db),
 ):
     """All shifts matching the page's filters as a printable .xlsx."""
+    start_date, end_date = _default_shift_dates(request, start_date, end_date)
     filters = _parse_shift_filters(
         operator_id, gate_number, status, start_date, end_date, overdue
     )

@@ -312,7 +312,7 @@ async def test_export_shifts_xlsx(
         ))
     await db_session.commit()
 
-    res = await async_client.get("/ui/admin/shifts/export?gate_number=2")
+    res = await async_client.get("/ui/admin/shifts/export?gate_number=2&start_date=&end_date=")
     assert res.status_code == 200
     assert "spreadsheetml" in res.headers["content-type"]
     wb = openpyxl.load_workbook(io.BytesIO(res.content))
@@ -327,5 +327,53 @@ async def test_export_shifts_xlsx(
     assert ws.sheet_view.rightToLeft
     assert "ملخص العمال" in wb.sheetnames
 
-    page = await async_client.get("/ui/admin/shifts?gate_number=2")
-    assert "/ui/admin/shifts/export?gate_number=2" in page.text
+    page = await async_client.get("/ui/admin/shifts?gate_number=2&start_date=&end_date=")
+    assert "/ui/admin/shifts/export?gate_number=2&amp;start_date=&amp;end_date=" in page.text
+
+
+@pytest.mark.asyncio
+async def test_shifts_belong_to_the_day_they_ended(
+    async_client: AsyncClient, db_session: AsyncSession, auth_service: AuthService
+):
+    import io
+    import openpyxl
+    from utils.time import cairo_date_to_utc_start, cairo_now
+
+    admin = await setup_admin(db_session, auth_service, async_client)
+    today = cairo_now().date()
+    yesterday = today - timedelta(days=1)
+    midnight = cairo_date_to_utc_start(today)
+
+    def mk(gate, start, end):
+        return Shift(operator_id=admin.id, gate_number=gate, started_at=start,
+                     ended_at=end, opening_cash_egp=0)
+
+    before = mk(1, midnight - timedelta(hours=9), midnight - timedelta(seconds=1))
+    overnight = mk(2, midnight - timedelta(hours=6), midnight)
+    still_open = mk(3, midnight - timedelta(hours=2), None)
+    db_session.add_all([before, overnight, still_open])
+    await db_session.commit()
+    ids = {before.id, overnight.id, still_open.id}
+
+    async def listed(query):
+        res = await async_client.get(f"/ui/admin/shifts{query}")
+        assert res.status_code == 200
+        on_page = {i for i in ids if f"/ui/admin/shifts/{i}" in res.text}
+        res = await async_client.get(f"/ui/admin/shifts/export{query}")
+        assert res.status_code == 200
+        ws = openpyxl.load_workbook(io.BytesIO(res.content)).worksheets[0]
+        assert {r[1] for r in ws.iter_rows(values_only=True) if r[1] in ids} == on_page
+        return on_page
+
+    assert await listed(f"?start_date={yesterday}&end_date={yesterday}") == {before.id}
+    assert await listed(f"?start_date={today}&end_date={today}") == {
+        overnight.id, still_open.id}
+    # opened without dates = today; cleared dates = everything
+    assert await listed("") == {overnight.id, still_open.id}
+    assert await listed("?start_date=&end_date=") == ids
+
+    page = await async_client.get("/ui/admin/shifts")
+    assert f'name="start_date" value="{today}"' in page.text
+    assert f'name="end_date" value="{today}"' in page.text
+    cleared = await async_client.get("/ui/admin/shifts?start_date=&end_date=")
+    assert 'name="start_date" value=""' in cleared.text
