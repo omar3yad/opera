@@ -46,7 +46,7 @@
 {%- endmacro -%}
   <div class="no-print">
     <button onclick="window.print()">🖨 طباعة</button>
-    <a class="xl" href="/ui/admin/reports/{{ meta.slug }}/settlement/export.xlsx?month={{ month_value }}">⬇ Excel</a>
+    <a class="xl" href="{{ ('/ui/admin/settlements/' ~ s.id ~ '/export.xlsx') if s else ('/ui/admin/reports/' ~ meta.slug ~ '/settlement/export.xlsx?month=' ~ month_value) }}">⬇ Excel</a>
     <a href="/ui/admin/reports/{{ meta.slug }}/settlement?month={{ month_value }}">رجوع</a>
   </div>
 
@@ -59,16 +59,17 @@
       {% if s %}
       تسوية رقم #{{ s.id }}<br>
       اعتمدها: {{ names.get(s.settled_by, '—') }}<br>
-      بتاريخ: {{ s.settled_at | cairo_datetime }}
+      بتاريخ: {{ s.settled_at | cairo_datetime }}<br>
+      تشمل ما سُجّل {% if s.covered_from %}من {{ s.covered_from | cairo_datetime }} {% endif %}حتى {{ s.covered_until | cairo_datetime }}
       {% else %}
-      لم تتم التسوية بعد<br>
+      لم تتم تسويته بعد<br>
       نسخة مراجعة
       {% endif %}
     </div>
   </div>
 
   {% if not s %}
-  <div class="draft">نسخة مراجعة — أرقام النظام فقط. اكتب رقم الدفتر والفرق يدوياً أمام كل اسم.</div>
+  <div class="draft">نسخة مراجعة — أرقام النظام فقط لما لم تتم تسويته بعد{% if sheet.after %} (ما سُجّل بعد آخر تسوية في {{ sheet.after | cairo_datetime }}){% endif %}. اكتب رقم الدفتر والفرق يدوياً أمام كل اسم.</div>
   {% elif s.cancelled_at %}
   <div class="cancelled">
     أُلغيت هذه التسوية — ألغاها {{ names.get(s.cancelled_by, '—') }} يوم {{ s.cancelled_at | cairo_datetime }}. السبب: {{ s.cancel_reason }}

@@ -26,7 +26,7 @@
     <div class="flex flex-wrap items-end justify-between gap-3">
       <div>
         <h1 class="text-2xl font-bold text-white">{{ meta.title }}</h1>
-        <p class="text-sm text-gray-400 mt-1">قارن رقم النظام بالمسجل في دفتر المحاسب، ثم اعتمد الشهر. {{ meta.rule }}</p>
+        <p class="text-sm text-gray-400 mt-1">قارن رقم النظام بالمسجل في دفتر المحاسب، ثم اعتمد التسوية — في أي وقت، حتى قبل نهاية الشهر. ما يُسجَّل بعدها يظهر كجديد لتسويته مرة أخرى. {{ meta.rule }}</p>
       </div>
       <div class="self-start">{% with tab_slug=meta.slug, tab_active='settlement' %}{% include "admin/reports/_settlement_tabs.html" %}{% endwith %}</div>
     </div>
@@ -45,6 +45,7 @@
       <div class="flex items-center gap-4 text-xs text-gray-400">
         <span class="font-semibold text-gray-300">الشهر</span>
         <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>تمت التسوية</span>
+        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-sky-400"></span>يوجد جديد بعد التسوية</span>
         <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span>بانتظار التسوية</span>
         <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-gray-500"></span>الشهر الحالي</span>
       </div>
@@ -56,10 +57,10 @@
     </div>
     <div class="flex flex-wrap gap-1.5" dir="rtl">
       {% for m in strip %}
-        {%- set dot = 'bg-emerald-400' if m.status == 'settled' else ('bg-amber-400' if m.status == 'pending' else 'bg-gray-500') -%}
+        {%- set dot = {'settled': 'bg-emerald-400', 'partial': 'bg-sky-400', 'pending': 'bg-amber-400'}.get(m.status, 'bg-gray-500') -%}
         <a href="?month={{ m.value }}"
            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm transition {{ 'bg-indigo-600 border-indigo-500 text-white shadow' if m.selected else 'border-gray-800 bg-gray-800/50 text-gray-300 hover:bg-gray-800 hover:text-white' }}"
-           title="{{ 'تمت التسوية' if m.status == 'settled' else ('لم تتم التسوية بعد' if m.status == 'pending' else 'الشهر الحالي') }}">
+           title="{{ {'settled': 'تمت التسوية', 'partial': 'تمت تسوية جزء، ويوجد جديد بعدها', 'pending': 'لم تتم التسوية بعد'}.get(m.status, 'الشهر الحالي') }}">
           <span class="w-2 h-2 rounded-full {{ dot }}"></span>
           <span class="font-semibold">{{ m.label }}</span>
           <span class="text-[11px] opacity-60">{{ m.year }}</span>
@@ -68,90 +69,124 @@
     </div>
   </div>
 
-  {% if s %}
-  {# ================================ SETTLED ================================ #}
-  <div class="rounded-xl border border-emerald-600/50 bg-emerald-950/30 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-    <div class="flex items-center gap-3">
-      <div class="w-10 h-10 rounded-full bg-emerald-600/20 border border-emerald-500/50 flex items-center justify-center text-emerald-300 text-xl">✓</div>
+  {% if view.settlements %}
+  {# ========================= THIS MONTH'S SETTLEMENTS ========================= #}
+  <div class="bg-gray-900 border border-emerald-700/40 rounded-xl overflow-x-auto">
+    <div class="px-4 py-3 border-b border-gray-800 flex flex-wrap items-center justify-between gap-2">
       <div>
-        <div class="text-lg font-bold text-emerald-200">تمت تسوية {{ month_label }}</div>
-        <div class="text-xs text-emerald-300/80">
-          اعتمدها {{ names.get(s.settled_by, '—') }} يوم {{ s.settled_at | cairo_datetime }} — الشهر مغلق ولا يمكن تعديل مبالغه.
-        </div>
+        <div class="text-white font-bold flex items-center gap-2"><span class="text-emerald-400">✓</span> تسويات {{ month_label }} ({{ view.settlements | length }})</div>
+        <div class="text-xs text-gray-400 mt-0.5">كل تسوية تشمل ما سُجّل حتى لحظة اعتمادها، ومبالغها مقفولة لا تُعدَّل.</div>
       </div>
     </div>
-    <div class="flex items-center gap-2">
-      <a href="/ui/admin/settlements/{{ s.id }}/print" target="_blank"
-         class="bg-gray-800 hover:bg-gray-700 text-gray-100 border border-gray-700 px-4 py-2 rounded-lg text-sm font-semibold">🖨 طباعة التسوية</a>
-      <a href="/ui/admin/reports/{{ meta.slug }}/settlement/export.xlsx?month={{ month_value }}"
-         class="bg-gray-800 hover:bg-gray-700 text-emerald-300 border border-gray-700 px-4 py-2 rounded-lg text-sm font-semibold">⬇ Excel</a>
-      <button type="button" onclick="document.getElementById('cancelBox').classList.toggle('hidden')"
-         class="bg-transparent hover:bg-red-950/50 text-red-300 border border-red-700/60 px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer">إلغاء التسوية</button>
-    </div>
+    <table class="w-full text-sm text-right">
+      <thead class="bg-gray-800/60 text-gray-400 text-xs">
+        <tr>
+          <th class="px-4 py-2.5">التسوية</th>
+          <th class="px-3 py-2.5">تشمل ما سُجّل</th>
+          <th class="px-3 py-2.5">{{ meta.items_label }}</th>
+          <th class="px-3 py-2.5">النظام</th>
+          <th class="px-3 py-2.5">الدفتر</th>
+          <th class="px-3 py-2.5">الفرق</th>
+          <th class="px-3 py-2.5">اعتمدها</th>
+          <th class="px-3 py-2.5"></th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-800">
+        {% for st in view.settlements %}
+        <tr class="hover:bg-gray-800/30">
+          <td class="px-4 py-2.5 font-semibold text-white whitespace-nowrap">
+            <button type="button" class="flex items-center gap-2 hover:text-indigo-300 cursor-pointer" onclick="toggleLines('{{ st.id }}')" title="عرض التفاصيل لكل شخص">
+              <svg id="larrow-{{ st.id }}" class="w-3.5 h-3.5 text-gray-500 transition" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+              تسوية {{ loop.index }} <span class="text-[11px] text-gray-500 font-mono">#{{ st.id }}</span>
+            </button>
+          </td>
+          <td class="px-3 py-2.5 text-xs text-gray-300 whitespace-nowrap">{% if st.covered_from %}من {{ st.covered_from | cairo_datetime }}<br>{% endif %}حتى {{ st.covered_until | cairo_datetime }}</td>
+          <td class="px-3 py-2.5 font-mono text-gray-400">{{ st.item_count }}</td>
+          <td class="px-3 py-2.5 font-mono text-gray-200 whitespace-nowrap">{{ money(st.system_total_piastres) }}</td>
+          <td class="px-3 py-2.5 font-mono text-gray-200 whitespace-nowrap">{{ money(st.book_total_piastres) }}</td>
+          <td class="px-3 py-2.5 whitespace-nowrap">{{ diff_badge(st.difference_piastres) }}</td>
+          <td class="px-3 py-2.5 text-xs text-gray-400 whitespace-nowrap">{{ names.get(st.settled_by, '—') }}<br>{{ st.settled_at | cairo_datetime }}</td>
+          <td class="px-3 py-2.5 whitespace-nowrap">
+            <div class="flex items-center gap-1.5 justify-end">
+              <a href="/ui/admin/settlements/{{ st.id }}/print" target="_blank" title="طباعة هذه التسوية"
+                 class="bg-gray-800 hover:bg-gray-700 text-gray-100 border border-gray-700 px-2.5 py-1 rounded-lg text-xs font-semibold">🖨 طباعة</a>
+              <a href="/ui/admin/settlements/{{ st.id }}/export.xlsx"
+                 class="bg-gray-800 hover:bg-gray-700 text-emerald-300 border border-gray-700 px-2.5 py-1 rounded-lg text-xs font-semibold">⬇ Excel</a>
+              {% if loop.last %}
+              <button type="button" onclick="document.getElementById('cancelBox').classList.toggle('hidden')"
+                 class="bg-transparent hover:bg-red-950/50 text-red-300 border border-red-700/60 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer">إلغاء</button>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        <tr id="lines-{{ st.id }}" class="hidden bg-gray-950/60">
+          <td colspan="8" class="p-0">
+            <table class="w-full text-xs text-right">
+              <thead class="text-gray-500">
+                <tr>
+                  <th class="px-10 py-2">{{ meta.people_label }}</th><th class="px-3 py-2">{{ meta.items_label }}</th>
+                  <th class="px-3 py-2">النظام</th><th class="px-3 py-2">الدفتر</th><th class="px-3 py-2">الفرق</th><th class="px-3 py-2">ملاحظة</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-800/60">
+                {% for l in st.lines %}
+                <tr>
+                  <td class="px-10 py-1.5 text-gray-200 font-semibold">{{ l.user_name }}</td>
+                  <td class="px-3 py-1.5 font-mono text-gray-400">{{ l.item_count }}</td>
+                  <td class="px-3 py-1.5 font-mono text-gray-200">{{ l.system_piastres | format_egp }}</td>
+                  <td class="px-3 py-1.5 font-mono text-gray-200">{{ (l.book_piastres | format_egp) if l.book_piastres is not none else '—' }}</td>
+                  <td class="px-3 py-1.5">{{ diff_badge(l.difference_piastres) }}</td>
+                  <td class="px-3 py-1.5 text-gray-300">{{ l.note or '' }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="px-10 py-2 text-gray-500">لا توجد مبالغ.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+            {% if st.note %}<div class="px-10 py-2 text-xs text-gray-300"><span class="text-gray-500">ملاحظة التسوية:</span> {{ st.note }}</div>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      {% if view.settlements | length > 1 %}
+      <tfoot class="bg-gray-800/40 border-t-2 border-gray-700">
+        {%- set book_sum = view.settlements | sum(attribute='book_total_piastres') -%}
+        <tr>
+          <td class="px-4 py-3 font-bold text-white" colspan="2">إجمالي ما تمت تسويته</td>
+          <td class="px-3 py-3 font-mono font-bold text-white">{{ view.settled_item_count }}</td>
+          <td class="px-3 py-3 font-mono font-bold text-white whitespace-nowrap">{{ money(view.settled_total_piastres) }}</td>
+          <td class="px-3 py-3 font-mono font-bold text-white whitespace-nowrap">{{ money(book_sum) }}</td>
+          <td class="px-3 py-3 whitespace-nowrap">{{ diff_badge(book_sum - view.settled_total_piastres) }}</td>
+          <td colspan="2"></td>
+        </tr>
+      </tfoot>
+      {% endif %}
+    </table>
   </div>
 
   <form id="cancelBox" method="POST" action="/ui/admin/settlements/{{ s.id }}/cancel"
         class="hidden rounded-xl border border-red-700/60 bg-red-950/30 p-4 space-y-3"
-        onsubmit="return confirm('هل أنت متأكد؟ سيُعاد فتح الشهر ويمكنك تسويته مرة أخرى.');">
-    <div class="text-sm text-red-200 font-semibold">إلغاء التسوية يعيد فتح الشهر، وتبقى التسوية الملغاة محفوظة في السجل.</div>
+        onsubmit="return confirm('هل أنت متأكد من إلغاء تسوية #{{ s.id }}؟ ستعود مبالغها إلى «جديد لم تتم تسويته».');">
+    <div class="text-sm text-red-200 font-semibold">إلغاء آخر تسوية (#{{ s.id }}) يعيد مبالغها إلى «جديد لم تتم تسويته»، وتبقى التسوية الملغاة محفوظة في السجل.</div>
     <input name="reason" required maxlength="500" placeholder="سبب الإلغاء (مطلوب)"
       class="w-full bg-gray-900 border border-gray-700 text-gray-100 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500">
     <button type="submit" class="bg-red-700 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-bold cursor-pointer">تأكيد الإلغاء</button>
   </form>
+  {% endif %}
 
-  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-    <div class="bg-gray-900 border border-gray-800 rounded-xl p-4">
-      <div class="text-xs text-gray-400">النظام</div>
-      <div class="text-2xl font-extrabold text-white font-mono mt-1">{{ money(s.system_total_piastres) }}</div>
-      <div class="text-[11px] text-gray-500 mt-1">{{ s.item_count }} {{ meta.items_label }}</div>
-    </div>
-    <div class="bg-gray-900 border border-gray-800 rounded-xl p-4">
-      <div class="text-xs text-gray-400">الدفتر</div>
-      <div class="text-2xl font-extrabold text-white font-mono mt-1">{{ money(s.book_total_piastres) }}</div>
-    </div>
-    <div class="bg-gray-900 border border-gray-800 rounded-xl p-4">
-      <div class="text-xs text-gray-400">الفرق</div>
-      <div class="text-2xl mt-1">{{ diff_badge(s.difference_piastres) }}</div>
-    </div>
+  {% if view.open_shifts %}
+  <div class="rounded-xl border border-gray-700 bg-gray-900 text-gray-300 px-4 py-3 text-sm">
+    ⏳ توجد {{ view.open_shifts }} وردية من هذا الشهر ما زالت مفتوحة — لا تدخل في التسوية الآن، وستظهر هنا كجديد بعد إغلاقها.
   </div>
+  {% endif %}
 
-  <div class="bg-gray-900 border border-gray-800 rounded-xl overflow-x-auto">
-    <table class="w-full text-sm text-right">
-      <thead class="bg-gray-800/60 text-gray-400 text-xs">
-        <tr>
-          <th class="p-3">{{ meta.people_label }}</th>
-          <th class="p-3">{{ meta.items_label }}</th>
-          <th class="p-3">النظام</th>
-          <th class="p-3">الدفتر</th>
-          <th class="p-3">الفرق</th>
-          <th class="p-3">ملاحظة</th>
-        </tr>
-      </thead>
-      <tbody class="divide-y divide-gray-800">
-        {% for l in s.lines %}
-        <tr>
-          <td class="p-3 font-semibold text-white">{{ l.user_name }}</td>
-          <td class="p-3 font-mono text-gray-300">{{ l.item_count }}</td>
-          <td class="p-3 font-mono text-gray-200">{{ money(l.system_piastres) }}</td>
-          <td class="p-3 font-mono text-gray-200">{% if l.book_piastres is not none %}{{ money(l.book_piastres) }}{% else %}<span class="text-gray-500">—</span>{% endif %}</td>
-          <td class="p-3">{{ diff_badge(l.difference_piastres) }}</td>
-          <td class="p-3 text-gray-300">{{ l.note or '' }}</td>
-        </tr>
-        {% else %}
-        <tr><td colspan="6" class="p-6 text-center text-gray-500">لم تكن هناك مبالغ في هذا الشهر.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    {% if s.note %}
-    <div class="border-t border-gray-800 p-3 text-sm text-gray-300"><span class="text-gray-500">ملاحظة التسوية:</span> {{ s.note }}</div>
-    {% endif %}
-  </div>
-
-  {% else %}
-  {# ============================== NOT SETTLED ============================== #}
+  {% if not view.has_new %}
+  {# ============================== NOTHING NEW ============================== #}
   {% for b in view.blockers %}
-  <div class="rounded-xl border border-amber-600/50 bg-amber-950/30 text-amber-200 px-4 py-3 text-sm font-semibold">⚠ {{ b }}</div>
+  <div class="rounded-xl border {{ 'border-emerald-600/50 bg-emerald-950/30 text-emerald-200' if view.settlements else 'border-gray-700 bg-gray-900 text-gray-300' }} px-4 py-3 text-sm font-semibold">{{ '✓' if view.settlements else 'ℹ' }} {{ b }}</div>
   {% endfor %}
+  {% else %}
+  {# ======================= NEW (NOT SETTLED YET) ======================= #}
 
   <form method="POST" action="/ui/admin/reports/{{ meta.slug }}/settlement" id="settleForm"
         onsubmit="return confirmSettle();" class="space-y-4">
@@ -179,8 +214,8 @@
     <div class="bg-gray-900 border border-gray-800 rounded-xl overflow-x-auto">
       <div class="px-4 py-3 border-b border-gray-800 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div class="text-white font-bold">{{ meta.title }} — {{ month_label }}</div>
-          <div class="text-xs text-gray-400 mt-0.5">أدخل رقم الدفتر لكل شخص، أو الإجمالي فقط في الصف الأخير.</div>
+          <div class="text-white font-bold">{% if view.settlements %}جديد لم تتم تسويته — {{ month_label }}{% else %}{{ meta.title }} — {{ month_label }}{% endif %}</div>
+          <div class="text-xs text-gray-400 mt-0.5">{% if view.settlements %}ما سُجّل بعد آخر تسوية ({{ s.covered_until | cairo_datetime }}). {% endif %}أدخل رقم الدفتر لكل شخص، أو الإجمالي فقط في الصف الأخير.</div>
         </div>
         <div class="flex items-center gap-2">
           <a href="/ui/admin/reports/{{ meta.slug }}/settlement/print?month={{ month_value }}" target="_blank"
@@ -221,7 +256,9 @@
             <td class="px-3 py-2.5 font-mono text-gray-400">{{ p.item_count }}</td>
             <td class="px-3 py-2.5 font-mono text-gray-200 whitespace-nowrap">{{ money(p.system_piastres) }}</td>
             <td class="px-3 py-2">
+              {#- Starts as the system's number; the manager changes it only where the book differs. -#}
               <input name="book_{{ p.key }}" type="number" min="0" step="0.01" inputmode="decimal" placeholder="من الدفتر"
+                value="{{ ('%.2f' % (p.system_piastres / 100)).rstrip('0').rstrip('.') }}"
                 class="book-input num-input w-full bg-gray-800 border border-gray-700 text-white font-mono rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-indigo-500 disabled:opacity-50"
                 {{ 'disabled' if view.blockers }}>
             </td>
@@ -286,7 +323,7 @@
       <div id="barDiff" class="text-sm whitespace-nowrap px-2"></div>
       <button type="submit" {{ 'disabled' if view.blockers }}
         class="bg-emerald-600 hover:bg-emerald-500 disabled:bg-gray-700 disabled:text-gray-400 disabled:cursor-not-allowed text-white font-bold px-6 py-2.5 rounded-lg shadow cursor-pointer whitespace-nowrap">
-        اعتماد تسوية {{ month_label }}
+        {{ 'اعتماد تسوية جديدة' if view.settlements else 'اعتماد تسوية ' ~ month_label }}
       </button>
     </div>
   </form>
@@ -317,6 +354,10 @@
   .num-input::placeholder { font-family: inherit; font-family: 'Cairo', sans-serif; font-weight: 400; color: #6b7280; }
 </style>
 <script>
+  function toggleLines(id) {
+    document.getElementById('lines-' + id)?.classList.toggle('hidden');
+    document.getElementById('larrow-' + id)?.classList.toggle('-rotate-90');
+  }
   function toggleShifts(key) {
     document.getElementById('shifts-' + key)?.classList.toggle('hidden');
     document.getElementById('arrow-' + key)?.classList.toggle('-rotate-90');
@@ -381,6 +422,7 @@
     if (bd) bd.innerHTML = d === null ? '' : diffHtml(d);
   }
   document.querySelectorAll('.book-input, #bookTotal').forEach(i => i.addEventListener('input', recalc));
+  recalc();  // the book boxes start filled with the system's numbers
 
   function confirmSettle() {
     const sys = parseInt(document.getElementById('systemTotal').dataset.system, 10);
@@ -389,7 +431,7 @@
     if (book === null && rows > 0) { alert('أدخل المبلغ المسجل في الدفتر (الإجمالي أو لكل شخص).'); return false; }
     const b = book ?? 0, d = b - sys;
     const diffTxt = d === 0 ? 'مطابق' : (d < 0 ? 'عجز ' + fmt(-d) : 'زيادة ' + fmt(d));
-    return confirm(`اعتماد تسوية {{ month_label }}؟\n\nالنظام: ${fmt(sys)}\nالدفتر: ${fmt(b)}\nالفرق: ${diffTxt}\n\nبعد الاعتماد يُغلق الشهر.`);
+    return confirm(`اعتماد تسوية {{ month_label }}؟\n\nالنظام: ${fmt(sys)}\nالدفتر: ${fmt(b)}\nالفرق: ${diffTxt}\n\nبعد الاعتماد تُقفل هذه المبالغ، وما يُسجَّل بعدها يظهر كجديد لتسوية لاحقة.`);
   }
 </script>
 {% endblock %}

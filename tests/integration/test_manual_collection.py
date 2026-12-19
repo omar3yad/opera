@@ -62,14 +62,15 @@ async def test_exit_worker_adds_manual_collection_and_it_counts(async_client, db
     summary = await ShiftService(db_session, AuditService(db_session))._compute_summary(shift, None)
     assert summary.computed_total_piastres == 8750 and summary.manual_total_piastres == 8750
     assert (await AdminShiftRepository(db_session).get_shift_session_totals([shift_id]))[shift_id] == 8750
-    people, _ = await SettlementService(db_session).compute_parking(cairo_now().date().replace(day=1))
-    assert [p.system_piastres for p in people if p.user_id == user_id] == [8750]
 
     # closing the shift without a cash count: the closing cash includes it
     assert (await async_client.post("/ui/operator/shift/end", follow_redirects=False)).status_code == 303
     db_session.expire_all()
     closed = await db_session.get(Shift, shift_id, populate_existing=True)
     assert closed.ended_at is not None and closed.closing_cash_egp == 8750
+    # a settlement takes the shift once it is closed
+    people, _ = await SettlementService(db_session).compute_parking(cairo_now().date().replace(day=1))
+    assert [p.system_piastres for p in people if p.user_id == user_id] == [8750]
 
 
 @pytest.mark.asyncio

@@ -22,7 +22,6 @@ from services.settlement_service import (
     SETTLEMENT_SUBSCRIPTIONS,
     SettlementError,
     SettlementService,
-    add_months,
     current_month,
     month_label,
     parse_month,
@@ -88,14 +87,14 @@ async def settlement_page(
 ):
     meta = _kind_or_404(slug)
     svc = SettlementService(db)
-    # Default: last month (the newest month that can be settled).
-    selected = parse_month(month) or add_months(current_month(), -1)
+    # Default: the current month (it can be settled any time now).
+    selected = parse_month(month) or current_month()
     view = await svc.month_view(meta["kind"], selected)
     strip = await svc.month_strip(meta["kind"], selected)
 
     names = await _user_names(
         db,
-        {view.settlement.settled_by if view.settlement else None}
+        {x.settled_by for x in view.settlements}
         | {h.settled_by for h in view.history}
         | {h.cancelled_by for h in view.history},
     )
@@ -148,7 +147,7 @@ async def settlement_create(
         await db.rollback()
         return RedirectResponse(_page_url(slug, month_value, error=e.message), status_code=303)
     return RedirectResponse(
-        _page_url(slug, month_value, ok=f"تم اعتماد تسوية {month_label(selected)}"),
+        _page_url(slug, month_value, ok=f"تم اعتماد التسوية ({month_label(selected)}). ما يُسجَّل بعد الآن يظهر هنا كجديد لتسويته لاحقاً."),
         status_code=303,
     )
 
@@ -173,7 +172,7 @@ async def settlement_cancel(
         await db.rollback()
         return RedirectResponse(_page_url(slug, month_value, error=e.message), status_code=303)
     return RedirectResponse(
-        _page_url(slug, month_value, ok="تم إلغاء التسوية وأُعيد فتح الشهر"),
+        _page_url(slug, month_value, ok="تم إلغاء التسوية، وعادت مبالغها إلى «جديد لم تتم تسويته»."),
         status_code=303,
     )
 
@@ -195,8 +194,9 @@ def _sheet_from_settlement(settlement) -> dict:
 
 
 def _sheet_from_view(view) -> dict:
-    """The month as the system sees it, before it is settled: book columns are left empty."""
+    """What the month has that is not settled yet, as the system sees it: book columns are left empty."""
     return {
+        "after": view.settlement.covered_until if view.settlement else None,
         "rows": [
             {"name": p.name, "count": p.item_count, "system": p.system_piastres,
              "book": None, "diff": None, "note": "", "shifts": p.shifts}
@@ -211,9 +211,12 @@ def _sheet_from_view(view) -> dict:
 
 
 async def _month_sheet(db: AsyncSession, meta: dict, selected) -> tuple[dict, object, object]:
-    """(sheet, view, settlement): the live settlement's numbers if the month is settled, else the system's."""
+    """(sheet, view, settlement): what is not settled yet (system numbers) when
+    there is something new, else the month's newest settlement."""
     view = await SettlementService(db).month_view(meta["kind"], selected)
     sheet = _sheet_from_view(view)
+    if view.has_new:
+        return sheet, view, None
     if view.settlement is not None:
         by_name = {r["name"]: r["shifts"] for r in sheet["rows"]}
         sheet = _sheet_from_settlement(view.settlement)
@@ -268,7 +271,7 @@ async def settlement_month_print(
     """Paper copy of a month: the approved settlement, or (not settled yet) the system's
     numbers with empty book columns to fill in by hand."""
     meta = _kind_or_404(slug)
-    selected = parse_month(month) or add_months(current_month(), -1)
+    selected = parse_month(month) or current_month()
     sheet, _view, settlement = await _month_sheet(db, meta, selected)
     names = await _user_names(db, {settlement.settled_by} if settlement else set())
     return _render_print(request, current_user, meta, selected, sheet, settlement, names)
@@ -292,11 +295,17 @@ def _xlsx(meta: dict, month, sheet: dict, settlement, names: dict) -> bytes:
     ws.append([f"{meta['title']} — {month_label(month)}"])
     ws["A1"].font = Font(bold=True, size=14)
     if settlement is not None:
-        status = f"تمت التسوية — اعتمدها {names.get(settlement.settled_by, '—')} يوم {utc_to_cairo(settlement.settled_at):%Y-%m-%d %H:%M}"
+        status = (
+            f"تسوية #{settlement.id} — اعتمدها {names.get(settlement.settled_by, '—')} يوم "
+            f"{utc_to_cairo(settlement.settled_at):%Y-%m-%d %H:%M} — تشمل ما سُجّل حتى "
+            f"{utc_to_cairo(settlement.covered_until):%Y-%m-%d %H:%M}"
+        )
         if settlement.cancelled_at:
             status = "تسوية ملغاة"
     else:
-        status = "لم تتم التسوية بعد — أرقام النظام فقط"
+        status = "لم تتم تسويته بعد — أرقام النظام فقط"
+        if sheet.get("after"):
+            status += f" (ما سُجّل بعد آخر تسوية في {utc_to_cairo(sheet['after']):%Y-%m-%d %H:%M})"
     ws.append([status])
     ws.append([])
     header = [meta["people_label"], meta["items_label"], "النظام (ج.م)", "الدفتر (ج.م)", "الفرق (ج.م)", "ملاحظة"]
@@ -346,6 +355,27 @@ def _xlsx(meta: dict, month, sheet: dict, settlement, names: dict) -> bytes:
     return buf.getvalue()
 
 
+@router.get("/settlements/{settlement_id}/export.xlsx")
+async def settlement_excel(
+    settlement_id: int,
+    current_user: User = Depends(require_admin_ui),
+    db: AsyncSession = Depends(get_db),
+):
+    settlement = await SettlementService(db).get(settlement_id)
+    if settlement is None:
+        raise HTTPException(status_code=404, detail="Not found")
+    slug = SLUG_BY_KIND[settlement.kind]
+    meta = {**KINDS[slug], "slug": slug}
+    names = await _user_names(db, {settlement.settled_by})
+    data = _xlsx(meta, settlement.month, _sheet_from_settlement(settlement), settlement, names)
+    filename = f"settlement-{slug}-{settlement.month:%Y-%m}-{settlement.id}.xlsx"
+    return Response(
+        content=data,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
 @router.get("/reports/{slug}/settlement/export.xlsx")
 async def settlement_month_excel(
     slug: str,
@@ -354,7 +384,7 @@ async def settlement_month_excel(
     db: AsyncSession = Depends(get_db),
 ):
     meta = _kind_or_404(slug)
-    selected = parse_month(month) or add_months(current_month(), -1)
+    selected = parse_month(month) or current_month()
     sheet, _view, settlement = await _month_sheet(db, meta, selected)
     names = await _user_names(db, {settlement.settled_by} if settlement else set())
     data = _xlsx(meta, selected, sheet, settlement, names)

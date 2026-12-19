@@ -27,6 +27,14 @@ from services.settlement_service import (
 from utils.time import cairo_to_utc
 
 LAST = add_months(current_month(), -1)
+
+
+@pytest.fixture(autouse=True)
+def no_cutoff_margin(monkeypatch):
+    """Tests settle right after creating rows; in real use the last seconds wait for the next settlement."""
+    import services.settlement_service as ss
+    monkeypatch.setattr(ss, "CUTOFF_MARGIN", timedelta(0))
+
 BEFORE = add_months(current_month(), -2)
 
 
@@ -57,6 +65,11 @@ async def login_admin(db, auth_service, client):
 _card_no = 0
 
 
+def later() -> datetime:
+    """A moment clearly after a settlement made just now (SQLite keeps whole seconds)."""
+    return datetime.utcnow() + timedelta(seconds=5)
+
+
 async def make_shift(db, operator, started, ended, amounts):
     """A shift with one exited car per amount (piastres)."""
     global _card_no
@@ -78,7 +91,7 @@ async def make_shift(db, operator, started, ended, amounts):
     return shift
 
 
-async def make_subscription(db, admin, collector, paid_at, amount):
+async def make_subscription(db, admin, collector, paid_at, amount, created_at=None):
     global _card_no
     _card_no += 1
     plan = (await db.execute(select(SubscriptionPlan))).scalars().first()
@@ -96,6 +109,8 @@ async def make_subscription(db, admin, collector, paid_at, amount):
         status=SubscriptionStatus.ACTIVE, amount_paid_piastres=amount, plan_price_snapshot=amount,
         paid_at=paid_at, collected_by=collector.id if collector else None,
     )
+    if created_at is not None:
+        s.created_at = created_at
     db.add(s)
     await db.commit()
     await db.refresh(s)
@@ -134,17 +149,30 @@ async def test_parking_month_counts_shift_by_the_day_it_opened(db_session: Async
 
 
 @pytest.mark.asyncio
-async def test_open_shift_and_current_month_block_settlement(db_session: AsyncSession):
+async def test_open_shift_waits_and_current_month_can_be_settled(db_session: AsyncSession):
     ahmed = await make_user(db_session, "أحمد")
-    await make_shift(db_session, ahmed, cairo(LAST, 5, 8), None, [1000])
+    open_shift = await make_shift(db_session, ahmed, cairo(LAST, 5, 8), None, [1000])
+    await make_shift(db_session, ahmed, cairo(LAST, 4, 8), cairo(LAST, 4, 16), [2000])
     svc = SettlementService(db_session)
     view = await svc.month_view(SETTLEMENT_PARKING, LAST)
-    assert view.open_shifts == 1 and view.blockers
-    with pytest.raises(SettlementError):
-        await svc.settle(SETTLEMENT_PARKING, LAST, ahmed.id, "10", {}, {}, None)
+    # The open shift does not block: it is left out until it closes.
+    assert view.open_shifts == 1 and view.blockers == [] and view.system_total_piastres == 2000
+    first = await svc.settle(SETTLEMENT_PARKING, LAST, ahmed.id, "20", {}, {}, None)
+    assert first.system_total_piastres == 2000 and first.item_count == 1
 
+    # Nothing new until the open shift closes; then it is settled on its own.
+    assert (await svc.month_view(SETTLEMENT_PARKING, LAST)).blockers
+    open_shift.ended_at = later()
+    await db_session.commit()
+    view = await svc.month_view(SETTLEMENT_PARKING, LAST)
+    assert view.open_shifts == 0 and view.system_total_piastres == 1000 and view.blockers == []
+    assert view.settled_total_piastres == 2000
+
+    # The current month, before it ends, can be settled too.
+    await make_shift(db_session, ahmed, cairo(current_month(), 1, 0) + timedelta(minutes=1),
+                     datetime.utcnow() - timedelta(seconds=1), [500])
     view = await svc.month_view(SETTLEMENT_PARKING, current_month())
-    assert not view.is_finished and view.blockers
+    assert not view.is_finished and view.blockers == []
 
 
 @pytest.mark.asyncio
@@ -161,6 +189,8 @@ async def test_settle_parking_via_page_then_cancel(
     page = await async_client.get(f"/ui/admin/reports/revenue/settlement?month={m}")
     assert page.status_code == 200
     assert "تسوية الانتظار" in page.text and "أحمد" in page.text and "اعتماد تسوية" in page.text
+    # The book boxes start with the system's numbers.
+    assert f'name="book_{ahmed.id}"' in page.text and 'value="1824"' in page.text and 'value="500"' in page.text
 
     res = await async_client.post(
         "/ui/admin/reports/revenue/settlement",
@@ -180,12 +210,12 @@ async def test_settle_parking_via_page_then_cancel(
     assert lines["محمود"].difference_piastres == 0
 
     page = await async_client.get(f"/ui/admin/reports/revenue/settlement?month={m}")
-    assert "تمت تسوية" in page.text and "عجز 24" in page.text
+    assert "لا يوجد جديد للتسوية" in page.text and "عجز 24" in page.text
 
     printed = await async_client.get(f"/ui/admin/settlements/{s.id}/print")
     assert printed.status_code == 200 and "المحاسب" in printed.text
 
-    # Settling twice is refused.
+    # Settling again with nothing new is refused.
     again = await async_client.post("/ui/admin/reports/revenue/settlement",
                                     data={"month": m, "book_total": "2324"}, follow_redirects=False)
     assert "error=" in again.headers["location"]
@@ -249,7 +279,7 @@ async def test_subscriptions_settlement_and_lock(
 
     # A subscription paid in the settled month can't be deleted...
     res = await async_client.delete(f"/api/v1/subscriptions/{s1.id}")
-    assert res.status_code == 409 and "تمت تسوية" in res.json()["detail"]
+    assert res.status_code == 409 and "تمت تسويته" in res.json()["detail"]
     res = await async_client.delete(f"/api/v1/subscriptions/subscribers/{s1.subscriber_id}")
     assert res.status_code == 409
     # ...but one from an open month can.
@@ -323,3 +353,68 @@ async def test_month_print_and_excel_before_and_after_settling(
 
     sub = await async_client.get(f"/ui/admin/reports/subscriptions/settlement/export.xlsx?month={m}")
     assert sub.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_subscriptions_settle_mid_month_then_settle_the_new_ones(
+    async_client: AsyncClient, db_session: AsyncSession, auth_service: AuthService
+):
+    """Settle before the month ends; renewals added afterwards are settled by a
+    second settlement, and only the newest settlement can be cancelled."""
+    admin = await login_admin(db_session, auth_service, async_client)
+    clerk = await make_user(db_session, "محمد احمد", role=UserRole.SUBSCRIPTIONS)
+    month = current_month()
+    m = month.strftime("%Y-%m")
+    paid = datetime.utcnow() - timedelta(minutes=5)
+    old = await make_subscription(db_session, admin, clerk, paid, 220000, created_at=paid)
+    await make_subscription(db_session, admin, clerk, paid, 100000, created_at=paid)
+
+    res = await async_client.post("/ui/admin/reports/subscriptions/settlement",
+                                  data={"month": m, "book_total": "3200"}, follow_redirects=False)
+    assert "ok=" in res.headers["location"]
+    svc = SettlementService(db_session)
+    first = await svc.get_live(SETTLEMENT_SUBSCRIPTIONS, month)
+    assert first.system_total_piastres == 320000 and first.covered_from is None
+
+    # As if the first settlement was made a minute ago (SQLite keeps whole seconds).
+    first.covered_until -= timedelta(minutes=1)
+    await db_session.commit()
+
+    # Later the clerk enters a renewal: it shows as new, not settled.
+    new = await make_subscription(db_session, admin, clerk, paid, 50000,
+                                  created_at=datetime.utcnow() - timedelta(seconds=30))
+    view = await svc.month_view(SETTLEMENT_SUBSCRIPTIONS, month)
+    assert view.system_total_piastres == 50000 and view.item_count == 1 and view.blockers == []
+    page = await async_client.get(f"/ui/admin/reports/subscriptions/settlement?month={m}")
+    assert "جديد لم تتم تسويته" in page.text and "اعتماد تسوية جديدة" in page.text
+
+    # The new one can still be deleted; the settled one can't.
+    assert (await async_client.delete(f"/api/v1/subscriptions/{old.id}")).status_code == 409
+    strip = {x["value"]: x["status"] for x in await svc.month_strip(SETTLEMENT_SUBSCRIPTIONS, month)}
+    assert strip[m] == "partial"
+
+    # Settle again: only the new money.
+    res = await async_client.post("/ui/admin/reports/subscriptions/settlement",
+                                  data={"month": m, "book_total": "500"}, follow_redirects=False)
+    assert "ok=" in res.headers["location"]
+    live = await svc.live_settlements(SETTLEMENT_SUBSCRIPTIONS, month)
+    assert [x.system_total_piastres for x in live] == [320000, 50000]
+    assert live[1].covered_from == first.covered_until
+    assert (await async_client.delete(f"/api/v1/subscriptions/{new.id}")).status_code == 409
+    page = await async_client.get(f"/ui/admin/reports/subscriptions/settlement?month={m}")
+    assert "تسوية 2" in page.text and "إجمالي ما تمت تسويته" in page.text
+
+    # Only the newest can be cancelled; cancelling it makes its money new again.
+    res = await async_client.post(f"/ui/admin/settlements/{first.id}/cancel", data={"reason": "x"},
+                                  follow_redirects=False)
+    assert "error=" in res.headers["location"]
+    res = await async_client.post(f"/ui/admin/settlements/{live[1].id}/cancel", data={"reason": "رقم غلط"},
+                                  follow_redirects=False)
+    assert "ok=" in res.headers["location"]
+    view = await svc.month_view(SETTLEMENT_SUBSCRIPTIONS, month)
+    assert view.system_total_piastres == 50000 and len(view.settlements) == 1
+
+    # Each settlement has its own print and Excel.
+    assert (await async_client.get(f"/ui/admin/settlements/{first.id}/print")).status_code == 200
+    xl = await async_client.get(f"/ui/admin/settlements/{first.id}/export.xlsx")
+    assert xl.status_code == 200 and xl.headers["content-type"].startswith("application/vnd.openxml")

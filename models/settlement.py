@@ -6,8 +6,12 @@ Two kinds, settled separately:
   (cars exited in the shift, by exit_shift_id).
 - SUBSCRIPTIONS: every subscription PAID in that month.
 
-A month has at most one live settlement per kind. Cancelling one keeps the
-row (cancelled_at set) for history, and frees the month to be settled again.
+A settlement can be made any time, also before the month ends. It covers
+what was recorded up to the moment it was made (covered_until); what is
+added to the month later is settled by a new settlement, so a month can have
+several live settlements, one after the other. Only the newest live one of a
+month can be cancelled; cancelling keeps the row (cancelled_at set) for
+history and makes its items unsettled again.
 """
 from datetime import date, datetime
 
@@ -20,7 +24,6 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
-    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -49,6 +52,11 @@ class MonthlySettlement(Base, TimestampMixin):
 
     settled_by: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     settled_at: Mapped[datetime] = mapped_column(nullable=False)
+    # What this settlement covers (UTC): items recorded after the month's
+    # previous live settlement (covered_from; None = the month's start) and up
+    # to covered_until. Subscriptions go by created_at, shifts by ended_at.
+    covered_from: Mapped[datetime | None] = mapped_column(nullable=True)
+    covered_until: Mapped[datetime] = mapped_column(nullable=False)
 
     cancelled_at: Mapped[datetime | None] = mapped_column(nullable=True)
     cancelled_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
@@ -63,15 +71,7 @@ class MonthlySettlement(Base, TimestampMixin):
 
     __table_args__ = (
         CheckConstraint("kind IN ('PARKING', 'SUBSCRIPTIONS')", name="ck_monthly_settlements_kind"),
-        # One live settlement per kind and month.
-        Index(
-            "uq_monthly_settlements_live",
-            "kind",
-            "month",
-            unique=True,
-            postgresql_where=text("cancelled_at IS NULL"),
-            sqlite_where=text("cancelled_at IS NULL"),
-        ),
+        Index("ix_monthly_settlements_kind_month", "kind", "month"),
     )
 
     @property
