@@ -96,10 +96,10 @@ async def test_lapsed_subscription_alerts_and_never_enters_as_visitor(async_clie
     await open_operator_shift(db_session, op.id)
     card = await _make_card(db_session, "5002")
     today = date.today()
-    # Still marked ACTIVE (no restart has expired it yet) but the end date has passed.
+    # Still marked ACTIVE (no restart has expired it yet) but the end date and the grace days have passed.
     await _make_subscription(
         db_session, card, op.id,
-        start=today - timedelta(days=40), end=today - timedelta(days=2),
+        start=today - timedelta(days=40), end=today - timedelta(days=8),
         status=SubscriptionStatus.ACTIVE,
     )
 

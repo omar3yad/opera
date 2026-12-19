@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     SUBSCRIPTIONS_CONTACT_NAME: str = "محمد احمد"
     SUBSCRIPTIONS_CONTACT_PHONE: str = "01000858599"
 
+    # After a subscription's last day the customer still enters as a subscriber
+    # for this many days; the entry gate shows it. 0 = no grace.
+    SUBSCRIPTION_GRACE_DAYS: int = 5
+
     # Edge plate cameras. The garage PC dials in over WebSocket; nothing is
     # captured unless EDGE_API_TOKEN is set AND the admin enables cameras
     # from /ui/admin/cameras (stored in the DB, off by default).

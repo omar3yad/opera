@@ -1,3 +1,4 @@
+import asyncio
 import os
 import logging
 from contextlib import asynccontextmanager
@@ -16,18 +17,11 @@ settings = get_settings()
 # Initialize Jinja2Templates environment at module-level
 templates = create_jinja2_environment(settings)
 
-# Startup lifespan with database verification and subscription lifecycle management
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    # 1. DB connection check
-    try:
-        async with engine.connect() as conn:
-            await conn.execute(text("SELECT 1"))
-        logger.info("Database connection checked and verified successfully.")
-    except Exception as e:
-        logger.critical("Database connection failed during startup check: %s", str(e))
+SUBSCRIPTION_SYNC_SECONDS = 300
 
-    # 2. Phase 4: Subscription expiry and pending activation
+
+async def sync_subscriptions() -> None:
+    """Expires subscriptions whose grace days ended and starts the ones due today."""
     try:
         from sqlalchemy import select
         from database import AsyncSessionLocal
@@ -67,13 +61,32 @@ async def lifespan(app: FastAPI):
                     },
                 )
                 await session.commit()
-            logger.info(
-                "Subscription startup sync: %d expired, %d activated",
-                expired_count,
-                activated_count,
-            )
+                logger.info("Subscription sync: %d expired, %d activated", expired_count, activated_count)
     except Exception as e:
-        logger.critical("Startup subscription lifecycle failed: %s", e)
+        logger.critical("Subscription lifecycle sync failed: %s", e)
+
+
+# Startup lifespan with database verification and subscription lifecycle management
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # 1. DB connection check
+    try:
+        async with engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
+        logger.info("Database connection checked and verified successfully.")
+    except Exception as e:
+        logger.critical("Database connection failed during startup check: %s", str(e))
+
+    # 2. Subscription expiry and pending activation: now, then every few minutes, so
+    #    the month rolls over (and grace days end) without a restart.
+    await sync_subscriptions()
+
+    async def _keep_subscriptions_synced():
+        while True:
+            await asyncio.sleep(SUBSCRIPTION_SYNC_SECONDS)
+            await sync_subscriptions()
+
+    sync_task = asyncio.create_task(_keep_subscriptions_synced())
 
     # 3. Edge camera broker. Always started so the admin can see camera status;
     #    nothing is captured until cameras are enabled from /ui/admin/cameras.
@@ -111,6 +124,7 @@ async def lifespan(app: FastAPI):
 
     yield
 
+    sync_task.cancel()
     await hub.stop()
     await bus.stop()
 

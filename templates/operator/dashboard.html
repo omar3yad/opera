@@ -334,6 +334,8 @@
     .pe-type-REGULAR { background: #1e293b; color: #cbd5e1; }
     .pe-type-SUBSCRIBER { background: #4c1d95; color: #ddd6fe; }
     .pe-type-CLUB { background: #115e59; color: #99f6e4; }
+    .pe-grace { margin-top: 10px; background: #f59e0b; color: #111827; border-radius: 10px; padding: 10px 12px; }
+    .pe-grace b { display: block; font-size: 20px; }
     .pe-badge { background: #7c3aed; color: #fff; border-radius: 999px; padding: 1px 10px; font-size: 12px; font-weight: 800; }
     .pe-label { display: block; margin: 12px 0 6px; font-size: 14px; font-weight: 700; color: #cbd5e1; }
     .pe-ok { margin-top: 6px; color: #6ee7b7; font-weight: 800; font-size: 14px; }
@@ -676,7 +678,11 @@
                 </div>
                 <div id="entry-subscriber-pill" class="hidden pe-sub">
                     <div><b id="pe-sub-name">—</b> <span class="pe-badge">مشترك</span></div>
-                    <div class="pe-muted"><span id="pe-sub-plan">—</span> · ينتهي <span id="pe-sub-end" class="font-digital">—</span></div>
+                    <div class="pe-muted"><span id="pe-sub-plan">—</span> · <span id="pe-sub-end-label">ينتهي</span> <span id="pe-sub-end" class="font-digital">—</span></div>
+                    <div id="pe-sub-grace" class="hidden pe-grace">
+                        <b>فترة سماح · <span id="pe-grace-left">—</span></b>
+                        <span>آخر يوم: <span id="pe-grace-until" class="font-digital">—</span>. بلّغ العميل يجدد الاشتراك.</span>
+                    </div>
                 </div>
                 <div id="entry-club-pill" class="hidden pe-club">
                     <div><b>عضو جيم</b> <span class="pe-badge-club">مجاني</span></div>
@@ -1102,7 +1108,7 @@
     </form>
 </div>
 {% endif %}
-<script src="/static/js/dashboard.js?v=20261219_exp1"></script>
+<script src="/static/js/dashboard.js?v=20261219_gr1"></script>
 {% if shift and user.gate_number != 1 %}<script src="/static/js/manual_collection.js?v=20261214_mc1"></script>{% endif %}
 <script>
     if (typeof startClock === 'function') {

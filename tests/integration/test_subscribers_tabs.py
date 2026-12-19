@@ -46,7 +46,8 @@ async def _seed(db: AsyncSession, admin_id: int) -> dict:
     await person("expiring", [(A, -27, 3)])
     await person("renewed", [(A, -27, 3), (P, 4, 34)])          # already renewed: not "expiring"
     await person("expired", [(E, -60, -30)])
-    await person("lapsed", [(A, -40, -2)])                       # ACTIVE but past end date
+    await person("lapsed", [(A, -40, -8)])                       # ACTIVE but past end date and grace
+    await person("grace", [(A, -40, -2)])
     await person("cancelled", [(E, -90, -60), (C, -50, -20)])
     await person("none", [])
     await db.commit()
@@ -67,11 +68,12 @@ async def test_status_tabs_are_filtered_in_sql(db_session: AsyncSession, auth_se
     assert await names("active") == ["active", "expiring", "renewed"]
     assert await names("expiring") == ["expiring"]
     assert await names("expired") == ["expired", "lapsed"]
+    assert await names("grace") == ["grace"]
     assert await names("cancelled") == ["cancelled"]
     assert await names("no_subscription") == ["none"]
 
     counts = await repo.status_counts(today=TODAY)
-    assert counts == {"all": 7, "active": 3, "expiring": 1, "expired": 2, "cancelled": 1, "no_subscription": 1}
+    assert counts == {"all": 8, "active": 3, "expiring": 1, "grace": 1, "expired": 2, "cancelled": 1, "no_subscription": 1}
 
     # pagination: totals reflect the filter, not the page
     rows, total = await repo.get_filtered(status="expired", today=TODAY, page=1, size=1)
@@ -155,7 +157,8 @@ async def test_subscription_ending_today_is_still_running(db_session: AsyncSessi
 
     A = SubscriptionStatus.ACTIVE
     assert subscription_state(Sub(Cur(A, TODAY)), TODAY) == ("expiring", 0)
-    assert subscription_state(Sub(Cur(A, TODAY - timedelta(days=1))), TODAY) == ("expired", -1)
+    assert subscription_state(Sub(Cur(A, TODAY - timedelta(days=1))), TODAY) == ("grace", -1)
+    assert subscription_state(Sub(Cur(A, TODAY - timedelta(days=6))), TODAY) == ("expired", -6)
     assert subscription_state(Sub(Cur(A, TODAY + timedelta(days=20))), TODAY) == ("active", 20)
     assert subscription_state(Sub(Cur(SubscriptionStatus.PENDING, TODAY + timedelta(days=40))), TODAY)[0] == "pending"
     assert subscription_state(Sub(None), TODAY) == ("none", None)

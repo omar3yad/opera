@@ -81,6 +81,7 @@
         <td class="num">{{ cur.end_date | cairo_date if cur and cur.end_date else '—' }}</td>
         <td>
           {%- if d is none or sub.state in ('none', 'cancelled') -%}—
+          {%- elif sub.state == 'grace' -%}سماح حتى {{ cur | grace_until | cairo_date }}
           {%- elif sub.state == 'expired' -%}{% if d < 0 %}منذ {{ -d }} يوم{% else %}منتهي{% endif %}
           {%- elif sub.state == 'pending' -%}يبدأ لاحقًا
           {%- elif d == 0 -%}آخر يوم

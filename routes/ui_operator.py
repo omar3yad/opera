@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, JSON
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from utils.grace import grace_left, grace_until
 from utils.jinja import cairo_time_filter, format_cairo_12h, piastres_to_egp_filter
 from utils.time import cairo_now
 
@@ -979,6 +980,12 @@ async def api_operator_scan(
                         "plan_label": plan.label if plan else "اشتراك معتمد",
                         "end_date": format_cairo_12h(sub_obj.end_date, "%Y/%m/%d") if sub_obj.end_date else "—",
                     }
+                    left = grace_left(sub_obj)
+                    if left is not None:
+                        sub_info["grace"] = {
+                            "days_left": left,
+                            "until": format_cairo_12h(grace_until(sub_obj), "%Y/%m/%d"),
+                        }
 
             return JSONResponse({
                 "success": True,

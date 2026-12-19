@@ -194,6 +194,7 @@
           <div><span>الفترة</span><b class="sf-mono" style="font-size:12.5px">{{ subscription.start_date.strftime('%d/%m') }} ← {{ subscription.end_date.strftime('%d/%m/%Y') }}</b></div>
           <div><span>الحالة</span><b>
             {% if subscription.status.value == 'PENDING' %}<span class="sf-chip info">مدفوع مقدماً</span>
+            {% elif subscription | grace_left is not none %}<span class="sf-chip warn">فترة سماح حتى {{ (subscription | grace_until).strftime('%d/%m') }}</span>
             {% elif days_left < 0 %}<span class="sf-chip bad">انتهى منذ {{ -days_left }} يوم</span>
             {% elif days_left == 0 %}<span class="sf-chip warn">ينتهي اليوم</span>
             {% elif days_left <= 7 %}<span class="sf-chip warn">متبقٍ {{ days_left }} يوم</span>

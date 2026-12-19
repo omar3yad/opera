@@ -21,12 +21,14 @@ from services.shift_export_service import (
     _style_row,
     _title_block,
 )
+from utils.grace import grace_left
 
 # Row state on the subscribers page, Excel and print view: (key, label).
 STATE_LABELS = {
     "active": "ساري",
     "expiring": "ينتهي قريبًا",
     "pending": "لم يبدأ بعد",
+    "grace": "فترة سماح",
     "expired": "منتهي",
     "cancelled": "ملغي",
     "none": "بدون اشتراك",
@@ -47,6 +49,8 @@ def subscription_state(sub, today: date) -> tuple[str, int | None]:
     status = cur.status.value
     if status == "CANCELLED":
         return "cancelled", days_left
+    if grace_left(cur, today) is not None:
+        return "grace", days_left
     if status == "EXPIRED" or (days_left is not None and days_left < 0):
         return "expired", days_left
     if status == "PENDING":

@@ -2,7 +2,7 @@ import asyncio
 import dataclasses
 import math
 from datetime import datetime
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import get_settings
@@ -194,6 +194,26 @@ class SessionService:
         )
         return SessionOpenResult(session, subscription)
 
+    async def _release_subscriber_card(self, card_id: int) -> None:
+        """After a subscriber's exit the card stays theirs (IN_USE), unless the
+        subscription and its grace days ended while the car was inside."""
+        card = (await self.db.execute(
+            select(ParkingCard).where(ParkingCard.id == card_id).limit(1)
+        )).scalars().first()
+        if card is None:
+            return
+        held = (await self.db.execute(
+            select(Subscription.id).where(
+                Subscription.card_id == card_id,
+                or_(
+                    Subscription.status == SubscriptionStatus.ACTIVE,
+                    and_(Subscription.status == SubscriptionStatus.PENDING,
+                         Subscription.start_date <= cairo_now().date()),
+                ),
+            ).limit(1)
+        )).scalar()
+        await self.card_service.set_status(card, CardStatus.IN_USE if held else CardStatus.AVAILABLE)
+
     async def close_session(
         self,
         session_id: int,
@@ -224,13 +244,7 @@ class SessionService:
                     (exit_time - session.entry_time).total_seconds() / 60
                 )
 
-                # For subscribed cards, card remains assigned to subscriber (IN_USE)
-                result = await self.db.execute(
-                    select(ParkingCard).where(ParkingCard.id == session.card_id).limit(1)
-                )
-                card = result.scalars().first()
-                if card:
-                    await self.card_service.set_status(card, CardStatus.IN_USE)
+                await self._release_subscriber_card(session.card_id)
 
                 await self.db.commit()
                 await self.db.refresh(session)
@@ -465,6 +479,8 @@ class SessionService:
                 card = result.scalars().first()
                 if card:
                     await self.card_service.set_status(card, CardStatus.AVAILABLE)
+            else:
+                await self._release_subscriber_card(session.card_id)
 
             await self.db.commit()
             await self.db.refresh(session)

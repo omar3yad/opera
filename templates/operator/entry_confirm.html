@@ -22,10 +22,15 @@
             <svg class="w-5 h-5 text-emerald-400" width="20" height="20" style="width: 20px; height: 20px; display: block; flex-shrink: 0;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path>
             </svg>
-            <span>اشتراك ساري المفعول (دخول مجاني)</span>
+            <span>{% if subscription | grace_left is not none %}فترة سماح (دخول مجاني){% else %}اشتراك ساري المفعول (دخول مجاني){% endif %}</span>
         </div>
 
         <h1 class="text-2xl font-black text-white">تم تسجيل دخول المشترك</h1>
+        {% if subscription | grace_left is not none %}
+        <div class="w-full rounded-xl p-3 font-bold" style="background:#f59e0b;color:#111827">
+            الاشتراك انتهى، والعميل في فترة سماح حتى {{ subscription | grace_until | format_date }}. بلّغه بالتجديد.
+        </div>
+        {% endif %}
 
         <!-- PROMINENT EGYPTIAN LICENSE PLATE CONTAINER -->
         <div class="w-full bg-white text-black rounded-2xl border-4 border-gray-900 shadow-xl overflow-hidden my-1">

@@ -228,7 +228,12 @@
                         </svg>
                         <span>الاشتراك الحالي</span>
                     </span>
-                    {% if active_subscription %}
+                    {% if active_subscription and active_subscription | grace_left is not none %}
+                    <span
+                        class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                        فترة سماح حتى {{ active_subscription | grace_until | cairo_date }}
+                    </span>
+                    {% elif active_subscription %}
                     <span
                         class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-green-500/20 text-green-400 border border-green-500/30">
                         نشط

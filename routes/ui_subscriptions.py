@@ -27,6 +27,7 @@ from services.card_service import CardService
 from services.excel_import_service import ExcelImportService
 from services.subscriber_export_service import STATE_LABELS, build_subscribers_workbook, subscription_state
 from utils.receipt_link import make_receipt_token, read_receipt_token
+from utils.grace import renewal_start
 from utils.time import cairo_date_to_utc_end, cairo_date_to_utc_start, cairo_now, parse_month_param
 
 
@@ -86,6 +87,7 @@ _STATUS_TAB_LABELS = {
     "": "الكل",
     "active": "ساري",
     "expiring": "ينتهي خلال أسبوع",
+    "grace": "فترة سماح",
     "expired": "منتهي",
     "no_subscription": "بدون اشتراك",
     "cancelled": "ملغي",
@@ -637,7 +639,7 @@ async def admin_subscriber_renew_page(
         card_problem = "لا يوجد كارت مرتبط بهذا الاشتراك، اختر كارتاً"
 
     today = cairo_now().date()
-    renew_start = target.end_date + timedelta(days=1) if target.end_date >= today else today
+    renew_start = renewal_start(target, today)
     is_custom = bool(plan and "اشتراك مخصص" in (plan.label or ""))
 
     ctx = await _subscription_form_context(db)

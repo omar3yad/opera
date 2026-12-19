@@ -6,6 +6,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 from starlette.templating import Jinja2Templates
 
+from utils.grace import grace_left, grace_until
 from utils.time import cairo_date_str, utc_to_cairo
 
 CAIRO_TZ = ZoneInfo("Africa/Cairo")
@@ -313,6 +314,8 @@ def register_jinja_filters(templates: Jinja2Templates) -> None:
     templates.env.filters["duration_ar"] = duration_ar_filter
     templates.env.filters["format_duration"] = duration_ar_filter
     templates.env.filters["days_remaining"] = days_remaining_filter
+    templates.env.filters["grace_left"] = grace_left
+    templates.env.filters["grace_until"] = grace_until
     templates.env.filters["to_arabic_indic"] = to_arabic_indic
     templates.env.filters["zfill"] = zfill_filter
     templates.env.filters["subscription_status_class"] = (

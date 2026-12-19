@@ -518,6 +518,18 @@
       setText("pe-sub-name", data.subscription.subscriber_name || "مشترك");
       setText("pe-sub-plan", data.subscription.plan_label || "اشتراك");
       setText("pe-sub-end", data.subscription.end_date || "—");
+      var grace = data.subscription.grace || null;
+      var graceBox = document.getElementById("pe-sub-grace");
+      setText("pe-sub-end-label", grace ? "انتهى" : "ينتهي");
+      if (grace) {
+        setText("pe-result-title", "دخول مشترك في فترة السماح");
+        setText("pe-grace-left", grace.days_left > 0 ? "باقي " + (grace.days_left === 1 ? "يوم" : grace.days_left === 2 ? "يومين" : grace.days_left + " أيام") : "آخر يوم");
+        setText("pe-grace-until", grace.until || "—");
+      }
+      if (graceBox) {
+        if (grace) graceBox.classList.remove("hidden");
+        else graceBox.classList.add("hidden");
+      }
       if (subBox) subBox.classList.remove("hidden");
     } else {
       setText("pe-result-title", "تم تسجيل الدخول");

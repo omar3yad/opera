@@ -30,6 +30,7 @@ from services.exceptions import (
     SubscriberAlreadyHasActiveSubscriptionError,
     InvalidSubscriptionPeriodError,
 )
+from utils.grace import renewal_start
 from utils.time import cairo_now, cairo_today_start
 
 
@@ -281,10 +282,8 @@ class SubscriptionService:
         today = cairo_now().date()
         if data.start_date:
             new_start = data.start_date
-        elif old_sub.end_date >= today:
-            new_start = old_sub.end_date + timedelta(days=1)
         else:
-            new_start = today
+            new_start = renewal_start(old_sub, today)
         if data.end_date:
             new_end = data.end_date
         else:
@@ -441,10 +440,7 @@ class SubscriptionService:
                 new_start = today
             else:
                 # Auto mode: continue after end_date if in future/today, or today if expired
-                if old_sub.end_date >= today:
-                    new_start = old_sub.end_date + timedelta(days=1)
-                else:
-                    new_start = today
+                new_start = renewal_start(old_sub, today)
 
             last_day_num = calendar.monthrange(new_start.year, new_start.month)[1]
             new_end = date(new_start.year, new_start.month, last_day_num)
@@ -561,7 +557,7 @@ class SubscriptionService:
         return subscription
 
     async def expire_overdue_subscriptions(self) -> int:
-        """Marks active subscriptions past their end date as EXPIRED and frees cards."""
+        """Marks active subscriptions past their grace days as EXPIRED and frees cards."""
         today = cairo_now().date()
         count = await self.subscription_repo.bulk_expire_overdue(today)
         await self.db.commit()

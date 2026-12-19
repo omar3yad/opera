@@ -73,7 +73,7 @@ async def test_really_expired_card_still_warns(db_session, auth_service, async_c
 @pytest.mark.parametrize("status", [SubscriptionStatus.EXPIRED, SubscriptionStatus.ACTIVE])
 async def test_entry_form_and_api_refuse_ended_subscription(db_session, auth_service, async_client, status):
     op = await _gate(db_session, auth_service, async_client)
-    await _seed(db_session, op.id, [(status, -30, -1)])
+    await _seed(db_session, op.id, [(status, -36, -6)])   # past the grace days
 
     page = await async_client.post("/ui/operator/entry", data={"card_code": "3083", "force_regular": "1"})
     assert page.status_code == 200 and "اشتراك السيارة منتهي" in page.text
@@ -98,7 +98,7 @@ async def test_subscriber_already_inside_when_it_ends_still_leaves_free(db_sessi
     await _seed(db_session, op.id, [(SubscriptionStatus.ACTIVE, -30, 0)])
     assert (await async_client.post("/ui/operator/api/scan", json={"card_code": "3083"})).json()["success"] is True
     await db_session.execute(update(Subscription).values(
-        status=SubscriptionStatus.EXPIRED, end_date=cairo_now().date() - timedelta(days=1)))
+        status=SubscriptionStatus.EXPIRED, end_date=cairo_now().date() - timedelta(days=6)))
     op.gate_number = 2
     await db_session.commit()
     out = (await async_client.post("/ui/operator/api/scan", json={"card_code": "3083"})).json()

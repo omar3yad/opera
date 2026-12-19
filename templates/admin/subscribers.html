@@ -18,6 +18,7 @@
 {%- set state_class = {
     'active': 'bg-emerald-900/60 text-emerald-300 border-emerald-700/50',
     'expiring': 'bg-amber-900/60 text-amber-200 border-amber-700/50',
+    'grace': 'bg-amber-900/60 text-amber-200 border-amber-700/50',
     'pending': 'bg-sky-900/60 text-sky-300 border-sky-700/50',
     'expired': 'bg-red-900/60 text-red-300 border-red-700/50',
     'cancelled': 'bg-gray-800 text-gray-400 border-gray-700',
@@ -27,6 +28,7 @@
     ('', tab_counts.all, 'indigo'),
     ('active', tab_counts.active, 'emerald'),
     ('expiring', tab_counts.expiring, 'amber'),
+    ('grace', tab_counts.grace, 'amber'),
     ('expired', tab_counts.expired, 'red'),
     ('no_subscription', tab_counts.no_subscription, 'gray'),
     ('cancelled', tab_counts.cancelled, 'gray'),
@@ -152,6 +154,8 @@
     </nav>
     {% if tab == 'expiring' %}
     <p class="text-[11px] text-amber-300/80 px-1">مشتركون ينتهي اشتراكهم خلال 7 أيام ولم يجددوا بعد. حدّدهم ثم اضغط «تجديد المحددين» من الشريط الذي يظهر أسفل الصفحة.</p>
+    {% elif tab == 'grace' %}
+    <p class="text-[11px] text-amber-300/80 px-1">انتهى اشتراك هؤلاء ولسه في أيام السماح، فيدخلون عادي. بعدها يُحاسبون كانتظار عادي.</p>
     {% elif tab == 'expired' %}
     <p class="text-[11px] text-red-300/80 px-1">انتهى اشتراك هؤلاء. عند الدفع، حدّدهم ثم اضغط «تجديد المحددين».</p>
     {% endif %}
@@ -306,6 +310,9 @@
                             {%- set d = sub.days_left -%}
                             {% if d is none or sub.state in ('none', 'cancelled') %}
                             <span class="text-gray-600">—</span>
+                            {% elif sub.state == 'grace' %}
+                            {%- set g = cur | grace_left -%}
+                            <span class="text-amber-400 font-bold">{% if g %}سماح: باقي {{ "يوم" if g == 1 else "يومين" if g == 2 else g ~ " أيام" }}{% else %}آخر يوم سماح{% endif %}</span>
                             {% elif sub.state == 'expired' %}
                             <span class="text-red-400/80">{% if d < 0 %}منذ {{ -d }} يوم{% else %}منتهي{% endif %}</span>
                             {% elif sub.state == 'pending' %}
@@ -322,7 +329,7 @@
                                 <a href="{{ href }}/subscribe"
                                     class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border bg-green-950/50 text-green-300 border-green-700/60 hover:bg-green-600 hover:text-white transition">+ اشتراك جديد</a>
                                 {% else %}<span class="text-gray-600 text-xs">—</span>{% endif %}
-                            {% elif sub.state in ('expired', 'expiring') %}
+                            {% elif sub.state in ('expired', 'grace', 'expiring') %}
                             <a href="{{ href }}/renew"
                                 class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border bg-indigo-950/60 text-indigo-200 border-indigo-600/60 hover:bg-indigo-600 hover:text-white transition">↻ تجديد</a>
                             {% else %}

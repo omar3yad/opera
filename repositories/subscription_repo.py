@@ -1,11 +1,13 @@
 from datetime import date, datetime
 from typing import Any
-from sqlalchemy import case, or_, select, update, func, text
+from sqlalchemy import and_, case, exists, or_, select, update, func, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from models.subscription import Subscription, SubscriptionStatus
 from models.parking_card import ParkingCard, CardStatus
 from models.parking_session import ParkingSession
+from utils.grace import grace_cutoff
 
 _DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
 
@@ -23,14 +25,17 @@ class SubscriptionRepository:
     async def get_active_for_card(
         self, card_id: int, today: date
     ) -> Subscription | None:
+        """The subscription that lets this card in today, grace days included. A
+        period that covers today wins over an older one still in grace."""
         result = await self.db.execute(
             select(Subscription)
             .where(
                 Subscription.card_id == card_id,
                 Subscription.status.in_([SubscriptionStatus.ACTIVE, SubscriptionStatus.PENDING]),
                 Subscription.start_date <= today,
-                Subscription.end_date >= today,
+                Subscription.end_date >= grace_cutoff(today),
             )
+            .order_by(Subscription.end_date.desc(), Subscription.id.desc())
             .limit(1)
         )
         return result.scalars().first()
@@ -122,10 +127,23 @@ class SubscriptionRepository:
         return result.scalar_one()
 
     async def bulk_expire_overdue(self, today: date) -> int:
+        """Expires subscriptions whose grace days are over, or that ended and whose
+        next (already paid) period has started."""
+        newer = aliased(Subscription)
+        next_started = exists().where(
+            newer.subscriber_id == Subscription.subscriber_id,
+            newer.id != Subscription.id,
+            newer.status.in_([SubscriptionStatus.ACTIVE, SubscriptionStatus.PENDING]),
+            newer.start_date <= today,
+            newer.end_date >= today,
+        )
         expired_subs_res = await self.db.execute(
             select(Subscription).where(
                 Subscription.status == SubscriptionStatus.ACTIVE,
-                Subscription.end_date < today,
+                or_(
+                    Subscription.end_date < grace_cutoff(today),
+                    and_(Subscription.end_date < today, next_started),
+                ),
             )
         )
         expired_subs = expired_subs_res.scalars().all()
@@ -144,8 +162,18 @@ class SubscriptionRepository:
 
         await self.db.execute(
             update(ParkingCard)
-            .where(ParkingCard.id.in_(card_ids))
+            .where(
+                ParkingCard.id.in_(card_ids),
+                ParkingCard.status == CardStatus.IN_USE,
+                # Still held by another running subscription, or a car is inside with
+                # it (the exit frees it then).
+                ~exists().where(Subscription.card_id == ParkingCard.id,
+                                Subscription.status == SubscriptionStatus.ACTIVE),
+                ~exists().where(ParkingSession.card_id == ParkingCard.id,
+                                ParkingSession.exit_time.is_(None)),
+            )
             .values(status=CardStatus.AVAILABLE)
+            .execution_options(synchronize_session=False)
         )
 
         return len(expired_ids)

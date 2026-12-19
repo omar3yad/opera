@@ -222,7 +222,8 @@ async def test_subscription_repo_bulk_expire_and_activate(db_session: AsyncSessi
     )
 
     # Bulk expire overdue
-    cairo_today = date(2026, 9, 24)
+    cairo_today = date(2026, 9, 29)
+    assert await repo.bulk_expire_overdue(date(2026, 9, 28)) == 0  # last grace day
     expired_count = await repo.bulk_expire_overdue(cairo_today)
     assert expired_count == 1
 

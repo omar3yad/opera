@@ -6,9 +6,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from models.subscriber import Subscriber
 from models.subscription import Subscription, SubscriptionStatus
 from models.parking_card import ParkingCard
+from utils.grace import grace_cutoff
 
 # Tabs on the subscribers page. Evaluated in SQL so pagination and totals are right.
-STATUS_TABS = ("active", "expiring", "expired", "cancelled", "no_subscription")
+STATUS_TABS = ("active", "expiring", "grace", "expired", "cancelled", "no_subscription")
 EXPIRING_DAYS_DEFAULT = 7
 
 
@@ -17,7 +18,8 @@ def status_condition(status: str | None, today: date, expiring_days: int | None 
 
     - active:          has a running subscription (ACTIVE/PENDING, not past its end date)
     - expiring:        ACTIVE ending within N days and not already renewed (no PENDING)
-    - expired:         nothing running; latest subscription expired (or ACTIVE but lapsed)
+    - grace:           ended, not renewed, still let in for the grace days
+    - expired:         nothing running, grace days over; latest subscription expired (or ACTIVE but lapsed)
     - cancelled:       nothing running; latest subscription cancelled
     - no_subscription: never subscribed
     """
@@ -40,8 +42,12 @@ def status_condition(status: str | None, today: date, expiring_days: int | None 
                                 S.end_date >= today, S.end_date <= today + timedelta(days=days))
         renewed = exists().where(mine, S.status == SubscriptionStatus.PENDING)
         return and_(ending, ~renewed)
+    in_grace = and_(~running, exists().where(mine, S.status == SubscriptionStatus.ACTIVE,
+                                             S.end_date >= grace_cutoff(today), S.end_date < today))
+    if key == "grace":
+        return in_grace
     if key == "expired":
-        return and_(~running, latest_status.in_([SubscriptionStatus.EXPIRED, SubscriptionStatus.ACTIVE]))
+        return and_(~running, ~in_grace, latest_status.in_([SubscriptionStatus.EXPIRED, SubscriptionStatus.ACTIVE]))
     if key == "cancelled":
         return and_(~running, latest_status == SubscriptionStatus.CANCELLED)
     if key == "no_subscription":
