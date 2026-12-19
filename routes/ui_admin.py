@@ -30,6 +30,7 @@ from repositories import (
     UserRepository,
 )
 from repositories.manual_collection_repo import ManualCollectionRepository
+from services.manual_collection_service import ManualCollectionService
 from schemas import ReportFilters, ShiftFilters
 from services import (
     AuditService,
@@ -391,6 +392,7 @@ async def admin_shift_detail_page(
             "total_sessions": total_sessions,
             "operator_names": operator_names,
             "manual_collections": manual_collections,
+            "manual_edits": await ManualCollectionService(db).last_edits([m.id for m in manual_collections]),
             "page": page,
             "size": size,
         },

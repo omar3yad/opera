@@ -24,7 +24,8 @@ from repositories.rate_repo import PricingRuleRepository
 from repositories.subscription_plan_repo import SubscriptionPlanRepository
 from repositories.subscriber_repo import SubscriberRepository
 from repositories.subscription_repo import SubscriptionRepository
-from repositories.manual_collection_repo import MAX_NOTE_LENGTH, ManualCollectionRepository
+from repositories.manual_collection_repo import ManualCollectionRepository
+from services.manual_collection_service import ManualCollectionError, parse_entry
 from services.session_service import SessionService
 from services.card_service import CardService
 from services.pricing_service import PricingService
@@ -309,7 +310,6 @@ async def dashboard_page(
     )
 
 
-MANUAL_COLLECTION_MAX_EGP = 50_000
 
 
 def _manual_collection_json(row) -> dict:
@@ -352,22 +352,10 @@ async def add_manual_collection(
     except Exception:
         body = {}
 
-    raw = str(body.get("amount_egp") or "").strip().translate(str.maketrans("٠١٢٣٤٥٦٧٨٩٫", "0123456789."))
     try:
-        amount_egp = float(raw)
-    except ValueError:
-        amount_egp = 0
-    amount_piastres = round(amount_egp * 100)
-    if amount_piastres <= 0:
-        return JSONResponse({"success": False, "error": "اكتب المبلغ المحصّل بالجنيه (أكبر من صفر)."}, status_code=400)
-    if amount_egp > MANUAL_COLLECTION_MAX_EGP:
-        return JSONResponse({"success": False, "error": f"المبلغ كبير جداً (الحد الأقصى {MANUAL_COLLECTION_MAX_EGP:,} ج.م). راجع المبلغ."}, status_code=400)
-
-    note = " ".join(str(body.get("note") or "").split())
-    if len(note) < 3:
-        return JSONResponse({"success": False, "error": "اكتب سبب التحصيل."}, status_code=400)
-    if len(note) > MAX_NOTE_LENGTH:
-        return JSONResponse({"success": False, "error": f"السبب طويل جداً (الحد الأقصى {MAX_NOTE_LENGTH} حرف)."}, status_code=400)
+        amount_piastres, note = parse_entry(body)
+    except ManualCollectionError as e:
+        return JSONResponse({"success": False, "error": e.message}, status_code=e.status_code)
 
     row = await ManualCollectionRepository(db).add(shift.id, current_user.id, amount_piastres, note)
     await AuditService(db).log(

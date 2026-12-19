@@ -55,6 +55,7 @@ from services.exceptions import (
 )
 from repositories.club_report_repo import ClubReportRepository
 from services.dashboard_service import build_overview
+from services.manual_collection_service import ManualCollectionError, ManualCollectionService
 from services.occupancy_service import MAX_GARAGE_CAPACITY, OccupancyService
 from utils.csv_export import (
     generate_club_per_day_csv,
@@ -546,6 +547,21 @@ async def force_close_shift(
         )
 
     return {"data": ShiftSummaryResponse.model_validate(summary).model_dump()}
+
+
+@router.patch("/manual-collections/{collection_id}")
+async def edit_manual_collection(
+    collection_id: int,
+    body: dict,
+    current_user: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """The admin corrects a worker's manual collection (amount, reason)."""
+    try:
+        row = await ManualCollectionService(db).admin_edit(collection_id, current_user.id, body)
+    except ManualCollectionError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.message)
+    return {"data": {"id": row.id, "amount_piastres": row.amount_piastres, "note": row.note}}
 
 
 # ---------------------------------------------------------------------------

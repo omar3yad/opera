@@ -156,6 +156,7 @@
           <th class="px-4 py-2">المبلغ</th>
           <th class="px-4 py-2">السبب</th>
           <th class="px-4 py-2">الحالة</th>
+          <th class="px-4 py-2"></th>
         </tr>
       </thead>
       <tbody class="divide-y divide-gray-700/50">
@@ -167,6 +168,11 @@
           <td class="px-4 py-2 text-xs whitespace-nowrap">
             {% if m.cancelled_at %}<span class="text-red-400 font-semibold">ألغاه العامل {{ m.cancelled_at | cairo_time }}</span>
             {% else %}<span class="text-emerald-400 font-semibold">محسوب</span>{% endif %}
+            {% set ed = manual_edits.get(m.id) %}
+            {% if ed %}<div class="text-gray-400 mt-0.5 whitespace-normal">عدّله {{ ed.by }} {{ ed.at | cairo_datetime }} (كان {{ ed.amount_piastres | format_egp }} ج.م{% if ed.note != m.note %}، {{ ed.note }}{% endif %})</div>{% endif %}
+          </td>
+          <td class="px-4 py-2 text-left">
+            {% if not m.cancelled_at %}<button type="button" class="mc-edit bg-gray-700 hover:bg-gray-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg" data-id="{{ m.id }}" data-amount="{{ '%g' | format(m.amount_piastres / 100) }}" data-note="{{ m.note }}">تعديل</button>{% endif %}
           </td>
         </tr>
         {% endfor %}
@@ -246,6 +252,28 @@
   </div>
 </div>
 
+{% if manual_collections %}
+<dialog id="mc-edit-modal" class="bg-gray-900 border border-gray-700 text-white rounded-2xl p-6 max-w-md w-full backdrop:bg-black/70 shadow-2xl">
+  <form id="mc-edit-form" class="space-y-4">
+    <h3 class="text-lg font-bold">تعديل التحصيل اليدوي</h3>
+    <div id="mc-edit-error" class="hidden bg-red-950/80 border border-red-500 text-red-200 text-xs p-3 rounded-lg" role="alert"></div>
+    <div>
+      <label for="mc-edit-amount" class="block text-xs font-medium text-gray-300 mb-1">المبلغ (ج.م)</label>
+      <input id="mc-edit-amount" type="text" inputmode="decimal" autocomplete="off" required class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+    </div>
+    <div>
+      <label for="mc-edit-note" class="block text-xs font-medium text-gray-300 mb-1">السبب</label>
+      <textarea id="mc-edit-note" rows="2" maxlength="300" required class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500"></textarea>
+    </div>
+    <p class="text-xs text-gray-400">يتغير إجمالي الوردية بالمبلغ الجديد، ويظهر المبلغ القديم واسمك بجانب التحصيل.</p>
+    <div class="flex items-center justify-end gap-3">
+      <button type="button" id="mc-edit-cancel" class="bg-gray-800 hover:bg-gray-700 text-gray-300 px-4 py-2 rounded-lg text-sm">رجوع</button>
+      <button type="submit" id="mc-edit-save" class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-5 py-2 rounded-lg text-sm">حفظ التعديل</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+
 <!-- Force Close HTML5 Dialog Modal -->
 {% if shift.ended_at is none %}
 <dialog id="force-close-modal" class="bg-gray-900 border border-gray-700 text-white rounded-2xl p-6 max-w-md w-full backdrop:bg-black/70 shadow-2xl">
@@ -283,6 +311,48 @@
 {% endblock %}
 
 {% block scripts %}
+{% if manual_collections %}
+<script>
+(function () {
+  const modal = document.getElementById('mc-edit-modal');
+  const amount = document.getElementById('mc-edit-amount');
+  const note = document.getElementById('mc-edit-note');
+  const err = document.getElementById('mc-edit-error');
+  const save = document.getElementById('mc-edit-save');
+  let id = null;
+  document.querySelectorAll('.mc-edit').forEach((btn) => btn.addEventListener('click', () => {
+    id = btn.dataset.id;
+    amount.value = btn.dataset.amount;
+    note.value = btn.dataset.note;
+    err.classList.add('hidden');
+    modal.showModal();
+    amount.select();
+  }));
+  document.getElementById('mc-edit-cancel').addEventListener('click', () => modal.close());
+  document.getElementById('mc-edit-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    save.disabled = true;
+    err.classList.add('hidden');
+    try {
+      const res = await fetch('/api/v1/admin/manual-collections/' + id, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount_egp: amount.value, note: note.value })
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(typeof data.detail === 'string' ? data.detail : 'تعذر حفظ التعديل');
+      }
+      window.location.reload();
+    } catch (ex) {
+      err.textContent = ex.message;
+      err.classList.remove('hidden');
+      save.disabled = false;
+    }
+  });
+})();
+</script>
+{% endif %}
 {% if shift.ended_at is none %}
 <script>
   const dialog = document.getElementById('force-close-modal');
