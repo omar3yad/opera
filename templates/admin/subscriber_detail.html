@@ -1,13 +1,64 @@
 {% extends "admin/base_admin.html" %}
 {% set is_clerk = user is defined and user and user.role.value == 'subscriptions' %}
 
+{# A value that is edited in place: click it, change it, Enter saves. #}
+{% macro editable(allowed, target, name, label, type, value, shown, cls) %}
+{% if allowed %}<div class="ie {{ cls }}" role="button" tabindex="0" title="اضغط للتعديل" aria-label="تعديل {{ label }}: {{ shown }}"
+    data-target="{{ target }}" data-name="{{ name }}" data-type="{{ type }}" data-value="{{ value }}"><span class="ie-v">{{ shown }}</span><svg class="ie-pen" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z"/></svg></div>
+{% else %}<div class="mt-0.5 ie-v {{ cls }}">{{ shown }}</div>{% endif %}
+{% endmacro %}
+
+{% macro sub_tiles(s, card) %}
+{% set money_ok = can_edit_sub and not settled %}
+{% set code = card.card_code if card else '' %}
+<div class="ie-tiles">
+    <div class="ie-tile"><span>إجمالي المبلغ المدفوع (ج.م)</span>
+        {{ editable(money_ok, 'subscription', 'amount_paid_egp', 'المبلغ المدفوع', 'number', ('%.2f' | format(s.amount_paid_piastres / 100)).removesuffix('.00'), s.amount_paid_piastres | format_egp, 'font-mono font-bold text-emerald-400 text-base') }}</div>
+    <div class="ie-tile"><span>رقم الكارت</span>
+        {{ editable(can_edit_sub, 'subscription', 'card_code', 'رقم الكارت', 'text', code, code or '—', 'font-mono font-bold text-indigo-400 text-base') }}</div>
+    <div class="ie-tile"><span>مستلم المبلغ</span>
+        {{ editable(money_ok, 'subscription', 'collected_by', 'مستلم المبلغ', 'select', s.collected_by or '', (collector.full_name or collector.username) if collector else 'غير محدد', 'font-bold text-white') }}</div>
+    <div class="ie-tile"><span>تاريخ البداية</span>
+        {{ editable(can_edit_sub, 'subscription', 'start_date', 'تاريخ البداية', 'date', s.start_date.isoformat(), s.start_date | cairo_date, 'font-mono font-bold text-white text-base') }}</div>
+    <div class="ie-tile"><span>تاريخ الانتهاء</span>
+        {{ editable(can_edit_sub, 'subscription', 'end_date', 'تاريخ الانتهاء', 'date', s.end_date.isoformat(), s.end_date | cairo_date, 'font-mono font-bold text-white text-base') }}</div>
+    <div class="ie-tile"><span>الأيام المتبقية</span>
+        {% set left = s.end_date | days_remaining %}
+        <div class="font-bold text-base mt-0.5 {% if left <= 0 %}text-red-400{% elif left <= 7 %}text-amber-400{% else %}text-green-400{% endif %}">{{ left }} يوم</div></div>
+    <div class="ie-tile ie-wide"><span>ملاحظات الاشتراك</span>
+        {{ editable(can_edit_sub, 'subscription', 'notes', 'ملاحظات الاشتراك', 'textarea', s.notes or '', s.notes or '—', 'text-sm text-gray-300') }}</div>
+</div>
+{% if can_edit_sub and settled %}<p class="text-xs text-amber-400 mb-4">تمت تسوية مبلغ هذا الاشتراك، ولا يمكن تعديل المبلغ أو مستلمه إلا بعد إلغاء التسوية.</p>{% endif %}
+{% endmacro %}
+
 {% block admin_content %}
+<style>
+  .ie { display: flex; align-items: flex-start; gap: 8px; margin: 2px -8px 0; padding: 3px 8px; border: 1px dashed transparent; border-radius: 8px; cursor: pointer; transition: background .15s, border-color .15s; }
+  .ie:hover, .ie:focus-visible { background: rgba(99, 102, 241, .12); border-color: #4f46e5; outline: none; }
+  .ie-v { white-space: pre-line; overflow-wrap: anywhere; max-height: 7.5em; overflow-y: auto; }
+  .ie-pen { width: 14px; height: 14px; flex-shrink: 0; margin: 5px auto 0 0; color: #818cf8; opacity: .55; }
+  .ie:hover .ie-pen { opacity: 1; }
+  .ie-box { margin-top: 4px; }
+  .ie-in { width: 100%; background: #030712; border: 1px solid #6366f1; border-radius: 10px; padding: 7px 10px; color: #fff; font-size: 14.5px; color-scheme: dark; }
+  .ie-in:focus { outline: none; box-shadow: 0 0 0 3px rgba(99, 102, 241, .25); }
+  .ie-acts { display: flex; gap: 6px; margin-top: 6px; }
+  .ie-acts button { border-radius: 8px; padding: 4px 14px; font-size: 12px; font-weight: 700; cursor: pointer; border: 1px solid #334155; color: #cbd5e1; background: transparent; }
+  .ie-acts .ie-save { background: #059669; border-color: #059669; color: #fff; }
+  .ie-acts button[disabled] { opacity: .5; }
+  .ie-err { color: #fca5a5; font-size: 12px; font-weight: 700; margin-top: 5px; }
+  .ie-err:empty { display: none; }
+  .ie-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .ie-tile { background: rgba(31, 41, 55, .4); border: 1px solid #1f2937; border-radius: 12px; padding: 10px 12px; min-width: 0; }
+  .ie-tile > span { display: block; font-size: 12px; color: #9ca3af; }
+  .ie-wide { grid-column: 1 / -1; }
+  @media (max-width: 640px) { .ie-tiles { grid-template-columns: 1fr 1fr; } }
+</style>
 <div class="space-y-6">
     {% set _created = request.query_params.get('created') if request else None %}
     {% if _created %}
     <div role="status" style="background:#052e16;border:1px solid #15803d;color:#bbf7d0;border-radius:12px;padding:12px 16px;font-weight:700;font-size:14px;display:flex;align-items:center;gap:10px">
         <span style="font-size:18px">✓</span>
-        <span>{% if _created == '1' %}تم تسجيل الاشتراك وتفعيل الكارت بنجاح.{% elif _created == 'renewed' %}تم تجديد الاشتراك بنجاح.{% elif _created == 'updated' %}تم حفظ تعديلات الاشتراك.{% else %}تم حفظ العميل. يمكنك إنشاء اشتراك له في أي وقت من زر «اشتراك جديد».{% endif %}</span>
+        <span>{% if _created == '1' %}تم تسجيل الاشتراك{% if active_subscription %} وتفعيل الكارت{% endif %} بنجاح.{% elif _created == 'renewed' %}تم تجديد الاشتراك بنجاح.{% elif _created == 'updated' %}تم حفظ تعديلات الاشتراك.{% else %}تم حفظ العميل. يمكنك إنشاء اشتراك له في أي وقت من زر «اشتراك جديد».{% endif %}</span>
         {% set _inv = request.query_params.get('sub') or (history[0].subscription.id if history and _created in ('1', 'renewed') else None) %}
         {% if _inv and _created in ('1', 'renewed') %}
         <a href="/ui/admin/subscriptions/{{ _inv }}/invoice?print=1" target="_blank" rel="noopener"
@@ -100,124 +151,21 @@
                         </svg>
                         <span>بيانات المشترك</span>
                     </h2>
-                    {% if not is_clerk %}<button type="button" onclick="toggleEditSubscriber(true)"
-                        class="text-xs text-indigo-400 hover:text-indigo-300 font-semibold flex items-center gap-1 bg-indigo-950/40 border border-indigo-800/50 px-2.5 py-1 rounded-lg transition cursor-pointer hover:bg-indigo-900/40 border-gray-700">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10">
-                            </path>
-                        </svg>
-                        <span>تعديل</span>
-                    </button>{% endif %}
+                    {% if can_edit %}<span class="text-xs text-gray-500">اضغط على أي قيمة لتعديلها</span>{% endif %}
                 </div>
-                <dl class="space-y-3 text-sm">
+                <div class="space-y-3 text-sm">
+                    {% for name, label, type, value, cls in [
+                        ('full_name', 'الاسم الكامل', 'text', subscriber.full_name, 'font-bold text-white text-base'),
+                        ('plate_number', 'رقم اللوحة', 'text', subscriber.plate_number, 'font-bold text-indigo-400 text-base'),
+                        ('phone_number', 'رقم الهاتف', 'tel', subscriber.phone_number, 'font-medium text-gray-300'),
+                        ('company_name', 'الشركة', 'text', subscriber.company_name, 'font-medium text-gray-300'),
+                        ('notes', 'ملاحظات', 'textarea', subscriber.notes, 'text-gray-300')] %}
                     <div>
-                        <dt class="text-gray-400">الاسم الكامل</dt>
-                        <dd id="display_full_name" class="font-bold text-white text-base mt-0.5">{{ subscriber.full_name
-                            }}</dd>
+                        <span class="text-gray-400 block">{{ label }}</span>
+                        {{ editable(can_edit, 'subscriber', name, label, type, value or '', value or '—', cls) }}
                     </div>
-                    <div>
-                        <dt class="text-gray-400">رقم اللوحة</dt>
-                        <dd id="display_plate_number" class="font-bold text-indigo-400 text-base mt-0.5" dir="rtl">{{
-                            subscriber.plate_number or "—" }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-gray-400">رقم الهاتف</dt>
-                        <dd id="display_phone_number" class="font-medium text-gray-300 mt-0.5">{{
-                            subscriber.phone_number or "—" }}</dd>
-                    </div>
-                    {% if subscriber.company_name %}
-                    <div>
-                        <dt class="text-gray-400">الشركة</dt>
-                        <dd class="font-medium text-gray-300 mt-0.5">{{ subscriber.company_name }}</dd>
-                    </div>
-                    {% endif %}
-                    <div>
-                        <dt class="text-gray-400">ملاحظات</dt>
-                        <dd id="display_notes" class="text-gray-300 mt-0.5">{{ subscriber.notes or "—" }}</dd>
-                    </div>
-                </dl>
-            </div>
-
-            <!-- Edit Mode (Inline Form directly in Section) -->
-            <div id="subscriberEditMode" class="hidden">
-                <div class="flex items-center justify-between mb-4 border-b border-gray-800 pb-3">
-                    <h2 class="text-base font-bold text-indigo-400 flex items-center gap-2">
-                        <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2"
-                            viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10">
-                            </path>
-                        </svg>
-                        <span>تعديل بيانات المشترك</span>
-                    </h2>
-                    <button type="button" onclick="toggleEditSubscriber(false)"
-                        class="text-xs text-gray-400 hover:text-white flex items-center gap-1 bg-gray-800 hover:bg-gray-700 border border-gray-700 px-2.5 py-1 rounded-lg transition cursor-pointer">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
-                        </svg>
-                        <span>إلغاء</span>
-                    </button>
+                    {% endfor %}
                 </div>
-
-                <form id="editSubscriberInlineForm" onsubmit="handleEditSubscriberSubmit(event)" class="space-y-3.5">
-                    <div id="editSubscriberInlineError"
-                        class="hidden bg-red-950/40 border border-red-800/60 text-red-300 text-xs p-2.5 rounded-xl">
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-gray-400 mb-1">الاسم الكامل <span
-                                class="text-red-400">*</span></label>
-                        <input type="text" id="inline_edit_full_name" name="full_name"
-                            value="{{ subscriber.full_name }}" required
-                            class="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500">
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-gray-400 mb-1">رقم اللوحة <span
-                                class="text-red-400">*</span></label>
-                        <input type="text" id="inline_edit_plate_number" name="plate_number"
-                            value="{{ subscriber.plate_number }}" required dir="rtl"
-                            class="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white font-mono placeholder-gray-500 focus:outline-none focus:border-indigo-500">
-                        <p class="text-[11px] text-gray-500 mt-1">مثال: س ق ص 6365 أو أ ب ج 1234</p>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-gray-400 mb-1">رقم الهاتف</label>
-                        <input type="tel" id="inline_edit_phone_number" name="phone_number"
-                            value="{{ subscriber.phone_number or '' }}"
-                            class="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white font-mono placeholder-gray-500 focus:outline-none focus:border-indigo-500"
-                            placeholder="01xxxxxxxxx">
-                    </div>
-
-                    <div>
-                        <label for="inline_edit_company_name" class="block text-xs font-semibold text-gray-400 mb-1">الشركة</label>
-                        <input type="text" id="inline_edit_company_name" name="company_name" maxlength="150"
-                            value="{{ subscriber.company_name or '' }}"
-                            class="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500">
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-gray-400 mb-1">ملاحظات</label>
-                        <textarea id="inline_edit_notes" name="notes" rows="2"
-                            class="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500"
-                            placeholder="أي ملاحظات إضافية...">{{ subscriber.notes or '' }}</textarea>
-                    </div>
-
-                    <div class="flex items-center gap-2 pt-2 border-t border-gray-800">
-                        <button type="submit" id="btnSaveInlineSubscriber"
-                            class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2 px-3 rounded-xl text-xs transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"></path>
-                            </svg>
-                            <span>حفظ التعديلات</span>
-                        </button>
-                        <button type="button" onclick="toggleEditSubscriber(false)"
-                            class="bg-gray-800 hover:bg-gray-700 text-gray-300 font-semibold py-2 px-3 rounded-xl text-xs transition cursor-pointer">
-                            إلغاء
-                        </button>
-                    </div>
-                </form>
             </div>
         </div>
 
@@ -242,7 +190,7 @@
                     </span>
                     {% elif active_subscription and active_subscription.status.value == 'PENDING' %}
                     <span
-                        class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold {{ 'PENDING' | subscription_status_class }}">
+                        class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold" style="background:rgba(14,165,233,.15);color:#7dd3fc;border:1px solid rgba(14,165,233,.35)">
                         لم يبدأ بعد
                     </span>
                     {% elif active_subscription %}
@@ -264,37 +212,11 @@
                 </h2>
 
                 {% if active_subscription %}
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
-                    <div class="bg-gray-800/40 p-3 rounded-xl border border-gray-800">
-                        <span class="text-xs text-gray-400 block">الباقة</span>
-                        <span class="font-bold text-white text-base mt-1 block">{{ active_plan.label if active_plan else
-                            "اشتراك" }}</span>
-                    </div>
-                    <div class="bg-gray-800/40 p-3 rounded-xl border border-gray-800">
-                        <span class="text-xs text-gray-400 block">رقم الكارت</span>
-                        <span class="font-mono font-bold text-indigo-400 text-base mt-1 block">{{ active_card.card_code
-                            if active_card else (active_subscription.card_id or "—") }}</span>
-                    </div>
-                    <div class="bg-gray-800/40 p-3 rounded-xl border border-gray-800">
-                        <span class="text-xs text-gray-400 block">تاريخ الانتهاء</span>
-                        <span class="font-mono font-bold text-white text-base mt-1 block">{{
-                            active_subscription.end_date | cairo_date }}</span>
-                    </div>
-                    <div class="bg-gray-800/40 p-3 rounded-xl border border-gray-800">
-                        <span class="text-xs text-gray-400 block">الأيام المتبقية</span>
-                        <span
-                            class="font-bold text-base mt-1 block {% if (active_subscription.end_date | days_remaining) <= 0 %}text-red-400{% elif (active_subscription.end_date | days_remaining) <= 7 %}text-amber-400{% else %}text-green-400{% endif %}">
-                            {{ active_subscription.end_date | days_remaining }} يوم
-                        </span>
-                    </div>
-                </div>
+                {{ sub_tiles(active_subscription, active_card) }}
 
                 <div class="flex items-center justify-between text-xs text-gray-400 border-t border-gray-800/60 pt-4">
-                    <div>بدأ في: <span class="font-mono text-gray-300">{{ active_subscription.start_date | cairo_date
-                            }}</span></div>
+                    <div></div>
                     <div class="flex items-center gap-2">
-                        {% if not is_clerk and active_subscription.status.value != 'CANCELLED' %}<a href="/ui/admin/subscriptions/{{ active_subscription.id }}/edit"
-                            class="bg-indigo-950/40 hover:bg-indigo-900/40 text-indigo-400 border border-indigo-800/50 font-semibold px-3.5 py-1.5 rounded-lg transition cursor-pointer">✎ <span>تعديل الاشتراك</span></a>{% endif %}
                         {% if not is_clerk %}<button type="button" data-id="{{ active_subscription.id }}"
                             data-card="{{ active_card.card_code if active_card else (active_subscription.card_id or '') }}"
                             onclick="openCancelSubscriptionModal(this)"
@@ -333,38 +255,13 @@
                         </span>
                     </div>
 
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                        <div class="bg-gray-800/40 p-3 rounded-xl border border-gray-800">
-                            <span class="text-xs text-gray-400 block">الباقة السابقة</span>
-                            <span class="font-bold text-white text-base mt-1 block">{{ latest_plan.label if latest_plan
-                                else "اشتراك" }}</span>
-                        </div>
-                        <div class="bg-gray-800/40 p-3 rounded-xl border border-gray-800">
-                            <span class="text-xs text-gray-400 block">كود كارت العميل</span>
-                            <span class="font-mono font-bold text-indigo-400 text-base mt-1 block">{{
-                                latest_card.card_code if latest_card else (latest_subscription.card_id or "—") }}</span>
-                        </div>
-                        <div class="bg-gray-800/40 p-3 rounded-xl border border-gray-800">
-                            <span class="text-xs text-gray-400 block">انتهى في</span>
-                            <span class="font-mono font-bold text-red-400 text-base mt-1 block">{{
-                                latest_subscription.end_date | cairo_date }}</span>
-                        </div>
-                        <div class="bg-gray-800/40 p-3 rounded-xl border border-gray-800">
-                            <span class="text-xs text-gray-400 block">المبلغ السابق</span>
-                            <span class="font-mono font-bold text-emerald-400 text-base mt-1 block">
-                                <span>{{ latest_subscription.amount_paid_piastres | format_egp }}</span> <span
-                                    class="text-xs font-normal text-gray-400 mr-1">ج.م</span>
-                            </span>
-                        </div>
-                    </div>
+                    {{ sub_tiles(latest_subscription, latest_card) }}
 
                     <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-800/60 pt-4">
                         <div class="text-xs text-gray-400">
-                            اضغط تجديد للاستمرار بنفس الكارت والباقة، أو اختر "كارت جديد" إذا تم تغيير الكارت
+                            اضغط تجديد للاستمرار بنفس الكارت، أو اختر "كارت جديد" إذا تم تغيير الكارت
                         </div>
                         <div class="flex items-center gap-2">
-                            {% if not is_clerk and latest_subscription.status.value != 'CANCELLED' %}<a href="/ui/admin/subscriptions/{{ latest_subscription.id }}/edit"
-                            class="bg-indigo-950/40 hover:bg-indigo-900/40 text-indigo-400 border border-indigo-800/50 font-semibold px-3.5 py-1.5 rounded-lg transition cursor-pointer text-xs">✎ <span>تعديل الاشتراك</span></a>{% endif %}
                             {% if latest_subscription.status.value != 'CANCELLED' %}
                             {% if not is_clerk %}<button type="button" data-id="{{ latest_subscription.id }}"
                                 data-card="{{ latest_card.card_code if latest_card else (latest_subscription.card_id or '') }}"
@@ -532,7 +429,7 @@
                             <a href="/ui/admin/subscriptions/{{ item.subscription.id }}/invoice" target="_blank" rel="noopener"
                                 class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg transition hover:opacity-80" style="background:rgba(20,184,166,.15);color:#5eead4;border:1px solid rgba(20,184,166,.35)">🖨 <span>إيصال</span></a>
                             {% if not is_clerk and item.subscription.status.value != 'CANCELLED' %}<a href="/ui/admin/subscriptions/{{ item.subscription.id }}/edit"
-                            class="text-xs text-indigo-400 bg-indigo-950/40 border border-indigo-800/50 font-semibold px-2.5 py-1 rounded-lg transition cursor-pointer">✎ <span>تعديل</span></a>{% endif %}
+                            class="text-xs text-indigo-400 bg-indigo-950/40 border border-indigo-800/50 font-semibold px-2.5 py-1 rounded-lg transition cursor-pointer"><span>تعديل</span></a>{% endif %}
                         </td>
                     </tr>
                     {% else %}
@@ -619,83 +516,117 @@
 <script>
     const SUBSCRIBER_ID = {{ subscriber.id }};
 
-    function toggleEditSubscriber(show) {
-        const viewDiv = document.getElementById('subscriberViewMode');
-        const editDiv = document.getElementById('subscriberEditMode');
-        const errDiv = document.getElementById('editSubscriberInlineError');
-        if (errDiv) {
-            errDiv.classList.add('hidden');
-            errDiv.textContent = '';
-        }
+    // ---- Values edited in place. Several can be open; saving sends all the open ones together,
+    // so the two dates of a subscription can be changed in one go.
+    const IE_URL = {
+        subscriber: `/api/v1/subscriptions/subscribers/${SUBSCRIBER_ID}`,
+        subscription: '/api/v1/subscriptions/{{ (active_subscription or latest_subscription).id if (active_subscription or latest_subscription) else 0 }}'
+    };
+    const IE_COLLECTORS = {{ collectors | tojson }};
+    const IE_FIELD = { card: 'card_code', period: 'end_date', amount: 'amount_paid_egp', collector: 'collected_by' };
+    const ieOpen = new Set();
 
-        if (show) {
-            viewDiv.classList.add('hidden');
-            editDiv.classList.remove('hidden');
-            const container = document.getElementById('subscriberCardContainer');
-            if (container) {
-                container.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }
-            const nameInput = document.getElementById('inline_edit_full_name');
-            if (nameInput) {
-                setTimeout(() => nameInput.focus(), 150);
-            }
+    function ieStart(el) {
+        const type = el.dataset.type;
+        const input = document.createElement(type === 'textarea' || type === 'select' ? type : 'input');
+        input.className = 'ie-in';
+        input.setAttribute('aria-label', el.getAttribute('aria-label'));
+        if (type === 'select') {
+            if (!el.dataset.value) input.add(new Option('غير محدد', ''));
+            IE_COLLECTORS.forEach((c) => input.add(new Option(c.name, c.id)));
+        } else if (type === 'textarea') {
+            input.rows = 4; input.maxLength = 1000;
         } else {
-            editDiv.classList.add('hidden');
-            viewDiv.classList.remove('hidden');
+            input.type = type;
+            if (type === 'number') { input.min = '0'; input.max = '1000000'; input.step = '0.01'; }
+            if (type === 'text' || type === 'tel') input.maxLength = { full_name: 120, company_name: 150, phone_number: 20, plate_number: 30 }[el.dataset.name] || 50;
         }
+        input.value = el.dataset.value;
+        const box = document.createElement('div');
+        box.className = 'ie-box';
+        box.innerHTML = '<div class="ie-err" role="alert"></div><div class="ie-acts"><button type="button" class="ie-save">حفظ</button><button type="button" class="ie-cancel">إلغاء</button></div>';
+        box.prepend(input);
+        const ed = { el, input, box, err: box.querySelector('.ie-err'), initial: input.value };
+        ieOpen.add(ed);
+        el.style.display = 'none';
+        el.after(box);
+        box.querySelector('.ie-save').addEventListener('click', ieSave);
+        box.querySelector('.ie-cancel').addEventListener('click', () => ieClose(ed));
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') ieClose(ed);
+            if (e.key === 'Enter' && (type !== 'textarea' || e.ctrlKey)) { e.preventDefault(); ieSave(); }
+        });
+        input.focus();
+        if (input.select && type !== 'textarea') input.select();
     }
 
-    async function handleEditSubscriberSubmit(e) {
-        e.preventDefault();
-        const btn = document.getElementById('btnSaveInlineSubscriber');
-        const errDiv = document.getElementById('editSubscriberInlineError');
-        errDiv.classList.add('hidden');
-        errDiv.textContent = '';
+    function ieClose(ed) {
+        ieOpen.delete(ed);
+        ed.box.remove();
+        ed.el.style.display = '';
+        ed.el.focus();
+    }
 
-        const fullName = document.getElementById('inline_edit_full_name').value.trim();
-        const plateNumber = document.getElementById('inline_edit_plate_number').value.trim();
-        const phoneNumber = document.getElementById('inline_edit_phone_number').value.trim();
-        const notes = document.getElementById('inline_edit_notes').value.trim();
-
-        if (!fullName || !plateNumber) {
-            errDiv.textContent = 'يرجى إدخال الاسم الكامل ورقم اللوحة';
-            errDiv.classList.remove('hidden');
+    let ieBusy = false;
+    async function ieSave() {
+        if (ieBusy) return;
+        const groups = {};
+        let bad = false;
+        ieOpen.forEach((ed) => {
+            const { name, target } = ed.el.dataset;
+            const value = ed.input.value.trim();
+            ed.err.textContent = '';
+            if (ed.input.value === ed.initial) return;
+            if (!value && !['notes', 'phone_number', 'company_name'].includes(name)) { ed.err.textContent = 'هذه القيمة مطلوبة'; bad = true; return; }
+            if (!ed.input.checkValidity()) { ed.err.textContent = 'القيمة غير صحيحة'; bad = true; return; }
+            const g = groups[target] = groups[target] || { body: {}, eds: [] };
+            g.body[name] = ['amount_paid_egp', 'collected_by'].includes(name) ? Number(value) : value;
+            g.eds.push(ed);
+        });
+        if (bad) return;
+        if (!Object.keys(groups).length) { [...ieOpen].forEach(ieClose); return; }
+        ieBusy = true;
+        document.querySelectorAll('.ie-acts button').forEach((b) => { b.disabled = true; });
+        for (const target of Object.keys(groups)) {
+            const { body, eds } = groups[target];
+            let data = {};
+            try {
+                const res = await fetch(IE_URL[target], {
+                    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+                });
+                if (res.ok) { eds.forEach((ed) => { ed.initial = ed.input.value; }); continue; }
+                data = await res.json().catch(() => ({}));
+            } catch (err) {
+                data = { detail: 'تعذر الاتصال بالخادم، ولم يُحفظ التعديل' };
+            }
+            bad = true;
+            const ed = eds.find((x) => x.el.dataset.name === IE_FIELD[data.field]) || eds[0];
+            ed.err.textContent = typeof data.detail === 'string' ? data.detail : 'القيمة غير صحيحة';
+        }
+        if (!bad) {
+            // Reload: the status, the days left and the history follow the new values.
+            sessionStorage.setItem('ie-saved', '1');
+            if (window.location.search) window.location.replace(window.location.pathname); else window.location.reload();
             return;
         }
+        ieBusy = false;
+        document.querySelectorAll('.ie-acts button').forEach((b) => { b.disabled = false; });
+    }
 
-        btn.disabled = true;
-        btn.classList.add('opacity-50');
-
-        try {
-            const res = await fetch(`/api/v1/subscriptions/subscribers/${SUBSCRIBER_ID}`, {
-                method: 'PATCH',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    full_name: fullName,
-                    plate_number: plateNumber,
-                    phone_number: phoneNumber || '',
-                    company_name: document.getElementById('inline_edit_company_name').value.trim(),
-                    notes: notes || ''
-                })
-            });
-
-            if (res.ok) {
-                window.location.reload();
-            } else {
-                const data = await res.json().catch(() => ({}));
-                errDiv.textContent = data.detail || 'حدث خطأ أثناء تعديل بيانات المشترك';
-                errDiv.classList.remove('hidden');
-                btn.disabled = false;
-                btn.classList.remove('opacity-50');
-            }
-        } catch (err) {
-            errDiv.textContent = 'حدث خطأ في الاتصال بالسيرفر';
-            errDiv.classList.remove('hidden');
-            btn.disabled = false;
-            btn.classList.remove('opacity-50');
-        }
+    document.querySelectorAll('.ie').forEach((el) => {
+        el.addEventListener('click', () => ieStart(el));
+        el.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ieStart(el); }
+        });
+    });
+    if (sessionStorage.getItem('ie-saved')) {
+        sessionStorage.removeItem('ie-saved');
+        const toast = document.createElement('div');
+        toast.setAttribute('role', 'status');
+        toast.textContent = '✓ تم حفظ التعديل';
+        toast.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#059669;color:#fff;font-weight:800;font-size:14px;padding:10px 22px;border-radius:12px;z-index:9999';
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 2500);
     }
 
     function openCancelSubscriptionModal(btn) {

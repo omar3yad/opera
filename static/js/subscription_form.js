@@ -11,6 +11,7 @@
   var SUBSCRIPTION_ID = root.getAttribute("data-subscription-id");
   // First day of the new period: today, or the day after a still-running subscription ends.
   var BASE_START = parseISO(root.getAttribute("data-renew-start")) || TODAY;
+  var OLD_END = parseISO(root.getAttribute("data-old-end"));  // renew: last day of the renewed period
   var CURRENT_CARD = root.getAttribute("data-current-card") || "";
   var CARD_PROBLEM = root.getAttribute("data-card-problem") === "1";
   var SETTLED = root.getAttribute("data-settled") === "1";  // edit: the money is locked
@@ -102,6 +103,25 @@
     return n === 1 ? "يوم واحد" : n === 2 ? "يومان" : n <= 10 ? n + " أيام" : n + " يوماً";
   }
 
+  // Same rule as period_months() in utils/subscription_price.py.
+  function periodMonths(s, e) {
+    var n = iso(e) === iso(endOfMonth(e))
+      ? (e.getUTCFullYear() - s.getUTCFullYear()) * 12 + e.getUTCMonth() - s.getUTCMonth() + 1
+      : Math.round(daysBetween(s, e) / 30);
+    return Math.max(1, Math.min(MAX_MONTHS, n));
+  }
+  // Both dates typed by hand: the number of months (and so the total) follows them.
+  function onDates() {
+    var s = parseISO($("f-start").value), e = parseISO($("f-end").value);
+    if (endManual && s && e && e >= s) $("f-months").value = periodMonths(s, e);
+    updateEnd();
+  }
+  // What is paid: the monthly price times the months. The edit page has the total itself.
+  function total() {
+    var v = $("f-amount").value === "" ? NaN : parseFloat($("f-amount").value);
+    return MODE === "edit" ? v : Math.round(v * months() * 100) / 100;
+  }
+
   function autoEnd() {
     var s = parseISO($("f-start").value), n = months();
     return (s && n) ? endOfMonth(s, n - 1) : null;
@@ -133,6 +153,10 @@
         hint.appendChild(add);
       }
     }
+    if (per.ok && per.end < TODAY) {
+      hint.className = "sf-msg warn";
+      hint.textContent = "هذه فترة سابقة انتهت في " + human(per.end) + ".";
+    }
     refresh();
   }
 
@@ -148,8 +172,8 @@
     if (!s) return { ok: false, msg: "حدد تاريخ البداية" };
     if (!e) return { ok: false, msg: "حدد تاريخ النهاية" };
     if (e < s) return { ok: false, msg: "يجب أن يكون تاريخ النهاية بعد البداية" };
-    if (MODE === "renew" && s < BASE_START && s.getTime() !== TODAY.getTime()) {
-      return { ok: false, msg: "يبدأ التجديد من اليوم أو بعد نهاية الاشتراك الحالي (" + shortHuman(BASE_START) + ")" };
+    if (MODE === "renew" && OLD_END && s <= OLD_END && s.getTime() !== TODAY.getTime()) {
+      return { ok: false, msg: "يبدأ التجديد من اليوم أو بعد نهاية الاشتراك الحالي (" + human(OLD_END) + ")" };
     }
     var days = daysBetween(s, e);
     // A saved longer period (old system) can still be edited.
@@ -208,7 +232,7 @@
   function checks() {
     var list = [];
     var per = period();
-    var amount = $("f-amount").value === "" ? NaN : parseFloat($("f-amount").value);
+    var amount = total();
     var phone = val("f-phone");
     if (MODE === "new") {
       list.push({ ok: val("f-name").length > 0, text: "اسم العميل" });
@@ -216,7 +240,7 @@
       if (phone) list.push({ ok: /^[0-9+\-\s]{6,20}$/.test(phone), text: "رقم هاتف صحيح" });
     }
     list.push({ ok: state.card.ok, text: state.card.checking ? "جارٍ التحقق من الكارت…" : (state.card.same ? "نفس الكارت" : "كارت متاح") });
-    list.push({ ok: !isNaN(amount) && amount >= 0 && amount <= 1000000, text: "المبلغ المدفوع" });
+    list.push({ ok: !isNaN(amount) && amount >= 0 && amount <= 1000000, text: MODE === "edit" ? "المبلغ المدفوع" : "سعر الشهر" });
     list.push({ ok: per.ok, text: per.ok ? "المدة" : per.msg });
     if (MODE !== "edit") list.push({ ok: !!val("f-collector"), text: "العامل المستلم" });
     return list;
@@ -230,8 +254,7 @@
 
   function refresh() {
     var per = period();
-    var amountRaw = $("f-amount").value;
-    var amount = amountRaw === "" ? NaN : parseFloat(amountRaw);
+    var amount = total();
 
     if (MODE === "new") {
       setSum("s-name", val("f-name"));
@@ -251,7 +274,10 @@
 
     if (!isNaN(amount) && amount === 0) {
       setMsg("m-amount", "warn", "المبلغ صفر: سيُسجل الاشتراك مجاناً.");
+    } else if (MODE !== "edit" && amount > 0 && months() > 1) {
+      setMsg("m-amount", "ok", "الإجمالي: " + money(parseFloat($("f-amount").value)) + " × " + months() + " = " + money(amount));
     } else setMsg("m-amount", "", "");
+    if ($("s-price")) setSum("s-price", isNaN(parseFloat($("f-amount").value)) ? "" : money(parseFloat($("f-amount").value)));
 
     var list = checks();
     var todo = $("sf-todo");
@@ -311,7 +337,7 @@
       card_code: state.card.code,
       start_date: iso(per.start),
       end_date: iso(per.end),
-      amount_paid_egp: parseFloat($("f-amount").value),
+      amount_paid_egp: total(),
       collected_by: parseInt(val("f-collector"), 10) || null
     };
     var url, body;
@@ -406,8 +432,8 @@
   $("btn-months-up").addEventListener("click", function () { setMonths(months() + 1); });
   $("btn-months-down").addEventListener("click", function () { setMonths(months() - 1); });
   ["input", "change"].forEach(function (ev) {
-    $("f-start").addEventListener(ev, updateEnd);
-    $("f-end").addEventListener(ev, updateEnd);
+    $("f-start").addEventListener(ev, onDates);
+    $("f-end").addEventListener(ev, onDates);
   });
   $("btn-end-edit").addEventListener("click", function () { endManual = true; updateEnd(); $("f-end").focus(); });
   $("btn-end-auto").addEventListener("click", function () { endManual = false; updateEnd(); });
@@ -465,8 +491,7 @@
   $("f-start").value = iso(BASE_START);
   if (MODE === "edit") {
     var savedEnd = parseISO(root.getAttribute("data-end"));
-    var n = (savedEnd.getUTCFullYear() - BASE_START.getUTCFullYear()) * 12 + savedEnd.getUTCMonth() - BASE_START.getUTCMonth() + 1;
-    $("f-months").value = Math.max(1, Math.min(MAX_MONTHS, n));
+    $("f-months").value = periodMonths(BASE_START, savedEnd);
     $("f-end").value = iso(savedEnd);
     endManual = iso(autoEnd()) !== iso(savedEnd);  // ends on another day than the automatic one
   }

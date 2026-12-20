@@ -1,5 +1,5 @@
 """The admin corrects a subscription or a subscriber."""
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
@@ -14,6 +14,7 @@ from models.subscription import Subscription
 from models.user import User, UserRole
 from tests.integration.test_renewal_form import A, C, E, P, TODAY, _sub, _world
 from tests.integration.test_ui_subscriptions import setup_admin
+from utils.subscription_price import monthly_price_piastres, period_months
 from utils.time import cairo_now
 
 
@@ -137,6 +138,7 @@ async def test_settled_money_is_locked_but_dates_are_not(async_client, db_sessio
         assert r.status_code == 409 and "تسوية" in r.json()["detail"]
     assert (await _edit(async_client, sid, amount_paid_egp=1500, end_date=day(9))).status_code == 200
     page = (await async_client.get(f"/ui/admin/subscriptions/{sid}/edit")).text
+    assert 'data-name="amount_paid_egp"' not in (await async_client.get(f"/ui/admin/subscribers/{w.sub_id}")).text
     assert 'data-settled="1"' in page and "تمت تسوية مبلغ هذا الاشتراك" in page
 
 
@@ -152,6 +154,10 @@ async def test_other_refusals(async_client, db_session, auth_service):
     assert (await _edit(async_client, sid, amount_paid_egp=-1)).status_code == 422
     page = (await async_client.get(f"/ui/admin/subscribers/{w.sub_id}")).text
     assert f"/subscriptions/{sid}/edit" in page and f"/subscriptions/{gone}/edit" not in page
+    # The values are edited in place, without a plan.
+    for name in ("full_name", "company_name", "amount_paid_egp", "card_code", "start_date", "end_date", "collected_by"):
+        assert f'data-name="{name}"' in page, name
+    assert "plan_id" not in page
     form = (await async_client.get(f"/ui/admin/subscriptions/{sid}/edit")).text
     for bit in ('data-mode="edit"', 'data-current-card="R-1"', 'data-prefill-amount="1500"', 'data-settled=""',
                 f'data-renew-start="{day(-5)}"', f'data-end="{day(5)}"', "حفظ التعديلات"):
@@ -183,3 +189,31 @@ async def test_edit_subscriber(async_client, db_session, auth_service):
     assert (await async_client.patch(url, json={"plate_number": "من2"})).status_code == 409
     await db_session.rollback()  # only what was committed counts
     assert "SUBSCRIBER_UPDATED" in (await db_session.execute(select(AuditLog.action))).scalars().all()
+
+
+@pytest.mark.asyncio
+async def test_old_periods_can_be_entered(async_client, db_session, auth_service):
+    w, _ = await _setup(db_session, auth_service, async_client)
+    body = {"full_name": "قديم", "plate_number": "ق د 7", "card_code": "R-2", "amount_paid_egp": 100}
+    r = await async_client.post("/api/v1/subscriptions/onboard", json={**body, "start_date": day(-90), "end_date": day(-40)})
+    assert r.status_code == 201 and r.json()["data"]["status"] == "EXPIRED", r.text
+    assert await _card(db_session, w, "R-2") == CardStatus.AVAILABLE  # over: the card stays free
+
+    sid = (await _sub(db_session, w, E, -90, -60)).id
+    url = f"/api/v1/subscriptions/{sid}/renew"
+    r = await async_client.post(url, json={"amount_paid_egp": 5, "start_date": day(-60), "end_date": day(5)})
+    assert r.status_code == 422  # overlaps the renewed period
+    r = await async_client.post(url, json={"amount_paid_egp": 5, "start_date": day(-59), "end_date": day(5)})
+    assert r.status_code == 201 and r.json()["data"]["status"] == "ACTIVE", r.text
+
+
+@pytest.mark.parametrize("start,end,total,snapshot,months,price", [
+    (date(2026, 12, 20), date(2027, 11, 30), 3000000, 3000000, 12, 250000),  # typed price x months
+    (date(2027, 5, 1), date(2027, 12, 31), 1760000, 220000, 8, 220000),      # old system: the total
+    (date(2026, 11, 25), date(2026, 12, 25), 150000, 150000, 1, 150000),
+    (date(2026, 1, 1), date(2026, 3, 31), 700000, 240000, 3, 240000),        # discount: the listed price
+    (date(2026, 1, 1), date(2026, 1, 31), 0, 220000, 1, 220000),
+])
+def test_monthly_price(start, end, total, snapshot, months, price):
+    sub = Subscription(start_date=start, end_date=end, amount_paid_piastres=total, plan_price_snapshot=snapshot)
+    assert (period_months(start, end), monthly_price_piastres(sub)) == (months, price)

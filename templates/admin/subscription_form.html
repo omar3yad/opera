@@ -120,12 +120,8 @@
 {% endblock %}
 
 {% block admin_content %}
-{# Starting values: the price and length of the customer's last subscription, when there is one. #}
+{# Starting values: the monthly price and length of the customer's last subscription, when there is one. #}
 {% set prev_amount = prefill.amount if prefill.amount is defined and prefill.amount is not none else None %}
-{% if mode == 'renew' %}
-  {% set prev_amount = (subscription.plan_price_snapshot or subscription.amount_paid_piastres or 0) / 100 %}
-  {% set prev_months = [1, (((subscription.end_date - subscription.start_date).days + 1) / 30) | round | int] | max %}
-{% endif %}
 <div class="sf" id="sf"
      data-mode="{{ mode }}"
      data-today="{{ today_iso }}"
@@ -136,8 +132,9 @@
      data-settled="{{ '1' if mode == 'edit' and settled else '' }}"
      data-current-card="{{ current_card.card_code if mode in ('renew', 'edit') and current_card else '' }}"
      data-card-problem="{{ '1' if mode == 'renew' and card_problem else '' }}"
-     data-prefill-amount="{{ paid_egp if mode == 'edit' else '%g' | format(prev_amount) if prev_amount is not none else '' }}"
-     data-prefill-months="{{ prev_months if prev_months is defined else 1 }}">
+     data-prefill-amount="{{ paid_egp if mode == 'edit' else ('%.2f' | format(prev_amount)).removesuffix('.00') if prev_amount is not none else '' }}"
+     data-prefill-months="{{ prefill.months or 1 }}"
+     data-old-end="{{ subscription.end_date.isoformat() if mode == 'renew' else '' }}">
 
   <div class="sf-crumbs">
     <a href="/ui/admin/subscribers">المشتركين</a><span>/</span>
@@ -195,7 +192,7 @@
         </div>
         {% if mode == 'renew' %}
         <div class="sf-cur">
-          <div><span>مبلغ الاشتراك الحالي</span><b>{{ ((subscription.plan_price_snapshot or subscription.amount_paid_piastres or 0)) | format_egp }} ج.م</b></div>
+          <div><span>المبلغ المدفوع في الاشتراك الحالي</span><b>{{ (subscription.amount_paid_piastres or 0) | format_egp }} ج.م</b></div>
           <div><span>الكارت</span><b class="sf-mono">{{ current_card.card_code if current_card else '—' }}</b></div>
           <div><span>الفترة</span><b class="sf-mono" style="font-size:12.5px">{{ subscription.start_date.strftime('%d/%m') }} ← {{ subscription.end_date.strftime('%d/%m/%Y') }}</b></div>
           <div><span>الحالة</span><b>
@@ -244,10 +241,10 @@
         {% if mode == 'edit' and settled %}<div class="sf-alert sf-alert-warn" style="margin:0 0 10px">تمت تسوية مبلغ هذا الاشتراك، ولا يمكن تعديل المبلغ أو مستلمه إلا بعد إلغاء التسوية.</div>{% endif %}
         <div class="sf-row sf-row4">
           <div class="sf-f">
-            <label for="f-amount">المبلغ المدفوع (ج.م)<span class="sf-req">*</span></label>
+            <label for="f-amount">{% if mode == 'edit' %}إجمالي المبلغ المدفوع (ج.م){% else %}سعر الشهر (ج.م){% endif %}<span class="sf-req">*</span></label>
             <input id="f-amount" class="sf-in sf-mono sf-big" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0"{% if mode == 'edit' and settled %} disabled{% endif %}>
             <div class="sf-msg" id="m-amount"></div>
-            {% if prev_amount is not none %}<div class="sf-hint">المبلغ في الاشتراك السابق: {{ '{:,.0f}'.format(prev_amount) }} ج.م</div>{% endif %}
+            {% if prev_amount is not none %}<div class="sf-hint">سعر الشهر في الاشتراك السابق: {{ '{:,.2f}'.format(prev_amount).removesuffix('.00') }} ج.م</div>{% endif %}
           </div>
           <div class="sf-f">
             <label for="f-months">عدد الشهور<span class="sf-req">*</span></label>
@@ -310,7 +307,8 @@
         <div class="sf-kv"><span>الكارت</span><b id="s-card" class="sf-mono dim">—</b></div>
         <div class="sf-kv"><span>عدد الشهور</span><b id="s-plan" class="dim">—</b></div>
         <div class="sf-kv"><span>المدة</span><b id="s-period" class="dim">—</b></div>
-        <div class="sf-total"><span>المبلغ</span><b id="s-amount">0 ج.م</b></div>
+        {% if mode != 'edit' %}<div class="sf-kv"><span>سعر الشهر</span><b id="s-price" class="dim">—</b></div>{% endif %}
+        <div class="sf-total"><span>{% if mode == 'edit' %}المبلغ{% else %}الإجمالي{% endif %}</span><b id="s-amount">0 ج.م</b></div>
         <button type="submit" id="sf-submit" class="sf-btn sf-btn-go" disabled>
           <span class="sf-spin"></span><span>{% if mode == 'renew' %}تأكيد التجديد{% elif mode == 'edit' %}حفظ التعديلات{% else %}تأكيد الاشتراك وتفعيل الكارت{% endif %}</span>
         </button>
@@ -332,5 +330,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/subscription_form.js?v=10"></script>
+<script src="/static/js/subscription_form.js?v=11"></script>
 {% endblock %}

@@ -72,6 +72,13 @@ class SubscriptionService:
         )
         return count < plan.max_entries_per_day
 
+    @staticmethod
+    def _status_for(start: date, end: date, today: date) -> SubscriptionStatus:
+        """Status of a newly entered period; an old one that is over is kept as history."""
+        if start > today:
+            return SubscriptionStatus.PENDING
+        return SubscriptionStatus.EXPIRED if end < grace_cutoff(today) else SubscriptionStatus.ACTIVE
+
     async def create_subscription(
         self, data: SubscriptionCreate, admin_id: int, commit: bool = True
     ) -> Subscription:
@@ -161,7 +168,7 @@ class SubscriptionService:
         if end_date < data.start_date:
             raise InvalidSubscriptionPeriodError("يجب أن يكون تاريخ النهاية بعد تاريخ البداية")
 
-        status = SubscriptionStatus.ACTIVE if data.start_date <= today else SubscriptionStatus.PENDING
+        status = self._status_for(data.start_date, end_date, today)
 
         subscription = await self.subscription_repo.create(
             subscriber_id=data.subscriber_id,
@@ -180,6 +187,8 @@ class SubscriptionService:
             notes=data.notes,
         )
 
+        if status == SubscriptionStatus.EXPIRED:
+            subscription.ended_at = datetime.utcnow()
         if status == SubscriptionStatus.ACTIVE and self.card_service:
             await self.card_service.set_status(card, CardStatus.IN_USE)
 
@@ -293,13 +302,13 @@ class SubscriptionService:
             new_end = date(new_start.year, new_start.month, calendar.monthrange(new_start.year, new_start.month)[1])
         if new_end < new_start:
             raise InvalidSubscriptionPeriodError("يجب أن يكون تاريخ النهاية بعد تاريخ البداية")
-        if new_start > today and new_start <= old_sub.end_date:
+        if new_start != today and new_start <= old_sub.end_date:
             raise InvalidSubscriptionPeriodError(
                 f"يجب أن يبدأ التجديد بعد نهاية الاشتراك الحالي ({old_sub.end_date:%Y/%m/%d}) أو من اليوم")
         if old_sub.status == SubscriptionStatus.PENDING and new_start <= old_sub.end_date:
             raise InvalidSubscriptionPeriodError(
                 f"توجد فترة مدفوعة حتى {old_sub.end_date:%Y/%m/%d}، ويجب أن يبدأ التجديد بعدها")
-        new_status = SubscriptionStatus.ACTIVE if new_start <= today else SubscriptionStatus.PENDING
+        new_status = self._status_for(new_start, new_end, today)
 
         # Card: the same one by default, or a replacement
         old_card = None
@@ -348,6 +357,8 @@ class SubscriptionService:
             notes=data.notes,
         )
 
+        if new_status == SubscriptionStatus.EXPIRED:
+            new_sub.ended_at = datetime.utcnow()
         if new_status == SubscriptionStatus.ACTIVE:
             if old_sub.status == SubscriptionStatus.ACTIVE:
                 await self.subscription_repo.update_fields(

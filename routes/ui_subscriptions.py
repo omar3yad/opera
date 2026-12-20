@@ -30,6 +30,7 @@ from services.subscriber_export_service import STATE_LABELS, build_subscribers_w
 from services.subscription_report_export_service import STATUS_LABELS as REPORT_STATUS_LABELS, build_subscriptions_report_workbook
 from utils.receipt_link import make_receipt_token, read_receipt_token
 from utils.grace import renewal_start
+from utils.subscription_price import monthly_price_piastres, period_months
 from utils.time import cairo_date_to_utc_end, cairo_date_to_utc_start, cairo_now, parse_month_param
 
 
@@ -504,6 +505,14 @@ async def confirm_subscribers_import(
         return JSONResponse({"success": False, "error": str(e)}, status_code=500)
 
 
+async def _money_is_settled(db: AsyncSession, sub: Subscription) -> bool:
+    try:
+        await SettlementService(db).ensure_subscriptions_unlocked([sub])
+    except SettledMonthLockedError:
+        return True
+    return False
+
+
 @router.get("/subscribers/{subscriber_id}")
 async def admin_subscriber_detail_page(
     subscriber_id: int,
@@ -560,10 +569,29 @@ async def admin_subscriber_detail_page(
             "plan": plans_map.get(s.plan_id),
         })
 
+    # The shown subscription's values are edited in place.
+    shown = active_sub or latest_sub
+    collector = await db.get(User, shown.collected_by) if shown and shown.collected_by else None
+    can_edit = current_user.role == UserRole.ADMIN
+    can_edit_sub = bool(can_edit and shown and shown.status != SubscriptionStatus.CANCELLED)
+    collectors = []
+    settled = False
+    if can_edit_sub:
+        settled = await _money_is_settled(db, shown)
+        users = (await db.execute(select(User).where(User.is_active == True).order_by(User.full_name))).scalars().all()
+        collectors = [{"id": u.id, "name": u.full_name or u.username} for u in users]
+        if collector and all(c["id"] != collector.id for c in collectors):
+            collectors.append({"id": collector.id, "name": collector.full_name or collector.username})
+
     templates = request.app.state.templates
     return templates.TemplateResponse(
         "admin/subscriber_detail.html",
         {
+            "can_edit": can_edit,
+            "can_edit_sub": can_edit_sub,
+            "collector": collector,
+            "collectors": collectors,
+            "settled": settled,
             "request": request,
             "user": current_user,
             "subscriber": subscriber,
@@ -602,7 +630,7 @@ async def admin_subscriber_subscribe_page(
         prefill = {
             "card_code": card_obj.card_code if card_obj else "",
             "plan_id": latest_sub.plan_id,
-            "amount": latest_sub.amount_paid_piastres / 100.0 if latest_sub.amount_paid_piastres else None,
+            "amount": monthly_price_piastres(latest_sub) / 100 or None,
         }
 
     ctx = await _subscription_form_context(db)
@@ -656,7 +684,8 @@ async def admin_subscriber_renew_page(
             "days_left": (target.end_date - today).days,
             "prefill": {
                 "plan_id": None if is_custom else target.plan_id,
-                "amount": target.amount_paid_piastres / 100.0 if is_custom else None,
+                "amount": monthly_price_piastres(target) / 100 or None,
+                "months": period_months(target.start_date, target.end_date),
                 "custom": is_custom,
             },
             **ctx,
@@ -676,11 +705,7 @@ async def admin_subscription_edit_page(
         return RedirectResponse("/ui/admin/subscribers", status_code=303)
     if sub.status == SubscriptionStatus.CANCELLED:
         return RedirectResponse(f"/ui/admin/subscribers/{sub.subscriber_id}", status_code=303)
-    try:
-        await SettlementService(db).ensure_subscriptions_unlocked([sub])
-        settled = False
-    except SettledMonthLockedError:
-        settled = True
+    settled = await _money_is_settled(db, sub)
 
     ctx = await _subscription_form_context(db)
     if sub.collected_by and all(u.id != sub.collected_by for u in ctx["operators"]):

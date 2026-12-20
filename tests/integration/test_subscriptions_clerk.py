@@ -38,7 +38,7 @@ async def test_clerk_can_find_and_renew(async_client: AsyncClient, db_session: A
     assert r.status_code == 200
     assert f"/ui/admin/subscribers/{w.sub_id}/renew" in r.text
     for hidden in ("deleteSubscriberDetailBtn(this)", "openCancelSubscriptionModal(this)",
-                   "toggleEditSubscriber(true)", "deleteSubscriptionBtn(this)", f"/subscribers/{w.sub_id}/subscribe",
+                   'data-name="full_name"', 'data-name="card_code"', "deleteSubscriptionBtn(this)", f"/subscribers/{w.sub_id}/subscribe",
                    "آخر حركات الدخول والخروج"):
         assert hidden not in r.text, hidden
 
