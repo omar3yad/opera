@@ -1,5 +1,6 @@
 import asyncio
 from datetime import date, datetime, timedelta
+from types import SimpleNamespace
 from sqlalchemy import select, update, func, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,6 +15,7 @@ from repositories.subscription_repo import SubscriptionRepository
 from schemas.subscriptions import (
     SubscriptionCreate,
     SubscriptionRenew,
+    SubscriptionUpdate,
     SubscriptionDashboardStats,
 )
 from services.audit_service import AuditService
@@ -30,7 +32,7 @@ from services.exceptions import (
     SubscriberAlreadyHasActiveSubscriptionError,
     InvalidSubscriptionPeriodError,
 )
-from utils.grace import renewal_start
+from utils.grace import grace_cutoff, renewal_start
 from utils.time import cairo_now, cairo_today_start
 
 
@@ -555,6 +557,149 @@ class SubscriptionService:
                 after={"status": "CANCELLED", "cancel_reason": cancel_reason},
             )
         return subscription
+
+    async def update_subscription(
+        self, subscription_id: int, data: SubscriptionUpdate, admin_id: int
+    ) -> Subscription:
+        """The admin corrects a subscription. The status follows the new dates and the
+        cards follow the status. Settled money (amount, collector) can't change."""
+        sub = (await self.db.execute(
+            select(Subscription).where(Subscription.id == subscription_id).with_for_update()
+        )).scalars().first()
+        if sub is None:
+            raise SubscriptionNotFoundError("الاشتراك غير موجود")
+        if sub.status == SubscriptionStatus.CANCELLED:
+            raise SubscriptionNotActiveError("هذا الاشتراك ملغي ولا يمكن تعديله")
+
+        live = (SubscriptionStatus.ACTIVE, SubscriptionStatus.PENDING)
+        others = list((await self.db.execute(
+            select(Subscription).where(Subscription.subscriber_id == sub.subscriber_id,
+                                       Subscription.id != sub.id, Subscription.status.in_(live))
+        )).scalars().all())
+        changes: dict = {}
+
+        # Money
+        amount = sub.amount_paid_piastres if data.amount_paid_piastres is None else data.amount_paid_piastres
+        collector_id = data.collected_by or sub.collected_by
+        if amount != sub.amount_paid_piastres or collector_id != sub.collected_by:
+            from services.settlement_service import SettlementService
+            # The larger amount, so a free subscription can't get money in a settled month either.
+            await SettlementService(self.db).ensure_subscriptions_unlocked([SimpleNamespace(
+                amount_paid_piastres=max(amount, sub.amount_paid_piastres),
+                paid_at=sub.paid_at, created_at=sub.created_at)])
+        if collector_id != sub.collected_by:
+            collector = await self.db.get(User, collector_id)
+            if collector is None or not collector.is_active:
+                raise ValueError("المحصّل المحدد غير موجود أو غير نشط")
+            changes["collected_by"] = collector_id
+        if amount != sub.amount_paid_piastres:
+            changes["amount_paid_piastres"] = amount
+
+        # Plan
+        plan = await self.plan_repo.get_by_id(data.plan_id or sub.plan_id)
+        if plan is None:
+            raise PlanNotFoundError("الباقة غير موجودة")
+        if plan.id != sub.plan_id:
+            if not plan.is_active:
+                raise PlanNotActiveError(f"باقة «{plan.label}» متوقفة، اختر باقة أخرى")
+            changes["plan_id"] = plan.id
+        if "اشتراك مخصص" in (plan.label or ""):
+            snapshot = amount if changes else sub.plan_price_snapshot
+        else:
+            snapshot = plan.price_piastres if "plan_id" in changes else sub.plan_price_snapshot
+        if snapshot != sub.plan_price_snapshot:
+            changes["plan_price_snapshot"] = snapshot
+
+        # Period and status
+        today = cairo_now().date()
+        start, end = data.start_date or sub.start_date, data.end_date or sub.end_date
+        status = sub.status
+        if (start, end) != (sub.start_date, sub.end_date):
+            if end < start:
+                raise InvalidSubscriptionPeriodError("يجب أن يكون تاريخ النهاية بعد تاريخ البداية")
+            if start > today:
+                status = SubscriptionStatus.PENDING
+            elif end >= today:
+                status = SubscriptionStatus.ACTIVE
+            elif end >= grace_cutoff(today) and not (sub.status == SubscriptionStatus.EXPIRED and others):
+                status = SubscriptionStatus.ACTIVE
+            else:
+                status = SubscriptionStatus.EXPIRED
+            if status in live:
+                for o in others:
+                    if start <= o.end_date and o.start_date <= end:
+                        raise InvalidSubscriptionPeriodError(
+                            f"تتداخل هذه الفترة مع اشتراك آخر للمشترك نفسه "
+                            f"من {o.start_date:%Y/%m/%d} إلى {o.end_date:%Y/%m/%d}")
+            changes.update({k: v for k, v in (("start_date", start), ("end_date", end), ("status", status))
+                            if v != getattr(sub, k)})
+            if "status" in changes:
+                changes["ended_at"] = datetime.utcnow() if status == SubscriptionStatus.EXPIRED else None
+
+        # Card
+        old_card = await self.db.get(ParkingCard, sub.card_id)
+        card = old_card
+        code = (data.card_code or "").strip()
+        if code and (old_card is None or code != old_card.card_code):
+            card = (await self.db.execute(
+                select(ParkingCard).where(ParkingCard.card_code == code).with_for_update()
+            )).scalars().first()
+            if card is None:
+                raise CardNotFoundError(f"الكارت رقم '{code}' غير موجود بالنظام")
+            if card.card_type == "CLUB":
+                raise ClubCardNotAllowedError()
+            changes["card_id"] = card.id
+        card_changed = "card_id" in changes
+        if status in live and card is not None and (card_changed or sub.status not in live):
+            holder = await self._card_holder(card.id, exclude_subscriber_id=sub.subscriber_id)
+            if holder is not None:
+                raise CardNotAvailableError(f"الكارت رقم '{card.card_code}' مع المشترك «{holder}»")
+            if card.status in (CardStatus.LOST, CardStatus.DAMAGED):
+                raise CardNotAvailableError(
+                    f"الكارت رقم '{card.card_code}' مسجل "
+                    f"{'مفقود' if card.status == CardStatus.LOST else 'تالف'}، اختر كارتاً آخر")
+            if card_changed and card.status != CardStatus.AVAILABLE and all(o.card_id != card.id for o in others):
+                raise CardNotAvailableError(f"الكارت رقم '{card.card_code}' غير متاح أو مستخدم بالفعل")
+
+        if data.notes is not None and (data.notes.strip() or None) != sub.notes:
+            changes["notes"] = data.notes.strip() or None
+        if not changes:
+            return sub
+
+        def plain(v):
+            return v.isoformat() if isinstance(v, (date, datetime)) else getattr(v, "value", v)
+
+        before = {k: plain(getattr(sub, k)) for k in changes}
+        after = {k: plain(v) for k, v in changes.items()}
+        # An already-paid next period on the replaced card moves to the new one too,
+        # or the customer would be left with a card that stops working.
+        if card_changed and sub.status in live and status in live:
+            moved = [o for o in others if o.status == SubscriptionStatus.PENDING and o.card_id == sub.card_id]
+            for o in moved:
+                o.card_id = card.id
+            if moved:
+                after["card_moved_for_subscriptions"] = [o.id for o in moved]
+        await self.subscription_repo.update_fields(sub, **changes)
+
+        if status == SubscriptionStatus.ACTIVE and card is not None and card.status == CardStatus.AVAILABLE:
+            await self.card_service.set_status(card, CardStatus.IN_USE)
+        for c in {c.id: c for c in (old_card, card) if c is not None}.values():
+            if c.status == CardStatus.IN_USE and ("card_id" in changes or "status" in changes) \
+                    and not await self._card_has_open_session(c.id) and not await self._card_in_active_sub(c.id):
+                await self.card_service.set_status(c, CardStatus.AVAILABLE)
+
+        await self.audit_service.log(
+            actor_id=admin_id, action="SUBSCRIPTION_UPDATED", entity_type="subscription",
+            entity_id=sub.id, before=before, after=after)
+        await self.db.commit()
+        await self.db.refresh(sub)
+        return sub
+
+    async def _card_in_active_sub(self, card_id: int) -> bool:
+        return (await self.db.execute(
+            select(Subscription.id).where(Subscription.card_id == card_id,
+                                          Subscription.status == SubscriptionStatus.ACTIVE).limit(1)
+        )).scalar() is not None
 
     async def expire_overdue_subscriptions(self) -> int:
         """Marks active subscriptions past their grace days as EXPIRED and frees cards."""

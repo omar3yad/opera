@@ -129,8 +129,18 @@ class SubscriptionRenew(BaseModel):
 
 
 class SubscriptionUpdate(BaseModel):
-    collected_by: int | None = None
-    notes: str | None = None
+    """The admin corrects a subscription; only the fields sent are changed."""
+    plan_id: int | None = Field(None, gt=0)
+    card_code: str | None = Field(None, max_length=50)
+    start_date: date | None = None
+    end_date: date | None = None
+    amount_paid_egp: float | None = Field(None, ge=0, le=1_000_000, allow_inf_nan=False)
+    collected_by: int | None = Field(None, gt=0)
+    notes: str | None = Field(None, max_length=1000)
+
+    @property
+    def amount_paid_piastres(self) -> int | None:
+        return None if self.amount_paid_egp is None else round(self.amount_paid_egp * 100)
 
 
 

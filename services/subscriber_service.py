@@ -94,6 +94,7 @@ class SubscriberService:
             "full_name": subscriber.full_name,
             "plate_number": subscriber.plate_number,
             "phone_number": subscriber.phone_number,
+            "company_name": subscriber.company_name,
             "notes": subscriber.notes,
         }
 
@@ -102,14 +103,19 @@ class SubscriberService:
             updates["full_name"] = data.full_name.strip()
         if data.phone_number is not None:
             updates["phone_number"] = data.phone_number.strip() if data.phone_number.strip() else None
+        if data.company_name is not None:
+            updates["company_name"] = data.company_name.strip() or None
         if data.notes is not None:
             updates["notes"] = data.notes.strip() if data.notes.strip() else None
         if data.plate_number is not None and data.plate_number.strip():
             norm_plate = self.plate_service.normalize(data.plate_number)
-            existing = await self.subscriber_repo.get_by_plate(norm_plate)
-            if existing and existing.id != subscriber.id:
-                raise SubscriberPlateAlreadyExistsError(f"رقم اللوحة '{norm_plate}' مسجل لمشترك آخر بالفعل")
-            updates["plate_number"] = norm_plate
+            if norm_plate != subscriber.plate_number:
+                for existing in (await self.subscriber_repo.get_by_plate(norm_plate),
+                                 await self.subscriber_repo.get_by_plate_compact(norm_plate)):
+                    if existing and existing.id != subscriber.id:
+                        raise SubscriberPlateAlreadyExistsError(
+                            f"رقم اللوحة '{norm_plate}' مسجل بالفعل للمشترك «{existing.full_name}»")
+                updates["plate_number"] = norm_plate
 
         if updates:
             await self.subscriber_repo.update_fields(subscriber, **updates)
@@ -126,6 +132,7 @@ class SubscriberService:
             "full_name": subscriber.full_name,
             "plate_number": subscriber.plate_number,
             "phone_number": subscriber.phone_number,
+            "company_name": subscriber.company_name,
             "notes": subscriber.notes,
         }
 
@@ -138,6 +145,7 @@ class SubscriberService:
                 before=before_state,
                 after=after_state,
             )
+            await self.db.commit()  # persist the audit row
         return subscriber
 
     async def get_filtered(

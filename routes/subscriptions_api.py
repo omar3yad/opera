@@ -67,6 +67,7 @@ from schemas.subscriptions import (
     SubscriptionCreate,
     SubscriptionRenew,
     SubscriptionRenewRequest,
+    SubscriptionUpdate,
     BulkRenewRequest,
     SubscriptionCancel,
     SubscriptionCancelRequest,
@@ -402,6 +403,8 @@ async def update_subscriber(
             detail=str(e),
             headers={"X-Error-Code": "SUBSCRIBER_PLATE_EXISTS"},
         )
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
 
     return {"data": SubscriberResponse.model_validate(subscriber).model_dump(mode="json")}
 
@@ -733,6 +736,37 @@ async def bulk_renew_subscriptions(
         "renewed_subscription_ids": [s.id for s in renewed],
         "errors": errors,
     }
+
+
+@router.patch("/{subscription_id}")
+async def update_subscription(
+    subscription_id: int,
+    data: SubscriptionUpdate,
+    current_user: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """The admin corrects a subscription's plan, card, dates, money or notes."""
+    sub_service = SubscriptionService(
+        db, SubscriptionRepository(db), SubscriptionPlanRepository(db), CardService(db), AuditService(db))
+    errors = (
+        (SubscriptionNotFoundError, 404, None),
+        (SubscriptionNotActiveError, 409, None),
+        (SettledMonthLockedError, 409, "amount"),
+        (CardNotFoundError, 404, "card"),
+        (CardNotAvailableError, 409, "card"),
+        (PlanNotFoundError, 404, "plan"),
+        (PlanNotActiveError, 409, "plan"),
+        (InvalidSubscriptionPeriodError, 422, "period"),
+        (ValueError, 422, "collector"),
+    )
+    try:
+        sub = await sub_service.update_subscription(subscription_id, data, current_user.id)
+    except tuple(e for e, _, _ in errors) as exc:
+        await db.rollback()
+        code, field = next((c, f) for cls, c, f in errors if isinstance(exc, cls))
+        return JSONResponse(status_code=code, content={
+            "detail": getattr(exc, "message", str(exc)), "field": field})
+    return {"data": SubscriptionResponse.model_validate(sub).model_dump(mode="json")}
 
 
 @router.patch("/{subscription_id}/cancel")
