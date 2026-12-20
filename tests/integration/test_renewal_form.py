@@ -227,7 +227,7 @@ async def test_renew_page_active(async_client: AsyncClient, db_session: AsyncSes
     assert f'data-renew-start="{(TODAY + timedelta(days=6)).isoformat()}"' in html
     assert 'data-current-card="R-1"' in html and 'data-card-problem=""' in html
     assert "نفس الكارت" in html and "متبقٍ 5 يوم" in html and "تجديد اشتراك سامي" in html
-    assert "subscription_form.js?v=11" in html
+    assert "subscription_form.js?v=12" in html
 
 
 @pytest.mark.asyncio

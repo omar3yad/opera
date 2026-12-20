@@ -12,10 +12,12 @@
 {% set money_ok = can_edit_sub and not settled %}
 {% set code = card.card_code if card else '' %}
 <div class="ie-tiles">
-    <div class="ie-tile"><span>إجمالي المبلغ المدفوع (ج.م)</span>
-        {{ editable(money_ok, 'subscription', 'amount_paid_egp', 'المبلغ المدفوع', 'number', ('%.2f' | format(s.amount_paid_piastres / 100)).removesuffix('.00'), s.amount_paid_piastres | format_egp, 'font-mono font-bold text-emerald-400 text-base') }}</div>
-    <div class="ie-tile"><span>رقم الكارت</span>
-        {{ editable(can_edit_sub, 'subscription', 'card_code', 'رقم الكارت', 'text', code, code or '—', 'font-mono font-bold text-indigo-400 text-base') }}</div>
+    <div class="ie-tile"><span>سعر الشهر (ج.م)</span>
+        {{ editable(money_ok, 'subscription', 'month_price', 'سعر الشهر', 'number', ('%.2f' | format(month_price / 100)).removesuffix('.00'), month_price | format_egp, 'font-mono font-bold text-white text-base') }}</div>
+    <div class="ie-tile"><span>عدد الشهور</span>
+        {{ editable(can_edit_sub, 'subscription', 'months', 'عدد الشهور', 'number', months, months, 'font-mono font-bold text-white text-base') }}</div>
+    <div class="ie-tile"><span>الإجمالي المدفوع (ج.م)</span>
+        {{ editable(money_ok, 'subscription', 'amount_paid_egp', 'الإجمالي المدفوع', 'number', ('%.2f' | format(s.amount_paid_piastres / 100)).removesuffix('.00'), s.amount_paid_piastres | format_egp, 'font-mono font-bold text-emerald-400 text-base') }}</div>
     <div class="ie-tile"><span>مستلم المبلغ</span>
         {{ editable(money_ok, 'subscription', 'collected_by', 'مستلم المبلغ', 'select', s.collected_by or '', (collector.full_name or collector.username) if collector else 'غير محدد', 'font-bold text-white') }}</div>
     <div class="ie-tile"><span>تاريخ البداية</span>
@@ -25,6 +27,8 @@
     <div class="ie-tile"><span>الأيام المتبقية</span>
         {% set left = s.end_date | days_remaining %}
         <div class="font-bold text-base mt-0.5 {% if left <= 0 %}text-red-400{% elif left <= 7 %}text-amber-400{% else %}text-green-400{% endif %}">{{ left }} يوم</div></div>
+    <div class="ie-tile"><span>رقم الكارت</span>
+        {{ editable(can_edit_sub, 'subscription', 'card_code', 'رقم الكارت', 'text', code, code or '—', 'font-mono font-bold text-indigo-400 text-base') }}</div>
     <div class="ie-tile ie-wide"><span>ملاحظات الاشتراك</span>
         {{ editable(can_edit_sub, 'subscription', 'notes', 'ملاحظات الاشتراك', 'textarea', s.notes or '', s.notes or '—', 'text-sm text-gray-300') }}</div>
 </div>
@@ -47,11 +51,12 @@
   .ie-acts button[disabled] { opacity: .5; }
   .ie-err { color: #fca5a5; font-size: 12px; font-weight: 700; margin-top: 5px; }
   .ie-err:empty { display: none; }
-  .ie-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .ie-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 20px; }
   .ie-tile { background: rgba(31, 41, 55, .4); border: 1px solid #1f2937; border-radius: 12px; padding: 10px 12px; min-width: 0; }
   .ie-tile > span { display: block; font-size: 12px; color: #9ca3af; }
   .ie-wide { grid-column: 1 / -1; }
-  @media (max-width: 640px) { .ie-tiles { grid-template-columns: 1fr 1fr; } }
+  .ie-linked .ie-in { border-color: #059669; background: #022c22; } .ie-linked .ie-acts { display: none; }
+  @media (max-width: 1200px) { .ie-tiles { grid-template-columns: 1fr 1fr; } }
 </style>
 <div class="space-y-6">
     {% set _created = request.query_params.get('created') if request else None %}
@@ -526,7 +531,34 @@
     const IE_FIELD = { card: 'card_code', period: 'end_date', amount: 'amount_paid_egp', collector: 'collected_by' };
     const ieOpen = new Set();
 
-    function ieStart(el) {
+    // سعر الشهر and عدد الشهور are not stored: they fill in the total and the end date,
+    // which open next to them and are what gets saved.
+    const IE_CALC = ['month_price', 'months'];
+    const ieFind = (name) => [...ieOpen].find((x) => x.el.dataset.target === 'subscription' && x.el.dataset.name === name);
+
+    function ieCalc() {
+        const now = (name) => {
+            const ed = ieFind(name);
+            if (ed) return ed.input.value;
+            const el = document.querySelector(`.ie[data-target=subscription][data-name=${name}]`);
+            return el ? el.dataset.value : '';
+        };
+        const changed = (name) => { const ed = ieFind(name); return !!ed && ed.input.value !== ed.initial; };
+        const set = (name, value, on) => {
+            const el = document.querySelector(`.ie[data-target=subscription][data-name=${name}]`);
+            let ed = ieFind(name);
+            if (!el || (!ed && !on)) return;
+            if (!ed) { ed = ieStart(el, true); ed.box.classList.add('ie-linked'); }
+            if (ed.box.classList.contains('ie-linked') || on) ed.input.value = on ? value : ed.initial;
+        };
+        const n = parseInt(now('months'), 10), price = parseFloat(now('month_price'));
+        const byMonths = changed('months') && n >= 1 && n <= 60;
+        const start = /^(\d{4})-(\d{2})-\d{2}$/.exec(now('start_date'));
+        if (start) set('end_date', new Date(Date.UTC(+start[1], +start[2] - 1 + n, 0)).toISOString().slice(0, 10), byMonths);
+        set('amount_paid_egp', String(Math.round(price * n * 100) / 100), (byMonths || changed('month_price')) && n >= 1 && price >= 0);
+    }
+
+    function ieStart(el, linked) {
         const type = el.dataset.type;
         const input = document.createElement(type === 'textarea' || type === 'select' ? type : 'input');
         input.className = 'ie-in';
@@ -539,6 +571,7 @@
         } else {
             input.type = type;
             if (type === 'number') { input.min = '0'; input.max = '1000000'; input.step = '0.01'; }
+            if (el.dataset.name === 'months') { input.min = '1'; input.max = '60'; input.step = '1'; }
             if (type === 'text' || type === 'tel') input.maxLength = { full_name: 120, company_name: 150, phone_number: 20, plate_number: 30 }[el.dataset.name] || 50;
         }
         input.value = el.dataset.value;
@@ -556,6 +589,9 @@
             if (e.key === 'Escape') ieClose(ed);
             if (e.key === 'Enter' && (type !== 'textarea' || e.ctrlKey)) { e.preventDefault(); ieSave(); }
         });
+        if (IE_CALC.includes(el.dataset.name)) input.addEventListener('input', ieCalc);
+        if (el.dataset.name === 'start_date') input.addEventListener('input', () => { if (ieFind('months')) ieCalc(); });
+        if (linked) return ed;
         input.focus();
         if (input.select && type !== 'textarea') input.select();
     }
@@ -564,6 +600,10 @@
         ieOpen.delete(ed);
         ed.box.remove();
         ed.el.style.display = '';
+        if (IE_CALC.includes(ed.el.dataset.name)) {
+            ieCalc();
+            if (!IE_CALC.some(ieFind)) [...ieOpen].filter((x) => x.box.classList.contains('ie-linked')).forEach(ieClose);
+        }
         ed.el.focus();
     }
 
@@ -579,6 +619,7 @@
             if (ed.input.value === ed.initial) return;
             if (!value && !['notes', 'phone_number', 'company_name'].includes(name)) { ed.err.textContent = 'هذه القيمة مطلوبة'; bad = true; return; }
             if (!ed.input.checkValidity()) { ed.err.textContent = 'القيمة غير صحيحة'; bad = true; return; }
+            if (IE_CALC.includes(name)) return;  // already in the total and the end date
             const g = groups[target] = groups[target] || { body: {}, eds: [] };
             g.body[name] = ['amount_paid_egp', 'collected_by'].includes(name) ? Number(value) : value;
             g.eds.push(ed);

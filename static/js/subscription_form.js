@@ -160,9 +160,18 @@
     refresh();
   }
 
+  // Edit page: a new length replaces the saved end date and the total (month price x months).
+  var monthPrice = parseFloat(root.getAttribute("data-month-price"));
+  function editMonths() {
+    if (MODE !== "edit") return;
+    endManual = false;
+    if (!SETTLED && months() && !isNaN(monthPrice)) $("f-amount").value = Math.round(monthPrice * months() * 100) / 100;
+  }
+
   function setMonths(n) {
-    if (MODE === "edit") endManual = false;  // a new length replaces the saved end date
+    var before = months();
     $("f-months").value = Math.max(1, Math.min(MAX_MONTHS, n));
+    if (months() !== before) editMonths();
     updateEnd();
   }
 
@@ -427,7 +436,7 @@
       if (f) f.focus();
     });
   });
-  $("f-months").addEventListener("input", function () { if (MODE === "edit") endManual = false; updateEnd(); });
+  $("f-months").addEventListener("input", function () { editMonths(); updateEnd(); });
   $("f-months").addEventListener("change", function () { if (months()) setMonths(months()); else updateEnd(); });
   $("btn-months-up").addEventListener("click", function () { setMonths(months() + 1); });
   $("btn-months-down").addEventListener("click", function () { setMonths(months() - 1); });
@@ -437,7 +446,11 @@
   });
   $("btn-end-edit").addEventListener("click", function () { endManual = true; updateEnd(); $("f-end").focus(); });
   $("btn-end-auto").addEventListener("click", function () { endManual = false; updateEnd(); });
-  $("f-amount").addEventListener("input", function () { state.amountTouched = true; refresh(); });
+  $("f-amount").addEventListener("input", function () {
+    state.amountTouched = true;
+    if (MODE === "edit" && months()) monthPrice = parseFloat($("f-amount").value) / months();
+    refresh();
+  });
   $("f-collector").addEventListener("change", refresh);
   if (MODE === "new") {
     ["f-name", "f-phone", "f-company"].forEach(function (id) { $(id).addEventListener("input", refresh); });

@@ -129,6 +129,7 @@
      data-subscription-id="{{ subscription.id if mode in ('renew', 'edit') else '' }}"
      data-renew-start="{{ renew_start_iso if mode == 'renew' else subscription.start_date.isoformat() if mode == 'edit' else today_iso }}"
      data-end="{{ subscription.end_date.isoformat() if mode == 'edit' else '' }}"
+     data-month-price="{{ month_price if mode == 'edit' else '' }}"
      data-settled="{{ '1' if mode == 'edit' and settled else '' }}"
      data-current-card="{{ current_card.card_code if mode in ('renew', 'edit') and current_card else '' }}"
      data-card-problem="{{ '1' if mode == 'renew' and card_problem else '' }}"
@@ -330,5 +331,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/subscription_form.js?v=11"></script>
+<script src="/static/js/subscription_form.js?v=12"></script>
 {% endblock %}

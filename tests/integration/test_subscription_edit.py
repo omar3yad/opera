@@ -155,7 +155,7 @@ async def test_other_refusals(async_client, db_session, auth_service):
     page = (await async_client.get(f"/ui/admin/subscribers/{w.sub_id}")).text
     assert f"/subscriptions/{sid}/edit" in page and f"/subscriptions/{gone}/edit" not in page
     # The values are edited in place, without a plan.
-    for name in ("full_name", "company_name", "amount_paid_egp", "card_code", "start_date", "end_date", "collected_by"):
+    for name in ("full_name", "company_name", "month_price", "months", "amount_paid_egp", "card_code", "start_date", "end_date", "collected_by"):
         assert f'data-name="{name}"' in page, name
     assert "plan_id" not in page
     form = (await async_client.get(f"/ui/admin/subscriptions/{sid}/edit")).text
