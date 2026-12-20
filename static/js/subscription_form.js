@@ -4,7 +4,7 @@
 
   var root = document.getElementById("sf");
   if (!root) return;
-  var MODE = root.getAttribute("data-mode");            // "new" | "existing" | "renew"
+  var MODE = root.getAttribute("data-mode");            // "new" | "existing" | "renew" | "edit"
   var SUBSCRIBER_ID = root.getAttribute("data-subscriber-id");
   var TODAY = parseISO(root.getAttribute("data-today")); // Cairo date from the server
   var PREFILL_AMOUNT = root.getAttribute("data-prefill-amount");
@@ -13,6 +13,7 @@
   var BASE_START = parseISO(root.getAttribute("data-renew-start")) || TODAY;
   var CURRENT_CARD = root.getAttribute("data-current-card") || "";
   var CARD_PROBLEM = root.getAttribute("data-card-problem") === "1";
+  var SETTLED = root.getAttribute("data-settled") === "1";  // edit: the money is locked
   var MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
 
   function $(id) { return document.getElementById(id); }
@@ -45,7 +46,7 @@
   var state = {
     plate: { ok: MODE !== "new", dup: null },
     // Renewal keeps the current card unless it was changed (or can't be used).
-    card: (MODE === "renew" && CURRENT_CARD && !CARD_PROBLEM)
+    card: ((MODE === "renew" || MODE === "edit") && CURRENT_CARD && !CARD_PROBLEM)
       ? { ok: true, code: CURRENT_CARD, checking: false, same: true }
       : { ok: false, code: "", checking: false },
     amountTouched: false,
@@ -136,6 +137,7 @@
   }
 
   function setMonths(n) {
+    if (MODE === "edit") endManual = false;  // a new length replaces the saved end date
     $("f-months").value = Math.max(1, Math.min(MAX_MONTHS, n));
     updateEnd();
   }
@@ -150,7 +152,8 @@
       return { ok: false, msg: "يبدأ التجديد من اليوم أو بعد نهاية الاشتراك الحالي (" + shortHuman(BASE_START) + ")" };
     }
     var days = daysBetween(s, e);
-    if (days > 400) return { ok: false, msg: "المدة طويلة جداً (أكثر من 400 يوم)" };
+    // A saved longer period (old system) can still be edited.
+    if (days > 400 && MODE !== "edit") return { ok: false, msg: "المدة طويلة جداً (أكثر من 400 يوم)" };
     return { ok: true, start: s, end: e, days: days };
   }
 
@@ -215,7 +218,7 @@
     list.push({ ok: state.card.ok, text: state.card.checking ? "جارٍ التحقق من الكارت…" : (state.card.same ? "نفس الكارت" : "كارت متاح") });
     list.push({ ok: !isNaN(amount) && amount >= 0 && amount <= 1000000, text: "المبلغ المدفوع" });
     list.push({ ok: per.ok, text: per.ok ? "المدة" : per.msg });
-    list.push({ ok: !!val("f-collector"), text: "العامل المستلم" });
+    if (MODE !== "edit") list.push({ ok: !!val("f-collector"), text: "العامل المستلم" });
     return list;
   }
 
@@ -263,9 +266,9 @@
     $("sf-submit").disabled = !allOk || state.submitting;
     $("sf-submit-m").disabled = $("sf-submit").disabled;
 
-    toggleDone("sec-who", MODE === "existing" || (val("f-name") && state.plate.ok));
+    toggleDone("sec-who", MODE === "existing" || MODE === "edit" || (val("f-name") && state.plate.ok));
     toggleDone("sec-card", state.card.ok);
-    toggleDone("sec-plan", per.ok && !isNaN(amount) && amount >= 0 && !!val("f-collector"));
+    toggleDone("sec-plan", per.ok && !isNaN(amount) && amount >= 0 && (MODE === "edit" || !!val("f-collector")));
   }
   function toggleDone(id, on) { var el = $(id); if (el) el.classList.toggle("done", !!on); }
 
@@ -286,9 +289,9 @@
     state.submitting = on;
     if (btn) { btn.disabled = on; btn.classList.toggle("busy", on); }
   }
-  function post(url, body) {
+  function post(url, body, method) {
     return fetch(url, {
-      method: "POST", credentials: "same-origin",
+      method: method || "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
       body: JSON.stringify(body)
     }).then(function (r) {
@@ -321,6 +324,13 @@
         amount_paid_egp: common.amount_paid_egp, collected_by: common.collected_by,
         notes: val("f-paynotes") || null
       };
+    } else if (MODE === "edit") {
+      url = "/api/v1/subscriptions/" + SUBSCRIPTION_ID;
+      body = {
+        plan_id: parseInt(val("f-plan"), 10), card_code: state.card.same ? null : state.card.code,
+        start_date: common.start_date, end_date: common.end_date, notes: val("f-paynotes")
+      };
+      if (!SETTLED) { body.amount_paid_egp = common.amount_paid_egp; body.collected_by = common.collected_by; }
     } else if (MODE === "new") {
       url = "/api/v1/subscriptions/onboard";
       body = Object.assign({
@@ -335,8 +345,9 @@
     var btn = $("sf-submit");
     setBusy(btn, true);
     $("sf-submit-m").disabled = true;
-    post(url, body).then(function (res) {
+    post(url, body, MODE === "edit" ? "PATCH" : "POST").then(function (res) {
       if (res.ok) {
+        if (MODE === "edit") { window.location.href = "/ui/admin/subscribers/" + SUBSCRIBER_ID + "?created=updated"; return; }
         var id = MODE === "new" ? res.data.data.subscriber_id : SUBSCRIBER_ID;
         var newSub = res.data && res.data.data && res.data.data.id;
         window.location.href = "/ui/admin/subscribers/" + id + "?created=" + (MODE === "renew" ? "renewed" : "1") +
@@ -350,12 +361,13 @@
         state.card.ok = false; state.card.same = false;
         mark($("f-card"), false); setMsg("m-card", "bad", errorText(res.data, ""));
       }
+      if (field === "plan") setMsg("m-plan", "bad", errorText(res.data, ""));
       if (field === "plate") { state.plate.ok = false; mark($("f-plate"), false); setMsg("m-plate", "bad", errorText(res.data, "")); }
-      showError(errorText(res.data, "حدث خطأ ولم يُسجل الاشتراك. حاول مرة أخرى."));
+      showError(errorText(res.data, MODE === "edit" ? "حدث خطأ ولم يُحفظ التعديل. حاول مرة أخرى." : "حدث خطأ ولم يُسجل الاشتراك. حاول مرة أخرى."));
       refresh();
     }).catch(function () {
       setBusy(btn, false);
-      showError("لا يوجد اتصال بالخادم ولم يُسجل الاشتراك. حاول مرة أخرى.");
+      showError(MODE === "edit" ? "لا يوجد اتصال بالخادم ولم يُحفظ التعديل. حاول مرة أخرى." : "لا يوجد اتصال بالخادم ولم يُسجل الاشتراك. حاول مرة أخرى.");
       refresh();
     });
   }
@@ -390,7 +402,7 @@
       if (f) f.focus();
     });
   });
-  $("f-months").addEventListener("input", updateEnd);
+  $("f-months").addEventListener("input", function () { if (MODE === "edit") endManual = false; updateEnd(); });
   $("f-months").addEventListener("change", function () { if (months()) setMonths(months()); else updateEnd(); });
   $("btn-months-up").addEventListener("click", function () { setMonths(months() + 1); });
   $("btn-months-down").addEventListener("click", function () { setMonths(months() - 1); });
@@ -452,6 +464,13 @@
   if (PREFILL_AMOUNT !== "" && PREFILL_AMOUNT !== null) $("f-amount").value = PREFILL_AMOUNT;
   $("f-months").value = Math.max(1, Math.min(MAX_MONTHS, parseInt(root.getAttribute("data-prefill-months"), 10) || 1));
   $("f-start").value = iso(BASE_START);
+  if (MODE === "edit") {
+    var savedEnd = parseISO(root.getAttribute("data-end"));
+    var n = (savedEnd.getUTCFullYear() - BASE_START.getUTCFullYear()) * 12 + savedEnd.getUTCMonth() - BASE_START.getUTCMonth() + 1;
+    $("f-months").value = Math.max(1, Math.min(MAX_MONTHS, n));
+    $("f-end").value = iso(savedEnd);
+    endManual = iso(autoEnd()) !== iso(savedEnd);  // ends on another day than the automatic one
+  }
   updateEnd();
   if (val("f-card")) checkCard();
   if (MODE === "existing" || (MODE === "renew" && CARD_PROBLEM)) $("f-card").focus();

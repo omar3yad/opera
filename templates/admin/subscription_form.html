@@ -1,8 +1,9 @@
 {% extends "admin/base_admin.html" %}
 {# One page for a new subscriber + first subscription (mode "new"), or a new
-   subscription for an existing subscriber without a running one ("existing"). #}
+   subscription for an existing subscriber without a running one ("existing"),
+   a renewal ("renew"), or a correction of a saved subscription ("edit"). #}
 
-{% block title %}{% if mode == 'new' %}مشترك جديد{% elif mode == 'renew' %}تجديد اشتراك — {{ subscriber.full_name }}{% else %}اشتراك جديد — {{ subscriber.full_name }}{% endif %}{% endblock %}
+{% block title %}{% if mode == 'new' %}مشترك جديد{% elif mode == 'renew' %}تجديد اشتراك — {{ subscriber.full_name }}{% elif mode == 'edit' %}تعديل اشتراك — {{ subscriber.full_name }}{% else %}اشتراك جديد — {{ subscriber.full_name }}{% endif %}{% endblock %}
 
 {% block head %}
 <style>
@@ -129,20 +130,23 @@
      data-mode="{{ mode }}"
      data-today="{{ today_iso }}"
      data-subscriber-id="{{ subscriber.id if subscriber else '' }}"
-     data-subscription-id="{{ subscription.id if mode == 'renew' else '' }}"
-     data-renew-start="{{ renew_start_iso if mode == 'renew' else today_iso }}"
-     data-current-card="{{ current_card.card_code if mode == 'renew' and current_card else '' }}"
+     data-subscription-id="{{ subscription.id if mode in ('renew', 'edit') else '' }}"
+     data-renew-start="{{ renew_start_iso if mode == 'renew' else subscription.start_date.isoformat() if mode == 'edit' else today_iso }}"
+     data-end="{{ subscription.end_date.isoformat() if mode == 'edit' else '' }}"
+     data-settled="{{ '1' if mode == 'edit' and settled else '' }}"
+     data-current-card="{{ current_card.card_code if mode in ('renew', 'edit') and current_card else '' }}"
      data-card-problem="{{ '1' if mode == 'renew' and card_problem else '' }}"
-     data-prefill-amount="{{ '%g' | format(prev_amount) if prev_amount is not none else '' }}"
+     data-prefill-amount="{{ paid_egp if mode == 'edit' else '%g' | format(prev_amount) if prev_amount is not none else '' }}"
      data-prefill-months="{{ prev_months if prev_months is defined else 1 }}">
 
   <div class="sf-crumbs">
     <a href="/ui/admin/subscribers">المشتركين</a><span>/</span>
     {% if mode == 'existing' %}<a href="/ui/admin/subscribers/{{ subscriber.id }}">{{ subscriber.full_name }}</a><span>/</span><span>اشتراك جديد</span>
     {% elif mode == 'renew' %}<a href="/ui/admin/subscribers/{{ subscriber.id }}">{{ subscriber.full_name }}</a><span>/</span><span>تجديد</span>
+    {% elif mode == 'edit' %}<a href="/ui/admin/subscribers/{{ subscriber.id }}">{{ subscriber.full_name }}</a><span>/</span><span>تعديل الاشتراك</span>
     {% else %}<span>مشترك جديد</span>{% endif %}
   </div>
-  <h1 class="sf-title">{% if mode == 'new' %}مشترك جديد{% elif mode == 'renew' %}تجديد اشتراك {{ subscriber.full_name }}{% else %}اشتراك جديد لـ {{ subscriber.full_name }}{% endif %}</h1>
+  <h1 class="sf-title">{% if mode == 'new' %}مشترك جديد{% elif mode == 'renew' %}تجديد اشتراك {{ subscriber.full_name }}{% elif mode == 'edit' %}تعديل اشتراك {{ subscriber.full_name }}{% else %}اشتراك جديد لـ {{ subscriber.full_name }}{% endif %}</h1>
   <p class="sf-sub" style="display:none">{% if mode == 'new' %}أدخل بيانات العميل، وامسح الكارت، واكتب المبلغ وعدد الشهور. يُحفظ كل شيء دفعة واحدة عند الضغط على تأكيد.{% elif mode == 'renew' %}حدد المبلغ وعدد الشهور واستلم المبلغ. يبقى الكارت كما هو ما لم تغيّره.{% else %}امسح الكارت واكتب المبلغ وعدد الشهور.{% endif %}</p>
 
   <div id="sf-error" class="sf-alert sf-alert-bad sf-hidden" role="alert" style="margin-top:14px"></div>
@@ -212,7 +216,7 @@
         <div class="sf-sec-h"><span class="sf-num">2</span>
           <div><h2 class="sf-sec-t">الكارت</h2><p class="sf-sec-d">امسح الكارت بالماسح أو اكتب رقمه</p></div>
         </div>
-        {% if mode == 'renew' %}
+        {% if mode in ('renew', 'edit') %}
         <div id="box-samecard" class="sf-same{% if card_problem %} sf-hidden{% endif %}">
           <b class="sf-mono">{{ current_card.card_code if current_card else '' }}</b>
           <span>✓ نفس الكارت</span>
@@ -220,14 +224,14 @@
         </div>
         {% if card_problem %}<div class="sf-alert sf-alert-warn" style="margin:0 0 10px">{{ card_problem }}</div>{% endif %}
         {% endif %}
-        <div class="sf-f{% if mode == 'renew' and not card_problem %} sf-hidden{% endif %}" id="box-newcard" style="margin-bottom:0">
-          <label for="f-card">{% if mode == 'renew' %}الكارت الجديد{% else %}رقم الكارت{% endif %}<span class="sf-req">*</span></label>
+        <div class="sf-f{% if mode in ('renew', 'edit') and not card_problem %} sf-hidden{% endif %}" id="box-newcard" style="margin-bottom:0">
+          <label for="f-card">{% if mode in ('renew', 'edit') %}الكارت الجديد{% else %}رقم الكارت{% endif %}<span class="sf-req">*</span></label>
           <input id="f-card" class="sf-in sf-mono sf-big" maxlength="50" list="sf-cards" placeholder="امسح الكارت هنا"
                  value="{{ (prefill.card_code or '') if mode != 'renew' else '' }}" inputmode="text" autocapitalize="characters" spellcheck="false">
           <datalist id="sf-cards">{% for c in card_codes %}<option value="{{ c }}"></option>{% endfor %}</datalist>
           <div class="sf-msg muted" id="m-card">{% if prefill.card_code %}هذا هو الكارت الذي كان مع العميل سابقاً.{% endif %}</div>
           <div class="sf-hint">{{ card_codes | length }} كارت متاح حالياً.
-            {% if mode == 'renew' and current_card and not card_problem %}<button type="button" class="sf-more" id="btn-same-card" style="margin-inline-start:8px">رجوع لنفس الكارت</button>{% endif %}
+            {% if mode in ('renew', 'edit') and current_card and not card_problem %}<button type="button" class="sf-more" id="btn-same-card" style="margin-inline-start:8px">رجوع لنفس الكارت</button>{% endif %}
           </div>
         </div>
       </section>
@@ -235,12 +239,13 @@
       <!-- 3. Subscription & payment -->
       <section class="sf-sec" id="sec-plan">
         <div class="sf-sec-h"><span class="sf-num">3</span>
-          <div><h2 class="sf-sec-t">الاشتراك والدفع</h2><p class="sf-sec-d">ينتهي الاشتراك تلقائياً في آخر يوم من الشهر</p></div>
+          <div><h2 class="sf-sec-t">الاشتراك والدفع</h2><p class="sf-sec-d">{% if mode == 'edit' %}تتغير حالة الاشتراك تلقائياً حسب التواريخ{% else %}ينتهي الاشتراك تلقائياً في آخر يوم من الشهر{% endif %}</p></div>
         </div>
+        {% if mode == 'edit' and settled %}<div class="sf-alert sf-alert-warn" style="margin:0 0 10px">تمت تسوية مبلغ هذا الاشتراك، ولا يمكن تعديل المبلغ أو مستلمه إلا بعد إلغاء التسوية.</div>{% endif %}
         <div class="sf-row sf-row4">
           <div class="sf-f">
             <label for="f-amount">المبلغ المدفوع (ج.م)<span class="sf-req">*</span></label>
-            <input id="f-amount" class="sf-in sf-mono sf-big" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0">
+            <input id="f-amount" class="sf-in sf-mono sf-big" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0"{% if mode == 'edit' and settled %} disabled{% endif %}>
             <div class="sf-msg" id="m-amount"></div>
             {% if prev_amount is not none %}<div class="sf-hint">المبلغ في الاشتراك السابق: {{ '{:,.0f}'.format(prev_amount) }} ج.م</div>{% endif %}
           </div>
@@ -272,27 +277,46 @@
         <div class="sf-msg bad" id="m-period"></div>
 
         <div class="sf-row">
+          {% if mode == 'edit' %}
+          <div class="sf-f">
+            <label for="f-plan">الباقة<span class="sf-req">*</span></label>
+            <select id="f-plan" class="sf-in">
+              {% for p in plans %}<option value="{{ p.id }}" {% if p.id == subscription.plan_id %}selected{% endif %}>{{ p.label }}{% if not p.is_active %} (متوقفة){% endif %}</option>{% endfor %}
+            </select>
+            <div class="sf-msg bad" id="m-plan"></div>
+          </div>
+          {% endif %}
           <div class="sf-f">
             <label for="f-collector">مستلم المبلغ<span class="sf-req">*</span></label>
-            <select id="f-collector" class="sf-in">
+            <select id="f-collector" class="sf-in"{% if mode == 'edit' and settled %} disabled{% endif %}>
+              {% if mode == 'edit' and not subscription.collected_by %}<option value="" selected>غير محدد</option>{% endif %}
               {% for op in operators %}
-              <option value="{{ op.id }}" {% if op.id == user.id %}selected{% endif %}>{{ op.full_name or op.username }}</option>
+              <option value="{{ op.id }}" {% if op.id == (subscription.collected_by if mode == 'edit' else user.id) %}selected{% endif %}>{{ op.full_name or op.username }}</option>
               {% endfor %}
             </select>
             <div class="sf-hint">يُحتسب المبلغ في تقرير الإيرادات باسمه.</div>
           </div>
+          {% if mode != 'edit' %}
           <div class="sf-f">
             <label for="f-paynotes">ملاحظة على الدفع <span class="sf-opt">(اختياري)</span></label>
             <input id="f-paynotes" class="sf-in" maxlength="1000" placeholder="مثال: خصم، دفع بالتحويل...">
           </div>
+          {% endif %}
         </div>
+        {% if mode == 'edit' %}
+        <div class="sf-f">
+          <label for="f-paynotes">ملاحظات الاشتراك <span class="sf-opt">(اختياري)</span></label>
+          <textarea id="f-paynotes" class="sf-in" rows="3" maxlength="1000">
+{{ subscription.notes or '' }}</textarea>
+        </div>
+        {% endif %}
       </section>
     </div>
 
     <!-- Summary -->
     <aside class="sf-aside">
       <div class="sf-sum">
-        <h3>{% if mode == 'renew' %}ملخص التجديد{% else %}ملخص الاشتراك{% endif %}</h3>
+        <h3>{% if mode == 'renew' %}ملخص التجديد{% elif mode == 'edit' %}الاشتراك بعد التعديل{% else %}ملخص الاشتراك{% endif %}</h3>
         <div class="sf-kv"><span>العميل</span><b id="s-name" class="dim">—</b></div>
         <div class="sf-kv"><span>اللوحة</span><b id="s-plate" class="sf-mono dim">—</b></div>
         <div class="sf-kv"><span>الكارت</span><b id="s-card" class="sf-mono dim">—</b></div>
@@ -300,22 +324,25 @@
         <div class="sf-kv"><span>المدة</span><b id="s-period" class="dim">—</b></div>
         <div class="sf-total"><span>المبلغ</span><b id="s-amount">0 ج.م</b></div>
         <button type="submit" id="sf-submit" class="sf-btn sf-btn-go" disabled>
-          <span class="sf-spin"></span><span>{% if mode == 'renew' %}تأكيد التجديد{% else %}تأكيد الاشتراك وتفعيل الكارت{% endif %}</span>
+          <span class="sf-spin"></span><span>{% if mode == 'renew' %}تأكيد التجديد{% elif mode == 'edit' %}حفظ التعديلات{% else %}تأكيد الاشتراك وتفعيل الكارت{% endif %}</span>
         </button>
         {% if mode == 'new' %}
         <button type="button" id="sf-save-only" class="sf-btn sf-btn-2" title="يسجل العميل دون اشتراك أو كارت">حفظ العميل فقط دون اشتراك</button>
+        {% endif %}
+        {% if mode == 'edit' %}
+        <a href="/ui/admin/subscribers/{{ subscriber.id }}" class="sf-btn sf-btn-2" style="text-decoration:none">رجوع دون حفظ</a>
         {% endif %}
         <ul class="sf-todo" id="sf-todo" aria-live="polite"></ul>
       </div>
     </aside>
     <div class="sf-mbar" aria-hidden="true">
       <b id="s-amount-m">0 ج.م</b>
-      <button type="submit" id="sf-submit-m" class="sf-btn sf-btn-go" tabindex="-1" disabled>{% if mode == 'renew' %}تأكيد التجديد{% else %}تأكيد الاشتراك{% endif %}</button>
+      <button type="submit" id="sf-submit-m" class="sf-btn sf-btn-go" tabindex="-1" disabled>{% if mode == 'renew' %}تأكيد التجديد{% elif mode == 'edit' %}حفظ التعديلات{% else %}تأكيد الاشتراك{% endif %}</button>
     </div>
   </form>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/subscription_form.js?v=8"></script>
+<script src="/static/js/subscription_form.js?v=9"></script>
 {% endblock %}

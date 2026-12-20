@@ -504,37 +504,6 @@ async def confirm_subscribers_import(
         return JSONResponse({"success": False, "error": str(e)}, status_code=500)
 
 
-async def _subscription_edit_context(db: AsyncSession, history: list, plans: list) -> dict:
-    """What the edit dialog of the subscriber page needs, one entry per subscription."""
-    editable = [s for s in history if s.status != SubscriptionStatus.CANCELLED]
-    cards = {}
-    if editable:
-        res = await db.execute(select(ParkingCard).where(ParkingCard.id.in_({s.card_id for s in editable})))
-        cards = {c.id: c.card_code for c in res.scalars().all()}
-    users = (await db.execute(select(User).order_by(User.full_name))).scalars().all()
-    settlements = SettlementService(db)
-    data = {}
-    for s in editable:
-        try:
-            await settlements.ensure_subscriptions_unlocked([s])
-            settled = False
-        except SettledMonthLockedError:
-            settled = True
-        data[s.id] = {
-            "plan_id": s.plan_id, "card_code": cards.get(s.card_id, ""),
-            "start_date": s.start_date.isoformat(), "end_date": s.end_date.isoformat(),
-            "amount": s.amount_paid_piastres / 100, "collected_by": s.collected_by,
-            "notes": s.notes or "", "settled": settled,
-        }
-    used_plans = {s.plan_id for s in editable}
-    used_collectors = {s.collected_by for s in editable}
-    return {
-        "edit_data": data,
-        "edit_plans": [p for p in plans if p.is_active or p.id in used_plans],
-        "edit_collectors": [u for u in users if u.is_active or u.id in used_collectors],
-    }
-
-
 @router.get("/subscribers/{subscriber_id}")
 async def admin_subscriber_detail_page(
     subscriber_id: int,
@@ -591,15 +560,10 @@ async def admin_subscriber_detail_page(
             "plan": plans_map.get(s.plan_id),
         })
 
-    edit_ctx = {}
-    if current_user.role == UserRole.ADMIN:
-        edit_ctx = await _subscription_edit_context(db, history, all_plans)
-
     templates = request.app.state.templates
     return templates.TemplateResponse(
         "admin/subscriber_detail.html",
         {
-            **edit_ctx,
             "request": request,
             "user": current_user,
             "subscriber": subscriber,
@@ -695,6 +659,44 @@ async def admin_subscriber_renew_page(
                 "amount": target.amount_paid_piastres / 100.0 if is_custom else None,
                 "custom": is_custom,
             },
+            **ctx,
+        },
+    )
+
+
+@router.get("/subscriptions/{subscription_id}/edit")
+async def admin_subscription_edit_page(
+    subscription_id: int,
+    request: Request,
+    current_user: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    sub = await SubscriptionRepository(db).get_by_id(subscription_id)
+    if sub is None:
+        return RedirectResponse("/ui/admin/subscribers", status_code=303)
+    if sub.status == SubscriptionStatus.CANCELLED:
+        return RedirectResponse(f"/ui/admin/subscribers/{sub.subscriber_id}", status_code=303)
+    try:
+        await SettlementService(db).ensure_subscriptions_unlocked([sub])
+        settled = False
+    except SettledMonthLockedError:
+        settled = True
+
+    ctx = await _subscription_form_context(db)
+    plans = await SubscriptionPlanRepository(db).get_all(active_only=False)
+    ctx["plans"] = [p for p in plans if p.is_active or p.id == sub.plan_id]
+    if sub.collected_by and all(u.id != sub.collected_by for u in ctx["operators"]):
+        collector = await db.get(User, sub.collected_by)  # no longer active, still the one who took the money
+        if collector:
+            ctx["operators"].append(collector)
+    return request.app.state.templates.TemplateResponse(
+        "admin/subscription_form.html",
+        {
+            "request": request, "user": current_user, "mode": "edit", "subscription": sub,
+            "subscriber": await SubscriberRepository(db).get_by_id(sub.subscriber_id),
+            "current_card": await ParkingCardRepository(db).get_by_id(sub.card_id),
+            "settled": settled, "prefill": {},
+            "paid_egp": f"{sub.amount_paid_piastres / 100:.2f}".rstrip("0").rstrip("."),
             **ctx,
         },
     )

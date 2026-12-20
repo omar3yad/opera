@@ -136,7 +136,8 @@ async def test_settled_money_is_locked_but_dates_are_not(async_client, db_sessio
         r = await _edit(async_client, sid, **body)
         assert r.status_code == 409 and "تسوية" in r.json()["detail"]
     assert (await _edit(async_client, sid, amount_paid_egp=1500, end_date=day(9))).status_code == 200
-    assert '"settled": true' in (await async_client.get(f"/ui/admin/subscribers/{w.sub_id}")).text
+    page = (await async_client.get(f"/ui/admin/subscriptions/{sid}/edit")).text
+    assert 'data-settled="1"' in page and "تمت تسوية مبلغ هذا الاشتراك" in page
 
 
 @pytest.mark.asyncio
@@ -150,7 +151,13 @@ async def test_other_refusals(async_client, db_session, auth_service):
     assert (await _edit(async_client, sid, collected_by=9999)).status_code == 422
     assert (await _edit(async_client, sid, amount_paid_egp=-1)).status_code == 422
     page = (await async_client.get(f"/ui/admin/subscribers/{w.sub_id}")).text
-    assert "sub-edit-modal" in page and f'data-id="{sid}"' in page
+    assert f"/subscriptions/{sid}/edit" in page and f"/subscriptions/{gone}/edit" not in page
+    form = (await async_client.get(f"/ui/admin/subscriptions/{sid}/edit")).text
+    for bit in ('data-mode="edit"', 'data-current-card="R-1"', 'data-prefill-amount="1500"', 'data-settled=""',
+                f'data-renew-start="{day(-5)}"', f'data-end="{day(5)}"', "حفظ التعديلات"):
+        assert bit in form, bit
+    for bad in (gone, 9999):
+        assert (await async_client.get(f"/ui/admin/subscriptions/{bad}/edit", follow_redirects=False)).status_code == 303
 
     clerk = User(username="clerk1", full_name="كاتب", hashed_password="x", role=UserRole.SUBSCRIPTIONS, is_active=True)
     db_session.add(clerk)
@@ -158,7 +165,7 @@ async def test_other_refusals(async_client, db_session, auth_service):
     async_client.cookies.set("pgms_token", auth_service.create_access_token(clerk.id, clerk.role.value))
     assert (await _edit(async_client, sid, notes="x")).status_code in (401, 403)
     page = await async_client.get(f"/ui/admin/subscribers/{w.sub_id}")
-    assert page.status_code == 200 and "sub-edit" not in page.text
+    assert page.status_code == 200 and f"/subscriptions/{sid}/edit" not in page.text
 
 
 @pytest.mark.asyncio

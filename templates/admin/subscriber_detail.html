@@ -7,7 +7,7 @@
     {% if _created %}
     <div role="status" style="background:#052e16;border:1px solid #15803d;color:#bbf7d0;border-radius:12px;padding:12px 16px;font-weight:700;font-size:14px;display:flex;align-items:center;gap:10px">
         <span style="font-size:18px">✓</span>
-        <span>{% if _created == '1' %}تم تسجيل الاشتراك وتفعيل الكارت بنجاح.{% elif _created == 'renewed' %}تم تجديد الاشتراك بنجاح.{% else %}تم حفظ العميل. يمكنك إنشاء اشتراك له في أي وقت من زر «اشتراك جديد».{% endif %}</span>
+        <span>{% if _created == '1' %}تم تسجيل الاشتراك وتفعيل الكارت بنجاح.{% elif _created == 'renewed' %}تم تجديد الاشتراك بنجاح.{% elif _created == 'updated' %}تم حفظ تعديلات الاشتراك.{% else %}تم حفظ العميل. يمكنك إنشاء اشتراك له في أي وقت من زر «اشتراك جديد».{% endif %}</span>
         {% set _inv = request.query_params.get('sub') or (history[0].subscription.id if history and _created in ('1', 'renewed') else None) %}
         {% if _inv and _created in ('1', 'renewed') %}
         <a href="/ui/admin/subscriptions/{{ _inv }}/invoice?print=1" target="_blank" rel="noopener"
@@ -293,8 +293,8 @@
                     <div>بدأ في: <span class="font-mono text-gray-300">{{ active_subscription.start_date | cairo_date
                             }}</span></div>
                     <div class="flex items-center gap-2">
-                        {% if edit_data and active_subscription.id in edit_data %}<button type="button" data-id="{{ active_subscription.id }}"
-                            class="sub-edit bg-indigo-950/40 hover:bg-indigo-900/40 text-indigo-400 border border-indigo-800/50 font-semibold px-3.5 py-1.5 rounded-lg transition cursor-pointer">✎ <span>تعديل الاشتراك</span></button>{% endif %}
+                        {% if not is_clerk and active_subscription.status.value != 'CANCELLED' %}<a href="/ui/admin/subscriptions/{{ active_subscription.id }}/edit"
+                            class="bg-indigo-950/40 hover:bg-indigo-900/40 text-indigo-400 border border-indigo-800/50 font-semibold px-3.5 py-1.5 rounded-lg transition cursor-pointer">✎ <span>تعديل الاشتراك</span></a>{% endif %}
                         {% if not is_clerk %}<button type="button" data-id="{{ active_subscription.id }}"
                             data-card="{{ active_card.card_code if active_card else (active_subscription.card_id or '') }}"
                             onclick="openCancelSubscriptionModal(this)"
@@ -363,8 +363,8 @@
                             اضغط تجديد للاستمرار بنفس الكارت والباقة، أو اختر "كارت جديد" إذا تم تغيير الكارت
                         </div>
                         <div class="flex items-center gap-2">
-                            {% if edit_data and latest_subscription.id in edit_data %}<button type="button" data-id="{{ latest_subscription.id }}"
-                            class="sub-edit bg-indigo-950/40 hover:bg-indigo-900/40 text-indigo-400 border border-indigo-800/50 font-semibold px-3.5 py-1.5 rounded-lg transition cursor-pointer text-xs">✎ <span>تعديل الاشتراك</span></button>{% endif %}
+                            {% if not is_clerk and latest_subscription.status.value != 'CANCELLED' %}<a href="/ui/admin/subscriptions/{{ latest_subscription.id }}/edit"
+                            class="bg-indigo-950/40 hover:bg-indigo-900/40 text-indigo-400 border border-indigo-800/50 font-semibold px-3.5 py-1.5 rounded-lg transition cursor-pointer text-xs">✎ <span>تعديل الاشتراك</span></a>{% endif %}
                             {% if latest_subscription.status.value != 'CANCELLED' %}
                             {% if not is_clerk %}<button type="button" data-id="{{ latest_subscription.id }}"
                                 data-card="{{ latest_card.card_code if latest_card else (latest_subscription.card_id or '') }}"
@@ -531,8 +531,8 @@
                         <td class="p-4 text-center whitespace-nowrap">
                             <a href="/ui/admin/subscriptions/{{ item.subscription.id }}/invoice" target="_blank" rel="noopener"
                                 class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg transition hover:opacity-80" style="background:rgba(20,184,166,.15);color:#5eead4;border:1px solid rgba(20,184,166,.35)">🖨 <span>إيصال</span></a>
-                            {% if edit_data and item.subscription.id in edit_data %}<button type="button" data-id="{{ item.subscription.id }}"
-                            class="sub-edit text-xs text-indigo-400 bg-indigo-950/40 border border-indigo-800/50 font-semibold px-2.5 py-1 rounded-lg transition cursor-pointer">✎ <span>تعديل</span></button>{% endif %}
+                            {% if not is_clerk and item.subscription.status.value != 'CANCELLED' %}<a href="/ui/admin/subscriptions/{{ item.subscription.id }}/edit"
+                            class="text-xs text-indigo-400 bg-indigo-950/40 border border-indigo-800/50 font-semibold px-2.5 py-1 rounded-lg transition cursor-pointer">✎ <span>تعديل</span></a>{% endif %}
                         </td>
                     </tr>
                     {% else %}
@@ -547,114 +547,6 @@
         </div>
     </div>
 </div>
-
-{% if edit_data %}
-<!-- Edit Subscription Dialog -->
-<dialog id="sub-edit-modal" class="bg-gray-900 border border-gray-700 text-white rounded-2xl p-6 max-w-md w-full shadow-2xl" style="margin:auto">
-    <form id="sub-edit-form" class="space-y-4">
-        <h3 class="text-lg font-bold">تعديل الاشتراك</h3>
-        <div id="sub-edit-error" class="hidden bg-red-950/40 border border-red-800/60 text-red-300 text-xs p-2.5 rounded-xl" role="alert"></div>
-        <div>
-            <label for="sub-edit-plan" class="block text-xs font-semibold text-gray-400 mb-1">الباقة</label>
-            <select id="sub-edit-plan" class="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
-                {% for p in edit_plans %}<option value="{{ p.id }}" data-price="{{ p.price_piastres / 100 }}" data-custom="{{ 1 if 'اشتراك مخصص' in p.label else 0 }}">{{ p.label }}{% if not p.is_active %} (متوقفة){% endif %}</option>{% endfor %}
-            </select>
-        </div>
-        <div>
-            <label for="sub-edit-card" class="block text-xs font-semibold text-gray-400 mb-1">رقم الكارت</label>
-            <input id="sub-edit-card" type="text" maxlength="50" autocomplete="off" required dir="ltr" class="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
-        </div>
-        <div class="grid grid-cols-2 gap-4">
-            <div>
-                <label for="sub-edit-start" class="block text-xs font-semibold text-gray-400 mb-1">تاريخ البداية</label>
-                <input id="sub-edit-start" type="date" required class="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
-            </div>
-            <div>
-                <label for="sub-edit-end" class="block text-xs font-semibold text-gray-400 mb-1">تاريخ النهاية</label>
-                <input id="sub-edit-end" type="date" required class="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
-            </div>
-        </div>
-        <div class="grid grid-cols-2 gap-4">
-            <div>
-                <label for="sub-edit-amount" class="block text-xs font-semibold text-gray-400 mb-1">المبلغ المدفوع (ج.م)</label>
-                <input id="sub-edit-amount" type="number" min="0" max="1000000" step="0.01" required class="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
-            </div>
-            <div>
-                <label for="sub-edit-collector" class="block text-xs font-semibold text-gray-400 mb-1">المحصّل</label>
-                <select id="sub-edit-collector" class="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
-                    <option value="">غير محدد</option>
-                    {% for u in edit_collectors %}<option value="{{ u.id }}">{{ u.full_name or u.username }}</option>{% endfor %}
-                </select>
-            </div>
-        </div>
-        <p id="sub-edit-settled" class="hidden text-xs text-amber-400">تمت تسوية مبلغ هذا الاشتراك، لذلك لا يمكن تعديل المبلغ أو المحصّل إلا بعد إلغاء التسوية.</p>
-        <div>
-            <label for="sub-edit-notes" class="block text-xs font-semibold text-gray-400 mb-1">ملاحظات الاشتراك</label>
-            <textarea id="sub-edit-notes" rows="2" maxlength="1000" class="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500"></textarea>
-        </div>
-        <p class="text-xs text-gray-400">تتغير حالة الاشتراك تلقائياً حسب التواريخ الجديدة. عند تغيير الكارت يتوقف الكارت السابق عن العمل لهذا الاشتراك.</p>
-        <div class="flex items-center justify-end gap-3">
-            <button type="button" id="sub-edit-cancel" class="bg-gray-800 hover:bg-gray-700 text-gray-300 font-semibold px-4 py-2 rounded-xl text-sm transition">رجوع</button>
-            <button type="submit" id="sub-edit-save" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-5 py-2 rounded-xl text-sm transition">حفظ التعديلات</button>
-        </div>
-    </form>
-</dialog>
-<script>
-(function () {
-    const DATA = {{ edit_data | tojson }};
-    const el = (n) => document.getElementById('sub-edit-' + n);
-    let id = null;
-    document.querySelectorAll('.sub-edit').forEach((btn) => btn.addEventListener('click', () => {
-        id = btn.dataset.id;
-        const d = DATA[id];
-        el('plan').value = d.plan_id;
-        el('card').value = d.card_code;
-        el('start').value = d.start_date;
-        el('end').value = d.end_date;
-        el('amount').value = d.amount;
-        el('collector').value = d.collected_by || '';
-        el('notes').value = d.notes;
-        el('amount').disabled = el('collector').disabled = d.settled;
-        el('settled').classList.toggle('hidden', !d.settled);
-        el('error').classList.add('hidden');
-        el('modal').showModal();
-    }));
-    el('plan').addEventListener('change', () => {
-        const o = el('plan').selectedOptions[0];
-        if (!DATA[id].settled && o.dataset.custom !== '1') el('amount').value = o.dataset.price;
-    });
-    el('cancel').addEventListener('click', () => el('modal').close());
-    el('form').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const d = DATA[id];
-        const body = {
-            plan_id: Number(el('plan').value), card_code: el('card').value.trim(),
-            start_date: el('start').value, end_date: el('end').value, notes: el('notes').value
-        };
-        if (!d.settled) {
-            body.amount_paid_egp = Number(el('amount').value);
-            if (el('collector').value) body.collected_by = Number(el('collector').value);
-        }
-        el('save').disabled = true;
-        el('error').classList.add('hidden');
-        try {
-            const res = await fetch('/api/v1/subscriptions/' + id, {
-                method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
-            });
-            if (!res.ok) {
-                const data = await res.json().catch(() => ({}));
-                throw new Error(typeof data.detail === 'string' ? data.detail : 'تعذر حفظ التعديل، راجع البيانات');
-            }
-            window.location.reload();
-        } catch (ex) {
-            el('error').textContent = ex instanceof TypeError ? 'تعذر الاتصال بالخادم' : ex.message;
-            el('error').classList.remove('hidden');
-            el('save').disabled = false;
-        }
-    });
-})();
-</script>
-{% endif %}
 
 <!-- Cancel Subscription Modal -->
 <div id="cancelSubscriptionModal"
