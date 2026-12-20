@@ -1,7 +1,7 @@
 {% extends "admin/base_admin.html" %}
 {% set is_clerk = user is defined and user and user.role.value == 'subscriptions' %}
 
-{# A value that is edited in place: click it, change it, Enter saves. #}
+{# A value that is edited in place: click it and change it; one bar saves all the changes. #}
 {% macro editable(allowed, target, name, label, type, value, shown, cls) %}
 {% if allowed %}<div class="ie {{ cls }}" role="button" tabindex="0" title="اضغط للتعديل" aria-label="تعديل {{ label }}: {{ shown }}"
     data-target="{{ target }}" data-name="{{ name }}" data-type="{{ type }}" data-value="{{ value }}"><span class="ie-v">{{ shown }}</span><svg class="ie-pen" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z"/></svg></div>
@@ -45,17 +45,25 @@
   .ie-box { margin-top: 4px; }
   .ie-in { width: 100%; background: #030712; border: 1px solid #6366f1; border-radius: 10px; padding: 7px 10px; color: #fff; font-size: 14.5px; color-scheme: dark; }
   .ie-in:focus { outline: none; box-shadow: 0 0 0 3px rgba(99, 102, 241, .25); }
-  .ie-acts { display: flex; gap: 6px; margin-top: 6px; }
-  .ie-acts button { border-radius: 8px; padding: 4px 14px; font-size: 12px; font-weight: 700; cursor: pointer; border: 1px solid #334155; color: #cbd5e1; background: transparent; }
-  .ie-acts .ie-save { background: #059669; border-color: #059669; color: #fff; }
-  .ie-acts button[disabled] { opacity: .5; }
+  .ie-box { position: relative; }
+  .ie-x { position: absolute; top: -24px; inset-inline-end: 0; width: 22px; height: 22px; border-radius: 6px; border: 0; background: transparent; color: #94a3b8; font-size: 17px; line-height: 1; cursor: pointer; }
+  .ie-x:hover { color: #fff; background: #1f2937; }
+  .ie-bar { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 45; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px);
+    background: #0b1220; border: 1px solid #4f46e5; border-radius: 14px; padding: 10px 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, .6); }
+  .ie-bar[hidden] { display: none; }
+  .ie-bar span { color: #cbd5e1; font-size: 13px; font-weight: 700; }
+  .ie-bar button { border-radius: 10px; padding: 9px 18px; font-size: 14px; font-weight: 800; cursor: pointer; border: 1px solid #334155; color: #cbd5e1; background: transparent; white-space: nowrap; }
+  .ie-bar .ie-save { background: #059669; border-color: #059669; color: #fff; }
+  .ie-bar .ie-save:hover { background: #10b981; }
+  .ie-bar button[disabled] { opacity: .5; cursor: default; }
+  @media (max-width: 640px) { .ie-bar span { display: none; } }
   .ie-err { color: #fca5a5; font-size: 12px; font-weight: 700; margin-top: 5px; }
   .ie-err:empty { display: none; }
   .ie-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 20px; }
   .ie-tile { background: rgba(31, 41, 55, .4); border: 1px solid #1f2937; border-radius: 12px; padding: 10px 12px; min-width: 0; }
   .ie-tile > span { display: block; font-size: 12px; color: #9ca3af; }
   .ie-wide { grid-column: 1 / -1; }
-  .ie-linked .ie-in { border-color: #059669; background: #022c22; } .ie-linked .ie-acts { display: none; }
+  .ie-linked .ie-in { border-color: #059669; background: #022c22; } .ie-linked .ie-x { display: none; }
   @media (max-width: 1200px) { .ie-tiles { grid-template-columns: 1fr 1fr; } }
 </style>
 <div class="space-y-6">
@@ -450,6 +458,14 @@
     </div>
 </div>
 
+{% if can_edit %}
+<div class="ie-bar" id="ie-bar" role="region" aria-label="حفظ التعديلات" hidden>
+    <span>تعديلات لم تُحفظ بعد</span>
+    <button type="button" id="ie-save" class="ie-save">حفظ التعديلات</button>
+    <button type="button" id="ie-cancel">إلغاء الكل</button>
+</div>
+{% endif %}
+
 <!-- Cancel Subscription Modal -->
 <div id="cancelSubscriptionModal"
     class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4"
@@ -577,17 +593,17 @@
         input.value = el.dataset.value;
         const box = document.createElement('div');
         box.className = 'ie-box';
-        box.innerHTML = '<div class="ie-err" role="alert"></div><div class="ie-acts"><button type="button" class="ie-save">حفظ</button><button type="button" class="ie-cancel">إلغاء</button></div>';
+        box.innerHTML = '<button type="button" class="ie-x" title="إلغاء تعديل هذه القيمة" aria-label="إلغاء تعديل هذه القيمة">×</button><div class="ie-err" role="alert"></div>';
         box.prepend(input);
         const ed = { el, input, box, err: box.querySelector('.ie-err'), initial: input.value };
         ieOpen.add(ed);
         el.style.display = 'none';
         el.after(box);
-        box.querySelector('.ie-save').addEventListener('click', ieSave);
-        box.querySelector('.ie-cancel').addEventListener('click', () => ieClose(ed));
+        document.getElementById('ie-bar').hidden = false;
+        box.querySelector('.ie-x').addEventListener('click', () => ieClose(ed));
         input.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') ieClose(ed);
-            if (e.key === 'Enter' && (type !== 'textarea' || e.ctrlKey)) { e.preventDefault(); ieSave(); }
+            if (e.key === 'Enter' && (type !== 'textarea' || e.ctrlKey)) { e.preventDefault(); document.getElementById('ie-save').focus(); }
         });
         if (IE_CALC.includes(el.dataset.name)) input.addEventListener('input', ieCalc);
         if (el.dataset.name === 'start_date') input.addEventListener('input', () => { if (ieFind('months')) ieCalc(); });
@@ -599,12 +615,18 @@
     function ieClose(ed) {
         ieOpen.delete(ed);
         ed.box.remove();
+        document.getElementById('ie-bar').hidden = !ieOpen.size;
         ed.el.style.display = '';
         if (IE_CALC.includes(ed.el.dataset.name)) {
             ieCalc();
             if (!IE_CALC.some(ieFind)) [...ieOpen].filter((x) => x.box.classList.contains('ie-linked')).forEach(ieClose);
         }
         ed.el.focus();
+    }
+
+    function ieShowError() {
+        const ed = [...ieOpen].find((x) => x.err.textContent);
+        if (ed) { ed.box.scrollIntoView({ block: 'center' }); ed.input.focus(); }
     }
 
     let ieBusy = false;
@@ -624,10 +646,10 @@
             g.body[name] = ['amount_paid_egp', 'collected_by'].includes(name) ? Number(value) : value;
             g.eds.push(ed);
         });
-        if (bad) return;
+        if (bad) { ieShowError(); return; }
         if (!Object.keys(groups).length) { [...ieOpen].forEach(ieClose); return; }
         ieBusy = true;
-        document.querySelectorAll('.ie-acts button').forEach((b) => { b.disabled = true; });
+        document.querySelectorAll('.ie-bar button').forEach((b) => { b.disabled = true; });
         for (const target of Object.keys(groups)) {
             const { body, eds } = groups[target];
             let data = {};
@@ -646,14 +668,23 @@
         }
         if (!bad) {
             // Reload: the status, the days left and the history follow the new values.
+            ieOpen.clear();  // nothing unsaved: leave without the warning
             sessionStorage.setItem('ie-saved', '1');
             if (window.location.search) window.location.replace(window.location.pathname); else window.location.reload();
             return;
         }
         ieBusy = false;
-        document.querySelectorAll('.ie-acts button').forEach((b) => { b.disabled = false; });
+        ieShowError();
+        document.querySelectorAll('.ie-bar button').forEach((b) => { b.disabled = false; });
     }
 
+    if (document.getElementById('ie-bar')) {
+        document.getElementById('ie-save').addEventListener('click', ieSave);
+        document.getElementById('ie-cancel').addEventListener('click', () => { while (ieOpen.size) ieClose([...ieOpen][0]); });
+        window.addEventListener('beforeunload', (e) => {
+            if ([...ieOpen].some((ed) => ed.input.value !== ed.initial)) e.preventDefault();
+        });
+    }
     document.querySelectorAll('.ie').forEach((el) => {
         el.addEventListener('click', () => ieStart(el));
         el.addEventListener('keydown', (e) => {
