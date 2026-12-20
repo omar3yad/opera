@@ -156,6 +156,7 @@ async def test_other_refusals(async_client, db_session, auth_service):
     for bit in ('data-mode="edit"', 'data-current-card="R-1"', 'data-prefill-amount="1500"', 'data-settled=""',
                 f'data-renew-start="{day(-5)}"', f'data-end="{day(5)}"', "حفظ التعديلات"):
         assert bit in form, bit
+    assert "الباقة" not in form
     for bad in (gone, 9999):
         assert (await async_client.get(f"/ui/admin/subscriptions/{bad}/edit", follow_redirects=False)).status_code == 303
 

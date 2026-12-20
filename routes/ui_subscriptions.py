@@ -683,8 +683,6 @@ async def admin_subscription_edit_page(
         settled = True
 
     ctx = await _subscription_form_context(db)
-    plans = await SubscriptionPlanRepository(db).get_all(active_only=False)
-    ctx["plans"] = [p for p in plans if p.is_active or p.id == sub.plan_id]
     if sub.collected_by and all(u.id != sub.collected_by for u in ctx["operators"]):
         collector = await db.get(User, sub.collected_by)  # no longer active, still the one who took the money
         if collector:

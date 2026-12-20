@@ -327,7 +327,7 @@
     } else if (MODE === "edit") {
       url = "/api/v1/subscriptions/" + SUBSCRIPTION_ID;
       body = {
-        plan_id: parseInt(val("f-plan"), 10), card_code: state.card.same ? null : state.card.code,
+        card_code: state.card.same ? null : state.card.code,
         start_date: common.start_date, end_date: common.end_date, notes: val("f-paynotes")
       };
       if (!SETTLED) { body.amount_paid_egp = common.amount_paid_egp; body.collected_by = common.collected_by; }
@@ -361,7 +361,6 @@
         state.card.ok = false; state.card.same = false;
         mark($("f-card"), false); setMsg("m-card", "bad", errorText(res.data, ""));
       }
-      if (field === "plan") setMsg("m-plan", "bad", errorText(res.data, ""));
       if (field === "plate") { state.plate.ok = false; mark($("f-plate"), false); setMsg("m-plate", "bad", errorText(res.data, "")); }
       showError(errorText(res.data, MODE === "edit" ? "حدث خطأ ولم يُحفظ التعديل. حاول مرة أخرى." : "حدث خطأ ولم يُسجل الاشتراك. حاول مرة أخرى."));
       refresh();

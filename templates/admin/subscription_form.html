@@ -277,15 +277,6 @@
         <div class="sf-msg bad" id="m-period"></div>
 
         <div class="sf-row">
-          {% if mode == 'edit' %}
-          <div class="sf-f">
-            <label for="f-plan">الباقة<span class="sf-req">*</span></label>
-            <select id="f-plan" class="sf-in">
-              {% for p in plans %}<option value="{{ p.id }}" {% if p.id == subscription.plan_id %}selected{% endif %}>{{ p.label }}{% if not p.is_active %} (متوقفة){% endif %}</option>{% endfor %}
-            </select>
-            <div class="sf-msg bad" id="m-plan"></div>
-          </div>
-          {% endif %}
           <div class="sf-f">
             <label for="f-collector">مستلم المبلغ<span class="sf-req">*</span></label>
             <select id="f-collector" class="sf-in"{% if mode == 'edit' and settled %} disabled{% endif %}>
@@ -296,20 +287,17 @@
             </select>
             <div class="sf-hint">يُحتسب المبلغ في تقرير الإيرادات باسمه.</div>
           </div>
-          {% if mode != 'edit' %}
           <div class="sf-f">
+            {% if mode == 'edit' %}
+            <label for="f-paynotes">ملاحظات الاشتراك <span class="sf-opt">(اختياري)</span></label>
+            <textarea id="f-paynotes" class="sf-in" rows="3" maxlength="1000">
+{{ subscription.notes or '' }}</textarea>
+            {% else %}
             <label for="f-paynotes">ملاحظة على الدفع <span class="sf-opt">(اختياري)</span></label>
             <input id="f-paynotes" class="sf-in" maxlength="1000" placeholder="مثال: خصم، دفع بالتحويل...">
+            {% endif %}
           </div>
-          {% endif %}
         </div>
-        {% if mode == 'edit' %}
-        <div class="sf-f">
-          <label for="f-paynotes">ملاحظات الاشتراك <span class="sf-opt">(اختياري)</span></label>
-          <textarea id="f-paynotes" class="sf-in" rows="3" maxlength="1000">
-{{ subscription.notes or '' }}</textarea>
-        </div>
-        {% endif %}
       </section>
     </div>
 
@@ -344,5 +332,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/subscription_form.js?v=9"></script>
+<script src="/static/js/subscription_form.js?v=10"></script>
 {% endblock %}
